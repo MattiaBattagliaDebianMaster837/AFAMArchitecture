@@ -21,10 +21,15 @@ public final class Theme {
     public Sprite timedA, timedB, ublock;
     /** level position inside the world (0..5): moves the Unipa building closer / farther */
     public int stage;
+    /** tile set of a battle arena (no world of the story) */
+    final boolean arena;
     Sprite building, buildingNight;
     final Sprite[] indoorFar = new Sprite[6], indoorNear = new Sprite[6];
 
-    static Theme[] cache = new Theme[LevelDef.WORLDS];
+    /** worlds 0-6, then the tile sets of the battle arenas added in 2.0 (7-11, drawn by ArenaArt) */
+    static Theme[] cache = new Theme[16];
+    /** set by the level just before drawing: the battle being played (arena backgrounds react to it), or null */
+    Battle battle;
 
     public static Theme get(int id) {
         if (cache[id] == null) cache[id] = new Theme(id);
@@ -94,8 +99,44 @@ public final class Theme {
                 brickC = 0xFF6C5A6E; stoneC = 0xFF787888;
                 skyTop = 0xFF060818; skyBot = 0xFF2A1A48; fogColor = 0xFF1A1030;
                 break;
+            case ArenaArt.ETNA: // black basalt with glowing cracks
+                name = "ETNA";
+                dirt = 0xFF2C2328; dirtD = 0xFF1A1418; dirtL = 0xFF40343A;
+                cap = 0xFF3E3236; capD = 0xFF241C20; capL = 0xFF6A4A44;
+                brickC = 0xFF4A3A3E; stoneC = 0xFF5A4E54;
+                skyTop = 0xFF06030C; skyBot = 0xFF5A1414; fogColor = 0xFF3A0C14;
+                break;
+            case ArenaArt.TURCHI: // white marl of the Scala dei Turchi
+                name = "SCALA DEI TURCHI";
+                dirt = 0xFFF2E8DC; dirtD = 0xFFD8C6B4; dirtL = 0xFFFFFAF2;
+                cap = 0xFFFFF8EE; capD = 0xFFE2D2C0; capL = 0xFFFFFFFF;
+                brickC = 0xFFE8D8C4; stoneC = 0xFFE0D4C8;
+                skyTop = 0xFF2E3A82; skyBot = 0xFFFFD58A; fogColor = 0xFFE8A88A;
+                break;
+            case ArenaArt.TEMPLI: // golden tufa blocks, dry grass
+                name = "VALLE DEI TEMPLI";
+                dirt = 0xFFC2924C; dirtD = 0xFF93683A; dirtL = 0xFFDCB070;
+                cap = 0xFF7E8E44; capD = 0xFF566428; capL = 0xFFB8C46A;
+                brickC = 0xFFC89A58; stoneC = 0xFFD8B47A;
+                skyTop = 0xFF040820; skyBot = 0xFF3A4A80; fogColor = 0xFF1A2450;
+                break;
+            case ArenaArt.CERERE: // grey regolith of an asteroid
+                name = "CERERE";
+                dirt = 0xFF5C5662; dirtD = 0xFF403C48; dirtL = 0xFF78727E;
+                cap = 0xFF8C8698; capD = 0xFF5C5868; capL = 0xFFB8B2C4;
+                brickC = 0xFF6A6474; stoneC = 0xFF7A7484;
+                skyTop = 0xFF04020A; skyBot = 0xFF0E0A1E; fogColor = 0xFF0A0618;
+                break;
+            case ArenaArt.FESTINO: // the carro of Santa Rosalia: red lacquer and gold
+                name = "FESTINO";
+                dirt = 0xFF8E1E2C; dirtD = 0xFF5C1018; dirtL = 0xFFB4323E;
+                cap = 0xFFE8B840; capD = 0xFFA8761E; capL = 0xFFFFEA92;
+                brickC = 0xFFB03040; stoneC = 0xFFC89A40;
+                skyTop = 0xFF06061C; skyBot = 0xFF4A2A50; fogColor = 0xFF1C1236;
+                break;
         }
         shortName = id == 2 ? "BARCELLONA" : name;
+        arena = id >= ArenaArt.ETNA;
         for (int m = 0; m < 16; m++) ground[m] = makeGround(m, dirt, dirtD, dirtL, cap, capD, capL);
         stone = makeStone(stoneC);
         brick = makeBrick(brickC);
@@ -111,7 +152,7 @@ public final class Theme {
         makeBackground();
         makeDecor();
         makeUnipaTiles();
-        if (id >= 4) {
+        if (id >= 4 && !arena) {
             building = makeBuilding(false);
             buildingNight = makeBuilding(true);
         }
@@ -131,7 +172,33 @@ public final class Theme {
                 if (((x / 4 + y / 5) * 7 + mask) % 9 == 0 && (x % 4 == 1) && (y % 5 == 2)) c = dirtD;
                 s.set(x, y, c);
             }
-        if (id == 3) { // lava world: glowing cracks
+        if (id == ArenaArt.TURCHI) { // marl strata
+            for (int x = 0; x < T; x++) {
+                int yy = 5 + (int) Math.round(StrictMath.sin((x + mask * 3) * 0.5) * 1.2);
+                s.set(x, yy, dirtD);
+                s.set(x, (yy + 6) % T, Gfx.mix(dirt, dirtD, 0.5f));
+            }
+        } else if (id == ArenaArt.TEMPLI) { // tufa ashlars, porous
+            for (int x = 0; x < T; x++) s.set(x, 9, dirtD);
+            for (int y = 0; y < T; y++) s.set(y < 9 ? 3 : 11, y, dirtD);
+            for (int i = 0; i < 5; i++) s.set(hash(i, mask, 21) & 15, hash(i, mask, 23) & 15, dirtD);
+        } else if (id == ArenaArt.CERERE) { // tiny craters
+            int cx = 4 + (hash(mask, 1, 31) & 7), cy = 6 + (hash(mask, 2, 31) & 5);
+            for (int y = -2; y <= 2; y++)
+                for (int x = -2; x <= 2; x++) if (x * x + y * y <= 4) s.set(cx + x, cy + y, x + y < 0 ? dirtD : dirt);
+            s.set(cx + 2, cy + 1, dirtL);
+            s.set(cx + 1, cy + 2, dirtL);
+        } else if (id == ArenaArt.FESTINO) { // red lacquered planks of the carro, a few gilded studs
+            for (int y = 0; y < T; y++)
+                for (int x = 0; x < T; x++) {
+                    int c = (y / 4) % 2 == 0 ? dirt : Gfx.mix(dirt, dirtL, 0.25f);
+                    if (y % 4 == 3) c = dirtD;
+                    if (rnd(x, y, 41 + mask) < 0.05f) c = dirtL;
+                    s.set(x, y, c);
+                }
+            if ((mask & 1) == 0) s.set(7, 5, 0xFFFFD060);
+        }
+        if (id == 3 || id == ArenaArt.ETNA) { // lava world: glowing cracks
             for (int i = 0; i < 6; i++) {
                 int cx = (hash(i, mask, 3) & 15), cy = (hash(i, mask, 5) & 15);
                 s.set(cx, cy, 0xFFE0502A);
@@ -301,6 +368,11 @@ public final class Theme {
             case 3: top = 0xFF8A8A9E; topD = 0xFF4A4A5E; sup = 0xFF3A3A4A; break;
             case 5: top = 0xFFD8A868; topD = 0xFF9A6A38; sup = 0xFF5A5A66; break; // desk
             case 6: top = 0xFF9A9AAE; topD = 0xFF54546A; sup = 0xFF3A3A4A; break; // metal catwalk
+            case ArenaArt.ETNA: top = 0xFF5A4A4E; topD = 0xFF2E2428; sup = 0xFF241C20; break; // basalt slab
+            case ArenaArt.TURCHI: top = 0xFFFFF4E6; topD = 0xFFD8C4AE; sup = 0xFFC8B49E; break; // marl ledge
+            case ArenaArt.TEMPLI: top = 0xFFE8D2A8; topD = 0xFFB0905E; sup = 0xFF8A6A3E; break; // marble lintel
+            case ArenaArt.CERERE: top = 0xFF9A94A8; topD = 0xFF5C586A; sup = 0xFF6AE0FF; break; // rock with glowing ice
+            case ArenaArt.FESTINO: top = 0xFFFFD860; topD = 0xFFB07A1E; sup = 0xFF8E1E2C; break; // gilded gallery
             default: top = 0xFFC08A50; topD = 0xFF8A5A30; sup = 0xFF6A4424; break;
         }
         Sprite[] r = new Sprite[3];
@@ -481,6 +553,31 @@ public final class Theme {
                 decor[1] = Art.raw(new String[]{"..WWWW..", ".WWWWWWW", "WWWWWWWW"}, 'W', 0xFFF4FAFF);
                 decor[2] = Art.raw(new String[]{"C.C", ".C.", "C.C"}, 'C', 0xFFBCE8FF);
                 break;
+            case ArenaArt.ETNA:
+                decor[0] = Art.raw(new String[]{".kk..", "kOkk.", "kkkOk"}, 'k', 0xFF2A2024, 'O', 0xFFFF7A2A); // smouldering rocks
+                decor[1] = Art.raw(new String[]{"..Y.Y", ".YgY.", "Y.g.Y", "..g..", ".gg.."}, 'Y', 0xFFF0C820, 'g', 0xFF3A5A2A); // broom in bloom
+                decor[2] = Art.raw(new String[]{"..k..", ".kRk.", "kkkkk"}, 'k', 0xFF241C20, 'R', 0xFFFF5A1A);
+                break;
+            case ArenaArt.TURCHI:
+                decor[0] = Art.raw(new String[]{".PPP.", "PpPpP", "PPPPP"}, 'P', 0xFFF8C8C0, 'p', 0xFFE09A90); // seashell
+                decor[1] = Art.raw(new String[]{"g...g", ".g.g.", "..g..", ".ggg."}, 'g', 0xFF4A8A5A); // sea fennel
+                decor[2] = Art.raw(new String[]{"..W..", ".WWW.", "WWWWW"}, 'W', 0xFFE8DCCC);
+                break;
+            case ArenaArt.TEMPLI:
+                decor[0] = Art.raw(new String[]{"P.W.P", ".PWP.", "WPYPW", ".PWP.", "..b..", ".bb.."}, 'P', 0xFFF4C8D8, 'W', 0xFFFFFFFF, 'Y', 0xFFFFE070, 'b', 0xFF5A3A24); // almond blossom
+                decor[1] = Art.raw(new String[]{"g.g.g", ".ggg.", "ggggg"}, 'g', 0xFF6A8A4A); // agave
+                decor[2] = Art.raw(new String[]{"SSSS", "SsSs", "SSSS"}, 'S', 0xFFE0C08A, 's', 0xFFB09060); // column drum
+                break;
+            case ArenaArt.CERERE:
+                decor[0] = Art.raw(new String[]{"..C..", ".CcC.", ".CcC.", "CCcCC"}, 'C', 0xFF8AE8FF, 'c', 0xFFE0FAFF); // ice crystal
+                decor[1] = Art.raw(new String[]{".kk.", "kkkk"}, 'k', 0xFF4A4654);
+                decor[2] = Art.raw(new String[]{".c.c.", "cCcCc"}, 'c', 0xFF6AD8F8, 'C', 0xFFFFFFFF);
+                break;
+            case ArenaArt.FESTINO:
+                decor[0] = Art.raw(new String[]{".Y.", ".W.", ".W.", "GGG"}, 'Y', 0xFFFFE070, 'W', 0xFFFFF4E0, 'G', 0xFFC89A30); // candle
+                decor[1] = Art.raw(new String[]{"R.R.R", ".RRR.", "GGGGG", ".GGG."}, 'R', 0xFFFF4A5A, 'G', 0xFFC89A30); // roses in a vase
+                decor[2] = Art.raw(new String[]{"W.W.W", ".WWW.", "GGGGG"}, 'W', 0xFFFFFFFF, 'G', 0xFFC89A30); // white flowers
+                break;
             default:
                 decor[0] = Art.raw(new String[]{"..R..", ".ROR.", "ROYOR", ".ROR."}, 'R', 0xFFC02A1A, 'O', 0xFFFF8A2A, 'Y', 0xFFFFE04A);
                 decor[1] = Art.raw(new String[]{"W..W", ".WW.", ".WW.", "W..W"}, 'W', 0xFFDCD0C0);
@@ -497,6 +594,10 @@ public final class Theme {
     }
 
     public void drawBackground(Gfx g, float camX, float camY, int levelH, int frame) {
+        if (arena) {
+            ArenaArt.get(id).draw(g, camX, camY, levelH, frame, battle);
+            return;
+        }
         if (id <= 3) {
             town().draw(g, camX, camY, levelH, frame, stage);
             return;

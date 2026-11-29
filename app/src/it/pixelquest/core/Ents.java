@@ -388,6 +388,8 @@ public final class Ents {
 
     public static final class Spring extends Entity {
         int squash;
+        /** a festival drum (the Festino arena) instead of a spring */
+        boolean drum;
 
         Spring(float tx, float ty) {
             x = tx;
@@ -399,19 +401,36 @@ public final class Ents {
         @Override
         public void update() {
             if (squash > 0) squash--;
-            Player p = L.player;
+            if (L.battle != null) { // battle: every fighter bounces, with its own buttons
+                Battle b = L.battle;
+                for (int i = 0; i < b.fighters.size(); i++) {
+                    Player p = b.fighters.get(i);
+                    if (Battle.alive(p)) bounce(p, b.inputs[i] != null ? b.inputs[i] : Player.NO_INPUT);
+                }
+                return;
+            }
+            bounce(L.player, L.input);
+        }
+
+        private void bounce(Player p, Input in) {
             if (p.vy > 0 && p.x < right() - 2 && p.right() > x + 2 && p.bottom() >= y + 4 && p.bottom() <= y + 14) {
                 p.y = y + 4 - p.h;
-                p.vy = (L.input.a || L.input.b) ? -9.0f : -8.0f;
+                p.vy = (in.a || in.b) ? -9.0f : -8.0f;
+                if (L.battle != null) p.airSpins = 1;
                 p.onGround = false;
                 p.spinning = false;
                 squash = 10;
-                Sfx.play(Sfx.SPRING);
+                Sfx.play(drum ? Sfx.THUD : Sfx.SPRING);
             }
         }
 
         @Override
         public void render(Gfx g, int cx, int cy) {
+            if (drum) {
+                Sprite[] d = ArenaArt.drum();
+                g.blit(squash > 0 ? d[1] : d[0], (int) x - cx - 1, (int) y - cy - 1);
+                return;
+            }
             g.blit(squash > 0 ? Art.spring1 : Art.spring0, (int) x - cx - 1, (int) y - cy - 1);
         }
     }
@@ -422,6 +441,8 @@ public final class Ents {
         final float x0, y0;
         int stepT = -1;
         float phase;
+        /** another look (the marble slabs of the Valle dei Templi) */
+        Sprite look;
         static Sprite[] spr;
 
         Platform(float tx, float ty, int type, int range) {
@@ -471,7 +492,7 @@ public final class Ents {
         @Override
         public void render(Gfx g, int cx, int cy) {
             int sx = (type == 3 && stepT > 0 && stepT <= 28) ? ((stepT / 2) % 2) * 2 - 1 : 0;
-            g.blit(spr[type == 3 ? 1 : 0], (int) x - cx - 1 + sx, (int) y - cy - 1);
+            g.blit(look != null ? look : spr[type == 3 ? 1 : 0], (int) x - cx - 1 + sx, (int) y - cy - 1);
         }
     }
 
@@ -578,7 +599,7 @@ public final class Ents {
                     L.spawn(new Puff(cx(), cy()));
                 }
             }
-            if (t > 600 || y > L.th * T + 32 || x < L.camX - 120 || x > L.camX + L.game.W + 120) dead = true;
+            if (t > 600 || y > L.th * T + 32 || L.offX(x, 120)) dead = true;
         }
 
         @Override
@@ -605,6 +626,8 @@ public final class Ents {
         int hurtFlash;
         /** energy given to the player when defeated */
         int energy = 12;
+        /** co-op: hit points already raised */
+        boolean toughened;
 
         Enemy() {
             enemy = true;
@@ -698,7 +721,7 @@ public final class Ents {
                 vy += 0.3f;
                 x += vx;
                 y += vy;
-                if (y > L.camY + L.game.H + 40) dead = true;
+                if (L.belowView(y, 40)) dead = true;
                 return;
             }
             if (hurtFlash > 0) hurtFlash--;
@@ -1123,7 +1146,7 @@ public final class Ents {
             Player p = L.player;
             switch (state) {
                 case 0:
-                    if (Math.abs(p.cx() - cx()) < 30 && p.y > y && Math.abs(p.cx() - cx()) < L.game.W) {
+                    if (Math.abs(p.cx() - cx()) < 30 && p.y > y && Math.abs(p.cx() - cx()) < L.simW) {
                         state = 1;
                         timer = 12;
                     }
@@ -1138,7 +1161,7 @@ public final class Ents {
                         state = 3;
                         timer = 50;
                         vy = 0;
-                        if (Math.abs(cx() - (L.camX + L.game.W / 2f)) < L.game.W) {
+                        if (L.nearView(cx(), L.simW)) {
                             L.shake = 8;
                             Sfx.play(Sfx.THUD);
                         }

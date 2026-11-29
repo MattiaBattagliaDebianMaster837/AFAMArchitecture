@@ -53,6 +53,8 @@ public final class Player extends Entity {
     /** one spin jump in mid air (B) to get back to the arena; restored on landing or on a wall */
     public int airSpins = 1;
     public boolean cpu, out;
+    /** outfit: 0 = the usual clothes, 1-2 = other colours (the same hero twice in a battle) */
+    public int alt;
     /** damage dealt to the others (results screen) */
     public float dealt;
     public Player lastHitBy;
@@ -62,6 +64,15 @@ public final class Player extends Entity {
     static final Input NO_INPUT = new Input();
 
     public Player(Level L, Hero hero, float x, float y) {
+        this(L, hero, x, y, L.battle != null ? Battle.UPG : L.game.save.upgrade(hero.id));
+        if (L.battle == null) {
+            power = L.game.carryPower;
+            energy = L.game.carryEnergy;
+        }
+    }
+
+    /** A hero with the given upgrade level (battle; the friend's hero in a co-op level), no flower, no energy. */
+    public Player(Level L, Hero hero, float x, float y, int upg) {
         this.L = L;
         this.hero = hero;
         this.x = x;
@@ -70,9 +81,9 @@ public final class Player extends Entity {
         h = 22;
         facing = 1;
         boolean battle = L.battle != null;
-        upg = battle ? Battle.UPG : L.game.save.upgrade(hero.id);
-        power = battle ? Combat.NONE : L.game.carryPower;
-        energy = battle ? 0 : L.game.carryEnergy;
+        this.upg = upg;
+        power = Combat.NONE;
+        energy = 0;
         switch (hero.ability_) {
             case Hero.PUNCH:
                 cdTime = upg >= 2 ? 15 : 24;
@@ -772,7 +783,27 @@ public final class Player extends Entity {
         carrying = null;
         vy = -6.5f;
         deathT = 0;
-        L.playerDied();
+        if (L.coop) L.heroDown(this);
+        else L.playerDied();
+    }
+
+    /** Co-op: back in the game next to the friend, after falling. */
+    void revive(float nx, float ny) {
+        dying = false;
+        deathT = 0;
+        hp = MAX_HP;
+        x = nx;
+        y = ny;
+        vx = vy = 0;
+        invuln = 150;
+        hurtT = 0;
+        starT = 0;
+        power = Combat.NONE;
+        carrying = null;
+        spinning = flipping = wallSliding = false;
+        riding = null;
+        autoWalk = false;
+        onGround = false;
     }
 
     public void heal() {
@@ -860,7 +891,7 @@ public final class Player extends Entity {
     public void render(Gfx g, int camX, int camY) {
         if (out || koT > 0) return;
         if (invuln > 0 && (invuln / 3) % 2 == 0 && !dying && specialT == 0) return;
-        Sprite[] f = hero.frames;
+        Sprite[] f = hero.frames(alt);
         float px = cx() - camX, py = bottom() - camY;
         int flash = tint(), fa = tintAlpha();
         boolean flip = facing < 0;
@@ -891,6 +922,10 @@ public final class Player extends Entity {
         if (flash != 0) g.blit(s, sx, sy, flip, fa, flash);
         if (hero.ability_ == Hero.BAT && !batBehind) drawBat(g, px, py);
         if (hero.ability_ == Hero.COIN && specialT > 0) g.blit(Art.crown, sx + 6 + (flip ? 0 : 1), sy - 2, flip);
+    }
+
+    public Sprite icon() {
+        return hero.icon(alt);
     }
 
     /** Andrea's black totem bat, rotating around his hands. */

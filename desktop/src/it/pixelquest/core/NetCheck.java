@@ -56,14 +56,15 @@ public final class NetCheck {
         hg.save.seenIntro = gg.save.seenIntro = true;
         Side h = new Side(hg), gs = new Side(gg);
         BattleMenu hm = hg.bmenu, gm = gg.bmenu;
-        // host: Mattia, Castello di Naso, 2 lives, one CPU (Andrea) too
+        // host: Mattia, random arena (the same on both phones), 2 lives, CPUs: Andrea and a copy of Mattia
         hm.mode = BattleMenu.MODE_HOST;
         hm.cfg.hero = 0;
-        hm.cfg.arena = 3;
+        hm.cfg.arena = Integer.getInteger("lanArena", Battle.RANDOM_ARENA);
         hm.cfg.stocks = 2;
         hm.cfg.level = 1;
         java.util.Arrays.fill(hm.cfg.rivals, false);
         hm.cfg.rivals[3] = true;
+        hm.cfg.rivals[0] = true;
         hm.openNet(true);
         hm.step = BattleMenu.S_LOBBY;
         hg.screen = Game.BSETUP;
@@ -76,12 +77,21 @@ public final class NetCheck {
         gm.net.extraSeek.add(new InetSocketAddress("127.0.0.1", hm.net.localPort()));
         hm.net.lossForTests = gm.net.lossForTests = loss;
         int t = 0;
-        while (gm.net.found.isEmpty() && t++ < 600) tick(hg, gg);
+        long until = System.currentTimeMillis() + 10000; // "who is hosting?" goes out every 0.7 s: give lost packets time
+        while (gm.net.found.isEmpty() && System.currentTimeMillis() < until) {
+            tick(hg, gg);
+            Thread.sleep(1);
+            t++;
+        }
         System.out.println("discovery: friend found " + gm.net.found.size() + " match(es) after " + t + " frames" +
                 (gm.net.found.isEmpty() ? "" : ", host hero " + Hero.ALL[gm.net.found.get(0).hero].name));
         gm.joinHost(gm.net.found.get(0).addr);
         t = 0;
-        while (!(hm.net.connected() && gm.net.welcomed) && t++ < 600) tick(hg, gg);
+        until = System.currentTimeMillis() + 10000;
+        while (!(hm.net.connected() && gm.net.welcomed) && System.currentTimeMillis() < until) {
+            tick(hg, gg);
+            Thread.sleep(1);
+        }
         for (int i = 0; i < 90; i++) tick(hg, gg); // a few pings
         System.out.println("joined: host sees the friend's hero " + Hero.ALL[hm.net.peerHero].name + ", ping " + Math.round(hm.net.rttMs) + " ms");
         for (int m = 0; m < matches; m++) {
@@ -114,6 +124,7 @@ public final class NetCheck {
                 same &= a.place == b.place && a.kos == b.kos && a.falls == b.falls && a.dealt == b.dealt && a.hero == b.hero;
                 sb.append(String.format(" %s[pl%d ko%d fall%d %.0f%%]", a.hero.name.substring(0, 3), a.place, a.kos, a.falls, a.dealt));
             }
+            if (hb != null && gb != null) System.out.println("   arena host " + hb.arena.name + " / friend " + gb.arena.name + ", outfits " + BattleCheck.outfits(hb));
             System.out.println(String.format("match %d (loss %.0f%%): %s in %ds, frames simulated host %d / friend %d, desync %b/%b, "
                             + "identical results on both phones: %b, longest wait %d frames,%s",
                     m + 1, loss * 100, bothDone ? "both on the results screen" : "NOT FINISHED (host screen " + hg.screen + ", friend " + gg.screen + ")",

@@ -21,26 +21,36 @@ public final class Battle {
     public static final int[] SLOT_COLORS = {0xFFFF4A4A, 0xFF4A9AFF, 0xFF5AE06A, 0xFFFFD040, 0xFFC07AFF};
 
     // ------------------------------------------------------------------ arenas
+    /** what makes an arena special */
+    public static final int K_NONE = 0, K_LAPILLI = 1, K_WIND = 2, K_CRUMBLE = 3, K_LOWGRAV = 4, K_DRUMS = 5;
+    /** frames of a gust of scirocco */
+    public static final int GUST = 240;
+
     public static final class Arena {
-        public final String name, desc;
-        final int world, stage, music;
+        public final String name, label, desc;
+        final int world, stage, music, kind;
         final String[] rows;
         final int[] spawns;
+        /** a fighter flying higher than this (pixels) is KO */
+        final int topKO;
 
-        Arena(String name, String desc, int world, int stage, int music, int[] spawns, String... rows) {
+        Arena(String name, String label, String desc, int world, int stage, int music, int kind, int[] spawns, String... rows) {
             this.name = name;
+            this.label = label;
             this.desc = desc;
             this.world = world;
             this.stage = stage;
             this.music = music;
+            this.kind = kind;
             this.spawns = spawns;
             this.rows = rows;
+            this.topKO = kind == K_LOWGRAV ? -170 : -110;
         }
     }
 
     static final String E = "..............................";
     public static final Arena[] ARENAS = {
-            new Arena("LUNGOMARE", "CAPO D'ORLANDO: PIATTAFORME", 0, 0, Music.W1, new int[]{7, 22, 11, 18, 14},
+            new Arena("LUNGOMARE", "LUNGOMARE", "CAPO D'ORLANDO: PIATTAFORME", 0, 0, Music.W1, K_NONE, new int[]{7, 22, 11, 18, 14},
                     E, E, E, E, E,
                     "............------............",
                     E,
@@ -51,7 +61,7 @@ public final class Battle {
                     "....######################....",
                     "......##################......",
                     E),
-            new Arena("SALINE DI PACECO", "PIATTAFORME MOBILI AI LATI", 1, 3, Music.W2, new int[]{8, 21, 11, 18, 14},
+            new Arena("SALINE DI PACECO", "SALINE", "PIATTAFORME MOBILI AI LATI", 1, 3, Music.W2, K_NONE, new int[]{8, 21, 11, 18, 14},
                     E, E, E, E, E,
                     "............------............",
                     E,
@@ -62,7 +72,7 @@ public final class Battle {
                     "......##################......",
                     "........##############........",
                     E),
-            new Arena("BARCELLONA GHIACCIATA", "PAVIMENTO DI GHIACCIO", 2, 1, Music.W3, new int[]{7, 22, 11, 18, 14},
+            new Arena("BARCELLONA GHIACCIATA", "BARCELLONA", "PAVIMENTO DI GHIACCIO", 2, 1, Music.W3, K_NONE, new int[]{7, 22, 11, 18, 14},
                     E, E, E, E, E,
                     ".........---......---.........",
                     E,
@@ -73,7 +83,7 @@ public final class Battle {
                     "....######################....",
                     "......##################......",
                     E),
-            new Arena("CASTELLO DI NASO", "POZZA DI LAVA IN MEZZO", 3, 3, Music.W4, new int[]{6, 23, 9, 20, 11},
+            new Arena("CASTELLO DI NASO", "NASO", "POZZA DI LAVA IN MEZZO", 3, 3, Music.W4, K_NONE, new int[]{6, 23, 9, 20, 11},
                     E, E, E, E, E, E,
                     "............------............", // jump-through: never a lid over the lava
                     E, E,
@@ -82,7 +92,7 @@ public final class Battle {
                     "...##########%%%%##########...",
                     "......##################......",
                     E),
-            new Arena("AULA MAGNA", "NASTRI CHE SPINGONO VERSO IL VUOTO", 5, 0, Music.W6, new int[]{7, 22, 11, 18, 14},
+            new Arena("AULA MAGNA", "AULA MAGNA", "NASTRI CHE SPINGONO VERSO IL VUOTO", 5, 0, Music.W6, K_NONE, new int[]{7, 22, 11, 18, 14},
                     E, E, E, E, E,
                     "............------............",
                     E,
@@ -93,7 +103,7 @@ public final class Battle {
                     "....######################....",
                     "......##################......",
                     E),
-            new Arena("TERRAZZA DI UNIPA", "BLOCCHI A/B CHE SPARISCONO", 6, 4, Music.W7, new int[]{9, 20, 12, 17, 14},
+            new Arena("TERRAZZA DI UNIPA", "TERRAZZA", "BLOCCHI A/B CHE SPARISCONO", 6, 4, Music.W7, K_NONE, new int[]{9, 20, 12, 17, 14},
                     E, E, E, E, E,
                     "...........AAAAAAAA...........",
                     E,
@@ -103,14 +113,78 @@ public final class Battle {
                     ".......################.......",
                     "........##############........",
                     E, E),
-            new Arena("PIAZZALE DI UNIPA", "ARENA PIATTA, SENZA AIUTI", 4, 5, Music.FINAL, new int[]{8, 21, 11, 18, 14},
+            new Arena("PIAZZALE DI UNIPA", "PIAZZALE", "ARENA PIATTA, SENZA AIUTI", 4, 5, Music.FINAL, K_NONE, new int[]{8, 21, 11, 18, 14},
                     E, E, E, E, E, E, E, E, E,
                     ".....####################.....",
                     ".....####################.....",
                     ".....####################.....",
                     ".......################.......",
                     E),
+            // ---- 2.0
+            new Arena("CRATERE DELL'ETNA", "ETNA", "L'ETNA ERUTTA: PIOVONO LAPILLI", ArenaArt.ETNA, 0, Music.BOSS, K_LAPILLI, new int[]{9, 20, 12, 17, 14},
+                    E, E, E, E, E,
+                    "...........--------...........",
+                    E, E,
+                    "...----..................----.",
+                    "......##..............##......",
+                    "....######################....",
+                    "....######################....",
+                    ".....####################.....",
+                    ".......################.......",
+                    E),
+            new Arena("SCALA DEI TURCHI", "SCALA TURCHI", "VENTO DI SCIROCCO A FOLATE", ArenaArt.TURCHI, 0, Music.W2, K_WIND, new int[]{12, 23, 15, 20, 6},
+                    E, E, E, E, E,
+                    "..............-----...........",
+                    E,
+                    "....###.......................",
+                    "....#####..........-----......",
+                    "....#######...................",
+                    "....######################....",
+                    "....######################....",
+                    ".....####################.....",
+                    "........##############........",
+                    E),
+            new Arena("VALLE DEI TEMPLI", "TEMPLI", "LE ROVINE CROLLANO SOTTO I PIEDI", ArenaArt.TEMPLI, 0, Music.W5, K_CRUMBLE, new int[]{8, 21, 12, 17, 14},
+                    E, E, E, E,
+                    "..............F...............",
+                    E,
+                    ".....F..................F.....",
+                    E,
+                    ".....=....F.......F.....=.....",
+                    ".....=..................=.....",
+                    "....######################....",
+                    "....######################....",
+                    ".....####################.....",
+                    ".......################.......",
+                    E),
+            new Arena("ASTEROIDE CERERE", "CERERE", "GRAVITÀ BASSA: SALTI ALTISSIMI", ArenaArt.CERERE, 0, Music.W7, K_LOWGRAV, new int[]{8, 21, 11, 18, 14},
+                    E, E, E,
+                    "............------............",
+                    E, E,
+                    "...---..................---...",
+                    E,
+                    ".............m................",
+                    E,
+                    ".....####################.....",
+                    "......##################......",
+                    "........##############........",
+                    "...........########...........",
+                    E),
+            new Arena("FESTINO DI SANTA ROSALIA", "FESTINO", "I TAMBURI FANNO RIMBALZARE", ArenaArt.FESTINO, 0, Music.TITLE, K_DRUMS, new int[]{9, 20, 12, 17, 14},
+                    E, E, E, E, E,
+                    E,
+                    "......------......------......",
+                    E,
+                    "...###..................###...",
+                    "...###T................T###...",
+                    "...########################...",
+                    "....######################....",
+                    "......##################......",
+                    ".........############.........",
+                    E),
     };
+    /** the arena choice "random": a different arena every match (the same on both phones of a Wi-Fi battle) */
+    public static final int RANDOM_ARENA = ARENAS.length;
 
     public static final String[] LEVEL_NAMES = {"FACILE", "NORMALE", "DIFFICILE"};
 
@@ -123,10 +197,15 @@ public final class Battle {
         public int guestHero = -1;
         public long seed;
 
+        /** CPU rivals (a rival with the same hero as a player is a copy with another outfit) */
         public int rivalCount() {
             int n = 0;
-            for (int i = 0; i < rivals.length; i++) if (rivals[i] && i != hero && !(net && i == guestHero)) n++;
+            for (int i = 0; i < rivals.length; i++) if (rivals[i]) n++;
             return n;
+        }
+
+        public boolean randomArena() {
+            return arena < 0 || arena >= ARENAS.length;
         }
 
         public Config copy() {
@@ -161,6 +240,14 @@ public final class Battle {
     public int t, overT;
     public boolean over, humanLost;
     int itemT = 360;
+    /** index of the arena being played (resolved when the choice is "random") */
+    public final int arenaIdx;
+    /** Etna: frames left of the eruption, sky flash; Scala dei Turchi: frames left of the gust and its direction */
+    public int hazardT, flashT, windT, windDir = 1;
+    int calmT;
+    /** Valle dei Templi: the crumbling slabs and the time since each one fell */
+    private Ents.Platform[] slabs;
+    private int[] slabT;
     /** main platform: left / right edge and top, in pixels */
     int stageL, stageR, stageTop;
     /** columns of the main floor that are safe to stand on (not lava) */
@@ -175,22 +262,37 @@ public final class Battle {
         this.cfg = cfg;
         this.net = net;
         this.rnd = cfg.seed != 0 ? new Random(cfg.seed) : new Random();
-        this.arena = ARENAS[Math.max(0, Math.min(ARENAS.length - 1, cfg.arena))];
+        arenaIdx = cfg.randomArena() ? rnd.nextInt(ARENAS.length) : cfg.arena;
+        this.arena = ARENAS[arenaIdx];
         LevelDef def = new LevelDef(arena.name, arena.world, arena.stage, arena.music, arena.rows);
         level = new Level(game, def, false);
         level.battle = this;
         level.banner = null;
         level.bannerT = 0;
+        if (arena.kind == K_LOWGRAV) level.gravMul = 0.62f;
         addFighter(cfg.hero, false, 0);
         int slot = 1;
         if (cfg.net && cfg.guestHero >= 0) addFighter(cfg.guestHero, false, slot++); // the friend on the other phone
         for (int i = 0; i < cfg.rivals.length; i++)
-            if (cfg.rivals[i] && i != cfg.hero && !(cfg.net && i == cfg.guestHero)) addFighter(i, true, slot++);
+            if (cfg.rivals[i]) addFighter(i, true, slot++);
         if (fighters.size() < 2) addFighter((cfg.hero + 1) % Hero.ALL.length, true, 1);
         inputs = new Input[fighters.size()];
         this.localIdx = Math.max(0, Math.min(fighters.size() - 1, localIdx));
         level.player = fighters.get(this.localIdx);
         computeStage();
+        // arena features
+        calmT = arena.kind == K_LAPILLI ? 420 : 360;
+        java.util.ArrayList<Ents.Platform> sl = new java.util.ArrayList<>();
+        for (Entity e : level.ents) {
+            if (e instanceof Ents.Platform && ((Ents.Platform) e).type == 3) {
+                ((Ents.Platform) e).look = ArenaArt.slab();
+                sl.add((Ents.Platform) e);
+            }
+            if (e instanceof Ents.Spring && arena.kind == K_DRUMS) ((Ents.Spring) e).drum = true;
+            if (e instanceof Ents.Platform && arena.kind == K_LOWGRAV) ((Ents.Platform) e).look = ArenaArt.rock();
+        }
+        slabs = sl.toArray(new Ents.Platform[0]);
+        slabT = new int[slabs.length];
         float W = game.W;
         level.camX = (level.tw * T - W) / 2f;
         level.camY = level.th * T - game.H;
@@ -205,6 +307,7 @@ public final class Battle {
         p.stocks = Math.max(1, cfg.stocks);
         p.facing = col * T < level.tw * T / 2 ? 1 : -1;
         p.invuln = 0;
+        for (Player o : fighters) if (o.hero == p.hero) p.alt = Math.min(2, Math.max(p.alt, o.alt + 1)); // same hero twice: another outfit
         fighters.add(p);
         cpus.add(cpu ? new Cpu(this, p, cfg.level, 1234L * (slot + 1) + rnd.nextInt(1000)) : null);
     }
@@ -324,12 +427,13 @@ public final class Battle {
                 if (o == f || !alive(o)) continue;
                 contact(f, o, i);
             }
-            if (f.x < -56 || f.right() > L.tw * T + 56 || f.y > L.th * T + 16 || f.bottom() < -110) ko(f);
+            if (f.x < -56 || f.right() > L.tw * T + 56 || f.y > L.th * T + 16 || f.bottom() < arena.topKO) ko(f);
         }
         L.input = human;
         for (int i = L.ents.size() - 1; i >= 0; i--) if (L.ents.get(i).dead) L.ents.remove(i);
         L.flushAdds();
         items();
+        hazards();
         camera();
         if (over) overT++;
     }
@@ -580,6 +684,147 @@ public final class Battle {
         Sfx.play(Sfx.SPROUT);
     }
 
+    // ------------------------------------------------------------------ arena features
+    private void hazards() {
+        if (flashT > 0) flashT--;
+        if (countdown() || over) {
+            windT = 0;
+            return;
+        }
+        switch (arena.kind) {
+            case K_LAPILLI:
+                if (hazardT > 0) hazardT--;
+                else if (--calmT <= 0) erupt();
+                break;
+            case K_WIND:
+                if (windT > 0) {
+                    windT--;
+                    float k = Math.min(1f, Math.min(windT, GUST - windT) / 30f); // the gust rises and dies down
+                    for (Player f : fighters) if (alive(f)) level.moveX(f, windDir * k * (f.onGround ? 0.55f : 0.85f));
+                    for (Entity e : level.ents) if (e instanceof Ents.Item && !e.dead) level.moveX(e, windDir * k * 0.5f);
+                } else if (--calmT <= 0) {
+                    calmT = 420 + rnd.nextInt(240);
+                    windT = GUST;
+                    windDir = rnd.nextBoolean() ? 1 : -1;
+                    level.banner = windDir > 0 ? "SCIROCCO!  >>>" : "<<<  SCIROCCO!";
+                    level.bannerT = 80;
+                    Sfx.play(Sfx.SPIN);
+                }
+                break;
+            case K_CRUMBLE:
+                for (int i = 0; i < slabs.length; i++) {
+                    if (!slabs[i].dead) continue;
+                    if (++slabT[i] < 300) continue;
+                    Ents.Platform p = new Ents.Platform(slabs[i].x0, slabs[i].y0 - 4, 3, 0);
+                    p.look = ArenaArt.slab();
+                    level.spawn(p);
+                    for (int k = 0; k < 5; k++) level.spawn(new Ents.Sparkle(p.x + k * 10 + 4, p.y + 2));
+                    slabs[i] = p;
+                    slabT[i] = 0;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Etna: the volcano erupts and glowing rocks rain on the arena (each marked on the ground before it lands). */
+    private void erupt() {
+        calmT = 540 + rnd.nextInt(300);
+        hazardT = 150;
+        flashT = 22;
+        level.shake = 30;
+        level.banner = "L'ETNA ERUTTA!";
+        level.bannerT = 90;
+        Sfx.play(Sfx.ROAR);
+        int n = 4 + fighters.size() + rnd.nextInt(3);
+        for (int i = 0; i < n; i++) {
+            float x = stageL - 8 + rnd.nextInt(Math.max(1, stageR - stageL + 16));
+            level.spawn(new Lapillo(x, 10 + i * 11 + rnd.nextInt(10)));
+        }
+        for (Player f : fighters) // and some right where the heroes are
+            if (alive(f) && rnd.nextInt(3) > 0) level.spawn(new Lapillo(f.cx() + rnd.nextInt(41) - 20, 20 + rnd.nextInt(60)));
+    }
+
+    /** A glowing rock thrown by the Etna. */
+    final class Lapillo extends Entity {
+        int warn;
+        final float groundY;
+
+        Lapillo(float x, int delay) {
+            this.x = x - 5;
+            y = -9999;
+            w = 10;
+            h = 10;
+            solidTiles = false;
+            alwaysActive = true;
+            warn = 55 + delay;
+            int c = (int) Math.floor((x) / T);
+            float gy = 9999;
+            for (int r = 0; r < level.th; r++) {
+                byte tl = level.tile(c, r);
+                if (Level.solid(tl) || tl == Level.SEMI) {
+                    gy = r * T;
+                    break;
+                }
+            }
+            groundY = gy;
+        }
+
+        @Override
+        public void update() {
+            if (warn > 0) {
+                if (--warn == 0) {
+                    y = -40;
+                    vy = 4.5f;
+                }
+                return;
+            }
+            vy = Math.min(vy + 0.12f, 7.5f);
+            y += vy;
+            if (t % 2 == 0) level.spawn(new Combat.Ember(cx(), y, 0xFFFF8A2A));
+            for (Player f : fighters)
+                if (alive(f) && overlaps(f)) {
+                    f.battleHit(12, 3.2f, cx(), null, Combat.NONE);
+                    burst();
+                    return;
+                }
+            if (bottom() >= groundY) {
+                for (Player f : fighters) // a small splash of fire where it lands
+                    if (alive(f) && Math.abs(f.cx() - cx()) < 18 && Math.abs(f.bottom() - groundY) < 10) f.battleHit(7, 2.2f, cx(), null, Combat.NONE);
+                burst();
+                return;
+            }
+            if (y > level.th * T + 20) dead = true;
+        }
+
+        private void burst() {
+            dead = true;
+            level.spawn(new Ents.Impact(cx(), cy()));
+            for (int k = 0; k < 6; k++) level.spawn(new Combat.Ember(x + k * 2, y + 6 - (k % 3) * 3, k % 2 == 0 ? 0xFFFFD050 : 0xFFFF5A1A));
+            level.shake = Math.max(level.shake, 4);
+            Sfx.play(Sfx.THUD);
+        }
+
+        @Override
+        public void render(Gfx g, int cx, int cy) {
+            if (warn > 0) { // where it will land
+                if (groundY > 2000) return;
+                int px = Math.round(cx()) - cx, py = Math.round(groundY) - cy - 2;
+                int a = warn < 40 && (warn / 4) % 2 == 0 ? 230 : 120;
+                int r = 3 + Math.min(6, warn / 10);
+                g.fillA(px - r, py, r * 2 + 1, 2, 0xFFFF3A1A, a);
+                g.fillA(px - 1, py - 3, 3, 3, 0xFFFFC040, a);
+                return;
+            }
+            int px = Math.round(cx()) - cx, py = Math.round(cy()) - cy;
+            g.circle(px, py, 8, 0xFFFF5A1A, 70);
+            g.circle(px, py, 5, 0xFF3A1A14, 255);
+            g.circle(px - 1, py - 1, 3, 0xFFFF7A2A, 255);
+            g.pset(px - 2, py - 2, 0xFFFFE080);
+        }
+    }
+
     // ------------------------------------------------------------------ camera
     private void camera() {
         Level L = level;
@@ -621,7 +866,8 @@ public final class Battle {
                 int by = offU ? 44 : Math.max(44, Math.min(g.h - 30, Math.round(f.cy()) - cy));
                 g.circle(bx, by, 10, 0xFF101020, 200);
                 g.ring(bx, by, 10, 1, col, 255);
-                g.blit(f.hero.icon, bx - f.hero.icon.w / 2, by - f.hero.icon.h / 2);
+                Sprite ic = f.icon();
+                g.blit(ic, bx - ic.w / 2, by - ic.h / 2);
             }
         }
     }
@@ -635,7 +881,7 @@ public final class Battle {
             int sx = x0 + i * sw, col = SLOT_COLORS[f.slot % SLOT_COLORS.length];
             g.fillA(sx + 1, 2, sw - 2, 30, 0xFF0A0A1A, f.out ? 90 : 150);
             g.fill(sx + 1, 2, sw - 2, 2, col);
-            g.blit(f.hero.icon, sx + 3, 7, false, f.out ? 90 : 255, 0);
+            g.blit(f.icon(), sx + 3, 7, false, f.out ? 90 : 255, 0);
             if (f.out) {
                 g.textO("FUORI", sx + 22, 11, 0xFF8A8A9A, 0xFF000000, 1);
             } else {

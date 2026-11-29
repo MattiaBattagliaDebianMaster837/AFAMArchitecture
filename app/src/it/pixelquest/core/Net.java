@@ -14,7 +14,8 @@ import java.util.Enumeration;
 import java.util.Random;
 
 /**
- * Two-phone battle over the local network: the same Wi-Fi, or one phone's hotspot. No server, no internet.
+ * Two phones over the local network: a battle, or the story played by two. The same Wi-Fi, or one phone's hotspot.
+ * No server, no internet.
  * <p>
  * Finding each other: the friend's phone broadcasts "who is hosting?" on UDP port 47322 and the host answers;
  * the host's address can also be typed in by hand (it is shown on the host's screen). Then the friend joins,
@@ -27,7 +28,7 @@ import java.util.Random;
  * phones compare a fingerprint of the state, to notice a desync.
  */
 public final class Net {
-    public static final int PORT = 47322, VERSION = 1, RING = 1024, SEND_BACK = 16;
+    public static final int PORT = 47322, VERSION = 2, RING = 1024, SEND_BACK = 16;
     static final String MAGIC = "UPARTY";
     static final long SEC = 1_000_000_000L;
 
@@ -36,12 +37,15 @@ public final class Net {
         public final InetSocketAddress addr;
         public final int hero;
         public final boolean busy;
+        /** a story for two (not a battle) */
+        public final boolean coop;
         /** the host's random id: the same phone can answer from more than one address */
         final String token;
         long seen;
 
-        Found(InetSocketAddress addr, int hero, boolean busy, String token, long seen) {
+        Found(InetSocketAddress addr, int hero, boolean busy, boolean coop, String token, long seen) {
             this.addr = addr;
+            this.coop = coop;
             this.token = token;
             this.hero = hero;
             this.busy = busy;
@@ -49,7 +53,18 @@ public final class Net {
         }
     }
 
+    /** A level of the story for two, as the host started it. */
+    public static final class Coop {
+        public int level, hostHero, hostUpg, guestHero, guestUpg, simW;
+        /** match id of this level (taken by the friend's phone only when it starts the level) */
+        int id;
+        public boolean ck;
+        public float ckX, ckY;
+    }
+
     public final boolean host;
+    /** story for two (true) or battle (false): a phone only joins a match of the same kind */
+    public final boolean coop;
     private DatagramSocket sock;
     private Thread rx;
     private volatile boolean running;
@@ -62,6 +77,9 @@ public final class Net {
     long lastHeard;
     // ---- lobby
     public int myHero, peerHero = -1;
+    /** story for two: upgrade level of each hero, and the screen width of each phone */
+    public int myUpg, peerUpg, myW = 400, peerW = 400;
+    private int sentHero = -1, sentUpg = -1;
     public final ArrayList<Found> found = new ArrayList<>();
     public float rttMs = -1;
     private long seekT, pingT, joinT;
@@ -73,6 +91,15 @@ public final class Net {
     public int matchId;
     /** friend's phone: the match the host has just started (taken by the game) */
     public volatile Battle.Config startCfg;
+    /** friend's phone: the story level the host has just started (taken by the game) */
+    public volatile Coop coopStart;
+    /** the friend left the level being played (its match id) */
+    public int peerQuit;
+    /** this phone left this level: told again and again for a few seconds (a lost packet must not block the friend) */
+    private int quitId;
+    private long quitT, quitUntil;
+    /** after the end of a level: keep sending the last buttons for a while, so the friend can finish it too */
+    private long lingerT, lingerUntil;
     int startMatchId;
     public int delay = 3;
     int inFrame, simFrame;
@@ -92,14 +119,19 @@ public final class Net {
     private final String token = Long.toHexString(new Random().nextLong() & 0xFFFFFFFFFFFFL);
     private final ByteBuffer out = ByteBuffer.allocate(64 + SEND_BACK * 2);
 
-    private Net(boolean host, int hero) {
+    private Net(boolean host, int hero, boolean coop) {
         this.host = host;
         this.myHero = hero;
+        this.coop = coop;
     }
 
     /** Open a match on this phone: listen for friends on port 47322. */
     public static Net host(int hero) throws SocketException {
-        Net n = new Net(true, hero);
+        return host(hero, false);
+    }
+
+    public static Net host(int hero, boolean coop) throws SocketException {
+        Net n = new Net(true, hero, coop);
         SocketException last = null;
         for (int p = PORT; p < PORT + 4 && n.sock == null; p++) {
             try {
@@ -119,7 +151,11 @@ public final class Net {
 
     /** Look for a match to join. */
     public static Net join(int hero) throws SocketException {
-        Net n = new Net(false, hero);
+        return join(hero, false);
+    }
+
+    public static Net join(int hero, boolean coop) throws SocketException {
+        Net n = new Net(false, hero, coop);
         n.sock = new DatagramSocket();
         n.sock.setBroadcast(true);
         n.startRx();
@@ -261,7 +297,12 @@ public final class Net {
         }
         if (!host && joining != null && !welcomed && now - joinT > SEC * 3 / 10) {
             joinT = now;
-            sendText(joining, "JOIN|" + VERSION + "|" + myHero);
+            sendText(joining, "JOIN|" + VERSION + "|" + myHero + "|" + (coop ? "S" : "B") + "|" + myUpg + "|" + myW);
+        }
+        if (peer != null && welcomedOrJoined() && (myHero != sentHero || myUpg != sentUpg)) { // the hero was changed
+            sentHero = myHero;
+            sentUpg = myUpg;
+            sendText(peer, "HERO|" + myHero + "|" + myUpg);
         }
         if (peer != null && now - pingT > SEC / 2) { // keep-alive and round trip, also between matches
             pingT = now;
@@ -271,8 +312,23 @@ public final class Net {
             startT = now;
             send(peer, startMsg);
         }
+        if (lingerUntil > now && now - lingerT > SEC / 10) {
+            lingerT = now;
+            sendInputs();
+        }
+        if (quitId != 0 && peer != null) {
+            if (now > quitUntil) quitId = 0;
+            else if (now - quitT > SEC / 4) {
+                quitT = now;
+                sendText(peer, "QUIT|" + quitId);
+            }
+        }
         for (int i = found.size() - 1; i >= 0; i--) if (now - found.get(i).seen > SEC * 4) found.remove(i);
         if (peer != null && !peerLeft && now - lastHeard > SEC * 8) error = "CONNESSIONE PERSA";
+    }
+
+    private boolean welcomedOrJoined() {
+        return host || welcomed;
     }
 
     private void handle(byte[] d, InetSocketAddress from, long now) {
@@ -292,18 +348,20 @@ public final class Net {
         try {
             switch (type) {
                 case "SEEK":
-                    if (host) sendText(from, "HOST|" + VERSION + "|" + myHero + "|" + (peer != null && !from.equals(peer) ? 1 : 0) + "|" + token);
+                    if (host) sendText(from, "HOST|" + VERSION + "|" + myHero + "|" + (peer != null && !from.equals(peer) ? 1 : 0) + "|" + token + "|" + (coop ? "S" : "B"));
                     break;
                 case "HOST":
                     if (!host && Integer.parseInt(f[2]) == VERSION) {
                         int hero = Integer.parseInt(f[3]);
                         boolean busy = f.length > 4 && f[4].equals("1");
                         String tok = f.length > 5 ? f[5] : from.toString();
+                        boolean story = f.length > 6 && f[6].equals("S");
+                        if (story != coop) break; // a battle when looking for a story, or the other way round
                         int at = -1;
                         for (int i = 0; i < found.size(); i++) if (found.get(i).addr.equals(from) || found.get(i).token.equals(tok)) at = i;
                         // keep the place in the list and the first address it answered from (no flicker)
-                        if (at >= 0) found.set(at, new Found(found.get(at).addr, hero, busy, tok, now));
-                        else found.add(new Found(from, hero, busy, tok, now));
+                        if (at >= 0) found.set(at, new Found(found.get(at).addr, hero, busy, story, tok, now));
+                        else found.add(new Found(from, hero, busy, story, tok, now));
                     }
                     break;
                 case "JOIN":
@@ -312,11 +370,19 @@ public final class Net {
                         sendText(from, "OLD");
                         break;
                     }
+                    if ((f.length > 4 && f[4].equals("S")) != coop) {
+                        sendText(from, coop ? "ISSTORY" : "ISBATTLE");
+                        break;
+                    }
                     if (peer == null || peer.equals(from) || peerLeft) {
                         peer = from;
                         peerLeft = false;
                         error = null;
                         peerHero = Integer.parseInt(f[3]);
+                        if (f.length > 6) {
+                            peerUpg = Integer.parseInt(f[5]);
+                            peerW = Integer.parseInt(f[6]);
+                        }
                         lastHeard = now;
                         sendText(from, "WELCOME|" + VERSION + "|" + myHero);
                     } else sendText(from, "FULL");
@@ -334,6 +400,42 @@ public final class Net {
                     break;
                 case "OLD":
                     error = "VERSIONI DIVERSE DEL GIOCO";
+                    break;
+                case "ISSTORY":
+                    if (!host) error = "QUELLA È UNA PARTITA DELLA STORIA";
+                    break;
+                case "ISBATTLE":
+                    if (!host) error = "QUELLA È UNA PARTITA DI BATTAGLIA";
+                    break;
+                case "HERO":
+                    if (peer != null && from.equals(peer)) {
+                        peerHero = Integer.parseInt(f[2]);
+                        peerUpg = Integer.parseInt(f[3]);
+                    }
+                    break;
+                case "QUIT":
+                    if (peer != null && from.equals(peer)) peerQuit = Integer.parseInt(f[2]);
+                    break;
+                case "CSTART":
+                    if (!host && peer != null && from.equals(peer)) {
+                        int id = Integer.parseInt(f[2]);
+                        if (id != startMatchId) {
+                            startMatchId = id;
+                            Coop c = new Coop();
+                            delay = Integer.parseInt(f[3]);
+                            c.level = Integer.parseInt(f[4]);
+                            c.hostHero = Integer.parseInt(f[5]);
+                            c.hostUpg = Integer.parseInt(f[6]);
+                            c.guestHero = Integer.parseInt(f[7]);
+                            c.guestUpg = Integer.parseInt(f[8]);
+                            c.simW = Integer.parseInt(f[9]);
+                            c.ck = f[10].equals("1");
+                            c.ckX = Float.intBitsToFloat(Integer.parseInt(f[11]));
+                            c.ckY = Float.intBitsToFloat(Integer.parseInt(f[12]));
+                            c.id = id;
+                            coopStart = c; // matchId changes only when this phone really starts the level
+                        }
+                    }
                     break;
                 case "PING":
                     sendText(from, "PONG|" + f[2]);
@@ -403,6 +505,60 @@ public final class Net {
         return c;
     }
 
+    /** Host: start a level of the story for both phones. Returns what to play. */
+    public Coop startCoop(int level, boolean ck, float ckX, float ckY) {
+        Coop c = new Coop();
+        c.level = level;
+        c.hostHero = myHero;
+        c.hostUpg = myUpg;
+        c.guestHero = peerHero;
+        c.guestUpg = peerUpg;
+        c.simW = Math.max(360, Math.min(myW, peerW));
+        c.ck = ck;
+        c.ckX = ckX;
+        c.ckY = ckY;
+        int id;
+        do id = rnd.nextInt(); while (id == 0 || id == matchId);
+        matchId = id;
+        c.id = id;
+        float rtt = rttMs < 0 ? 40 : rttMs;
+        delay = Math.max(2, Math.min(6, (int) Math.ceil(rtt / 2 / 16.7f) + 1));
+        startMsg = (MAGIC + "|CSTART|" + id + "|" + delay + "|" + c.level + "|" + c.hostHero + "|" + c.hostUpg + "|" + c.guestHero + "|"
+                + c.guestUpg + "|" + c.simW + "|" + (ck ? 1 : 0) + "|" + Float.floatToIntBits(ckX) + "|" + Float.floatToIntBits(ckY))
+                .getBytes(java.nio.charset.Charset.forName("UTF-8"));
+        peerStarted = false;
+        startT = 0;
+        send(peer, startMsg);
+        return c;
+    }
+
+    /** This phone leaves the level being played (the link stays: the friend goes on alone). */
+    public void quitMatch() {
+        if (peer != null && matchId != 0) {
+            sendText(peer, "QUIT|" + matchId);
+            quitId = matchId;
+            quitT = System.nanoTime();
+            quitUntil = quitT + SEC * 4;
+        }
+        startMsg = null;
+    }
+
+    /** The level ended on this phone: the friend's phone may be a few frames behind, so keep its buttons coming. */
+    public void linger() {
+        lingerUntil = System.nanoTime() + SEC * 3;
+    }
+
+    /** Test hook: send this phone's recent buttons again. */
+    void resend() {
+        sendInputs();
+    }
+
+    /** Friend's phone: start the level the host sent. */
+    public void beginCoop(Coop c) {
+        matchId = c.id;
+        beginMatch();
+    }
+
     /** Both phones, right before frame 0 of a match. */
     public void beginMatch() {
         for (int i = 0; i < RING; i++) peerTag[i] = -1;
@@ -419,6 +575,7 @@ public final class Net {
         }
         inFrame = delay;
         startCfg = null;
+        coopStart = null;
     }
 
     /** Record this phone's buttons for the next input frame and send the recent ones. */
@@ -503,9 +660,13 @@ public final class Net {
 
     /** After simulating a frame: every half second remember a fingerprint of the state. */
     public void stepped(Battle b) {
+        stepped(simFrame % 30 == 0 ? b.checksum() : 0);
+    }
+
+    public void stepped(int checksum) {
         int f = simFrame;
         if (f % 30 == 0) {
-            int s = b.checksum();
+            int s = checksum;
             int slot = (f / 30) % sumTag.length;
             sumTag[slot] = f;
             sumVal[slot] = s;

@@ -100,6 +100,18 @@ final class Cpu {
                 else move = 0;
             }
         }
+        // Etna: step away from where a lapillo is about to land
+        if (lvl > 0 && me.onGround) {
+            for (Entity e : L.ents) {
+                if (!(e instanceof Battle.Lapillo) || e.dead) continue;
+                Battle.Lapillo lp = (Battle.Lapillo) e;
+                if (lp.warn > 0 && lp.warn < (lvl == 2 ? 50 : 30) && Math.abs(lp.cx() - mx) < 20 && Math.abs(lp.groundY - me.bottom()) < 12) {
+                    float away = mx < lp.cx() ? -1 : 1;
+                    if (groundBelow(mx + away * 24, me.bottom(), 40)) move = away;
+                    else move = -away;
+                }
+            }
+        }
         // stuck against something: hop
         if (me.onGround && move != 0 && Math.abs(me.x - lastX) < 0.05f) {
             if (++stuck > 12) {

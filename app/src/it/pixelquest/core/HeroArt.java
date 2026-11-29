@@ -533,6 +533,41 @@ public final class HeroArt {
     }
 
     /** Builds all animation frames (facing right) for a look. */
+    /** Another outfit for the same hero (two players, or a CPU copy, with the same hero): colours of the clothes swapped. */
+    public static Look alt(Look l, int k) {
+        Look a = new Look();
+        a.skin = l.skin;
+        a.skinSh = l.skinSh;
+        a.shoe = l.shoe;
+        a.sole = l.sole;
+        a.outline = l.outline;
+        a.trim = l.trim;
+        a.style = l.style;
+        a.headSide = l.headSide;
+        a.headFront = l.headFront;
+        a.headBack = l.headBack;
+        a.jacket = swap(l.jacket, k);
+        a.jacketSh = swap(l.jacketSh, k);
+        a.jacketLt = swap(l.jacketLt, k);
+        a.yoke = swap(l.yoke, k);
+        a.yokeSh = swap(l.yokeSh, k);
+        a.pants = swap(l.pants, k);
+        a.pantsSh = swap(l.pantsSh, k);
+        return a;
+    }
+
+    private static int swap(int c, int k) {
+        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        int mx = Math.max(r, Math.max(g, b)), mn = Math.min(r, Math.min(g, b));
+        if (mx - mn < 48) { // grey, black or white clothes: dye them (wine red or teal), keeping how light they are
+            int lum = (r * 3 + g * 6 + b) / 10;
+            int t = k == 1 ? 0xFFB83A5A : 0xFF2AA08E;
+            float f = (lum + 40) / 150f;
+            return Gfx.rgb((int) (((t >> 16) & 255) * f), (int) (((t >> 8) & 255) * f), (int) ((t & 255) * f));
+        }
+        return k == 1 ? (c & 0xFF000000) | b << 16 | r << 8 | g : (c & 0xFF000000) | g << 16 | b << 8 | r;
+    }
+
     public static Sprite[] frames(Look l) {
         Sprite[] f = new Sprite[FRAMES];
         f[IDLE0] = side(l, 0, 0, 1, 0, -1, 0, 8, -8, 0);

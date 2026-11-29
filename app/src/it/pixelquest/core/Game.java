@@ -3,7 +3,7 @@ package it.pixelquest.core;
 /** Top-level game: screens, flow between them and persistence. Platform independent. */
 public final class Game {
     public static final int TITLE = 0, SELECT = 1, MAP = 2, PLAY = 3, PAUSE = 4, GAMEOVER = 5, ENDING = 6, MENU = 7, SHOP = 8, STORY = 9,
-            BSETUP = 10, BRESULT = 11;
+            BSETUP = 10, BRESULT = 11, COOP = 12;
 
     public int W, H;
     public Gfx gfx;
@@ -37,6 +37,10 @@ public final class Game {
     private int titleChoice;
     /** battle mode screens and choices */
     final BattleMenu bmenu = new BattleMenu(this);
+    /** story for two over Wi-Fi */
+    final CoopMenu coop = new CoopMenu(this);
+    private Net.Coop coopHostStart;
+    private boolean coopLeave;
 
     /** Things only the platform can do (Android: keep receiving the friend's broadcasts on Wi-Fi). */
     public interface Platform {
@@ -115,6 +119,13 @@ public final class Game {
         input.consume();
         switch (scr) {
             case TITLE:
+                coop.closeNet();
+                coop.pending = CoopMenu.NONE;
+                audio.music(Music.TITLE);
+                break;
+            case COOP:
+                level = null;
+                coop.enter(param);
                 audio.music(Music.TITLE);
                 break;
             case SELECT:
@@ -142,7 +153,8 @@ public final class Game {
                 audio.music(Music.MAP);
                 break;
             case PLAY:
-                if (param < 0) startBattle(param);
+                if (param == -4 || param == -5) startCoop(param);
+                else if (param < 0) startBattle(param);
                 else startLevel(param);
                 break;
             case BSETUP:
@@ -177,6 +189,43 @@ public final class Game {
         audio.restartMusic();
     }
 
+    /**
+     * Story for two: a level started by the host (-4) or received by the friend's phone (-5). Both phones build the
+     * same level from the same data (heroes, upgrades, checkpoint) and then run it in lockstep.
+     */
+    private void startCoop(int param) {
+        Net n = coop.net;
+        Net.Coop c = param == -4 ? coopHostStart : n != null ? n.coopStart : null;
+        if (n == null || c == null) {
+            go(param == -4 ? MAP : COOP, param == -4 ? 0 : CoopMenu.S_MODE);
+            return;
+        }
+        attemptFrames = attemptHits = attemptDeaths = attemptKills = 0;
+        restarting = false;
+        checkpointLevel = c.ck ? c.level : -1;
+        checkpointX = c.ckX;
+        checkpointY = c.ckY;
+        LevelDef def = Levels.get(c.level);
+        level = new Level(this, def, c.ck);
+        level.makeCoop(new int[]{c.hostHero, c.guestHero}, new int[]{c.hostUpg, c.guestUpg}, n.host ? 0 : 1, c.simW);
+        if (n.host) n.beginMatch();
+        else n.beginCoop(c);
+        coopLeave = false;
+        touch.cancelAll();
+        audio.music(def.music);
+        audio.restartMusic();
+    }
+
+    /** Story for two: both heroes fell. The level starts again from the checkpoint, on both phones at once. */
+    void onCoopFailed(Level l) {
+        attemptDeaths++;
+        Level nl = new Level(this, l.def, checkpointLevel == l.def.index);
+        nl.makeCoop(l.coopHeroes, l.coopUpgs, l.localIdx, l.simW);
+        level = nl;
+        audio.music(l.def.music);
+        audio.restartMusic();
+    }
+
     public void onPlayerDied() {
         if (level == null || nextScreen >= 0) return;
         save.lives--;
@@ -197,6 +246,7 @@ public final class Game {
 
     public void onLevelClear(Level l) {
         if (nextScreen >= 0) return;
+        if (l.coopHeroes != null && coop.net != null) coop.net.linger();
         int idx = l.def.index;
         if (l.grade > save.grades[idx]) save.grades[idx] = l.grade;
         carryPower = l.player.power;
@@ -207,6 +257,10 @@ public final class Game {
         if (save.unlocked < idx + 1 && idx + 1 < Save.LEVELS) save.unlocked = idx + 1;
         checkpointLevel = -1;
         save.store();
+        if (l.coopHeroes != null && coop.net != null && !coop.net.host) { // the friend's phone waits for the host's next level
+            go(idx == Save.LEVELS - 1 ? ENDING : COOP, CoopMenu.S_WAIT);
+            return;
+        }
         if (idx == Save.LEVELS - 1) {
             go(ENDING, 0);
             return;
@@ -227,6 +281,14 @@ public final class Game {
 
     /** App went to background. */
     public void onPauseApp() {
+        if (coop.net != null) { // the story for two can't wait in the background: leave it (the friend goes on alone)
+            coop.closeNet();
+            if (level != null && level.coop) level.dropPartner("COLLEGAMENTO CHIUSO");
+            if (screen == COOP) {
+                screen = COOP;
+                coop.enter(CoopMenu.S_MODE);
+            }
+        }
         if (bmenu.net != null) { // a Wi-Fi battle can't wait in the background: leave it (the friend is told)
             bmenu.closeNet();
             if (screen == PLAY || screen == BSETUP || screen == BRESULT || screen == PAUSE) {
@@ -250,6 +312,7 @@ public final class Game {
         touch.enabled = screen == PLAY || screen == MAP;
         touch.showS = screen == PLAY && level != null;
         if (screen == BSETUP || screen == BRESULT) bmenu.netTick();
+        if (coop.net != null && screen != PLAY) coop.netTick();
         touch.sFill = level != null ? level.player.energy / Player.ENERGY_MAX : 0;
         touch.poll();
         input.latch(touch);
@@ -280,6 +343,7 @@ public final class Game {
             case SHOP: updateShop(); break;
             case BSETUP: bmenu.updateSetup(); break;
             case BRESULT: bmenu.updateResults(); break;
+            case COOP: coop.update(); break;
             case STORY:
                 if (screenT > 40 && (input.aP || input.bP || !touch.taps.isEmpty() || input.backP)) {
                     screenT = 0;
@@ -291,7 +355,10 @@ public final class Game {
                 if (screenT > 90 && (input.aP || !touch.taps.isEmpty() || input.backP)) go(MAP, 0);
                 break;
             case ENDING:
-                if (screenT > 240 && (input.aP || !touch.taps.isEmpty() || input.backP)) go(MAP, 0);
+                if (screenT > 240 && (input.aP || !touch.taps.isEmpty() || input.backP)) {
+                    if (coop.net != null && !coop.net.host) go(COOP, CoopMenu.S_WAIT);
+                    else go(MAP, 0);
+                }
                 break;
         }
     }
@@ -316,7 +383,7 @@ public final class Game {
         if (pick < 0) return;
         titleChoice = pick;
         Sfx.play(Sfx.CONFIRM);
-        if (pick == 0) go(SELECT, 0); // story mode: everything as before
+        if (pick == 0) go(COOP, CoopMenu.S_MODE); // story mode: alone (everything as before) or for two
         else go(BSETUP, BattleMenu.S_MODE); // battle mode: against the phone or with a friend over Wi-Fi
     }
 
@@ -328,7 +395,9 @@ public final class Game {
 
     private void updateSelect() {
         if (input.backP) {
-            go(TITLE, 0);
+            if (coop.net != null) coop.afterSelect(); // keep the hero, back to the game for two
+            else if (coop.pending != CoopMenu.NONE) go(COOP, CoopMenu.S_MODE);
+            else go(TITLE, 0);
             return;
         }
         int n = Hero.ALL.length;
@@ -364,7 +433,8 @@ public final class Game {
             save.hero = selCursor;
             save.store();
             Sfx.play(Sfx.CONFIRM);
-            go(MAP, 0);
+            if (coop.pending != CoopMenu.NONE || coop.net != null) coop.afterSelect();
+            else go(MAP, 0);
         }
     }
 
@@ -379,6 +449,17 @@ public final class Game {
         if (level.battle != null && level.battle.net != null) {
             updateNetPlay(level.battle);
             return;
+        }
+        if (level.coop) {
+            updateCoopPlay();
+            return;
+        }
+        if (level.coopHeroes != null && coop.net != null && !coop.net.host) { // going on alone: the host started another level
+            coop.net.poll();
+            if (coop.net.coopStart != null) {
+                go(PLAY, -5);
+                return;
+            }
         }
         if (input.pauseP || input.backP) {
             if (level.state == Level.PLAY) {
@@ -415,6 +496,100 @@ public final class Game {
         netEnd = null;
         netEndT = 0;
         touch.cancelAll();
+    }
+
+    /**
+     * Story for two: lockstep, as in the Wi-Fi battle. If the friend leaves, the link breaks or the two games
+     * differ, this phone goes on alone. Pausing asks whether to leave the level (the friend goes on alone).
+     */
+    private void updateCoopPlay() {
+        Net n = coop.net;
+        if (n == null) {
+            level.dropPartner("COLLEGAMENTO CHIUSO: CONTINUI DA SOLO");
+            return;
+        }
+        n.poll();
+        if (!n.host && n.coopStart != null) { // the host already moved on to another level: join it
+            go(PLAY, -5);
+            return;
+        }
+        String why = n.error != null ? n.error : n.desync ? "LE DUE PARTITE NON SONO PIÙ UGUALI" : n.peerQuit == n.matchId ? "L'AMICO HA LASCIATO IL LIVELLO" : null;
+        if (why != null) {
+            if (n.error != null) coop.closeNet();
+            else n.quitMatch();
+            level.dropPartner(why + ": CONTINUI DA SOLO");
+            return;
+        }
+        if (coopLeave) {
+            boolean leave = input.aP, stay = input.bP || input.pauseP || input.backP;
+            for (float[] tp : touch.taps) {
+                if (inRect(leaveBtn(0), tp[0], tp[1])) leave = true;
+                if (inRect(leaveBtn(1), tp[0], tp[1])) stay = true;
+            }
+            if (leave) {
+                n.quitMatch();
+                coopLeave = false;
+                carryPower = level.player.power;
+                carryEnergy = level.player.energy;
+                checkpointLevel = -1;
+                if (n.host) go(MAP, 0);
+                else go(COOP, CoopMenu.S_WAIT);
+                return;
+            }
+            if (stay) coopLeave = false;
+        } else if (input.pauseP || input.backP) {
+            coopLeave = true;
+            Sfx.play(Sfx.PAUSE);
+        }
+        n.pushLocal(coopLeave ? NEUTRAL : input);
+        int steps = 0;
+        while (steps < 3 && nextScreen < 0 && level.coop && n.canStep()) {
+            n.fill(netIn[0], netIn[1]);
+            level.updateCoop(netIn); // may start the level again (both fell): then go on with the new one
+            n.stepped(level.coop ? level.checksum() : 0);
+            steps++;
+        }
+        n.waiting = steps == 0 ? n.waiting + 1 : 0;
+    }
+
+    private void renderCoopOverlay(Gfx g, Net n) {
+        if (n.rttMs >= 0) g.textO("PING " + Math.round(n.rttMs), W - 34 - Gfx.textW("PING " + Math.round(n.rttMs), 1), 36, 0xFFC0C0D8, 0xFF000000, 1);
+        String box = null;
+        if (coopLeave) box = "ESCI DAL LIVELLO? L'AMICO CONTINUA DA SOLO";
+        else if (n.waiting > 20) box = "ATTENDO L'AMICO" + "...".substring(0, (frame / 20) % 4);
+        if (box == null) return;
+        int bw = Math.max(240, Gfx.textW(box, 1) + 30), bh = coopLeave ? 62 : 40;
+        g.fillA(W / 2 - bw / 2, H / 2 - 24, bw, bh, 0xFF0A0A1A, 220);
+        g.rect(W / 2 - bw / 2, H / 2 - 24, bw, bh, 0xFFFFE070);
+        g.textC(box, W / 2, H / 2 - 14, 0xFFFFFFFF, 0xFF000000, 1);
+        if (coopLeave) {
+            String[] lb = {"ESCI", "CONTINUA"};
+            for (int k = 0; k < 2; k++) {
+                int[] r = leaveBtn(k);
+                g.fillA(r[0], r[1], r[2], r[3], k == 0 ? 0xFF8A1A2A : 0xFF1A1A2A, 230);
+                g.rect(r[0], r[1], r[2], r[3], 0xFFFFE070);
+                g.textC(lb[k], r[0] + r[2] / 2, r[1] + 8, 0xFFFFFFFF, 0xFF000000, 1);
+            }
+        }
+    }
+
+    /** On the host's map: who is playing with you. */
+    private void renderCoopBadge(Gfx g) {
+        Net n = coop.net;
+        if (n == null || !n.host) return;
+        String s;
+        int col;
+        if (n.connected()) {
+            String nm = n.peerHero >= 0 ? Hero.ALL[n.peerHero].name : "";
+            s = "IN DUE CON " + (nm.indexOf(' ') > 0 ? nm.substring(0, nm.indexOf(' ')) : nm) + (n.rttMs >= 0 ? "  (PING " + Math.round(n.rttMs) + ")" : "");
+            col = 0xFF7CFF7C;
+        } else {
+            s = n.error != null ? n.error + ": I LIVELLI SI GIOCANO DA SOLI" : "L'AMICO NON È COLLEGATO";
+            col = 0xFFFF9A7A;
+        }
+        int tw = Gfx.textW(s, 1) + 16;
+        g.fillA(W / 2 - tw / 2, H - 46, tw, 14, 0xFF0A0A1A, 200);
+        g.textC(s, W / 2, H - 43, col, 0xFF000000, 1);
     }
 
     private int[] leaveBtn(int k) {
@@ -473,6 +648,7 @@ public final class Game {
         n.waiting = steps == 0 ? n.waiting + 1 : 0;
         if (b.over && b.overT > 140) {
             bmenu.last = b;
+            n.linger(); // the friend may be a frame or two behind: keep its last buttons coming
             go(BRESULT, 0);
         }
     }
@@ -623,13 +799,17 @@ public final class Game {
         switch (screen) {
             case TITLE: renderTitle(g); break;
             case SELECT: renderSelect(g); break;
-            case MAP: map.render(g); break;
+            case MAP:
+                map.render(g);
+                renderCoopBadge(g);
+                break;
             case PLAY: renderPlay(g, true); break;
             case PAUSE: renderPause(g); break;
             case MENU: renderPause(g); break;
             case SHOP: renderShop(g); break;
             case BSETUP: bmenu.renderSetup(g); break;
             case BRESULT: bmenu.renderResults(g); break;
+            case COOP: coop.render(g); break;
             case STORY: renderStory(g); break;
             case GAMEOVER: renderGameOver(g); break;
             case ENDING: renderEnding(g); break;
@@ -645,6 +825,7 @@ public final class Game {
             touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.hero.cLabel(), true, true);
         }
         if (level.battle != null && level.battle.net != null) renderNetOverlay(g, level.battle.net);
+        if (level.coop && coop.net != null) renderCoopOverlay(g, coop.net);
     }
 
     private void renderPause(Gfx g) {
@@ -737,7 +918,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V1.9", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.0", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {
@@ -996,6 +1177,13 @@ public final class Game {
         save.lastNode = idx;
         save.store();
         Sfx.play(Sfx.CONFIRM);
+        if (coop.hosting() && coop.linked()) { // story for two: the friend's phone plays this level too
+            coop.net.myHero = save.hero;
+            coop.net.myUpg = save.upgrade(save.hero);
+            coopHostStart = coop.net.startCoop(idx, checkpointLevel == idx, checkpointX, checkpointY);
+            go(PLAY, -4);
+            return;
+        }
         go(PLAY, idx);
     }
 

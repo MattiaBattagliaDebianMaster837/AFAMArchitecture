@@ -62,6 +62,41 @@ public final class BattleCheck {
             System.out.println(String.format("  %-20s wins %d  KOs %d  damage dealt %.0f%%", Hero.ALL[i].name, wins[i], kosBy[i], dealtBy[i]));
     }
 
+    /** Screenshots of every arena in the middle of a fight (the new ones also while their feature is active). */
+    public static void arenaShots(Game g, int from, Shot shot) {
+        for (int a = from; a < Battle.ARENAS.length; a++) {
+            Battle.Config cfg = new Battle.Config();
+            cfg.hero = a % 5;
+            cfg.rivals[(a + 1) % 5] = cfg.rivals[(a + 3) % 5] = true;
+            cfg.rivals[cfg.hero] = a % 2 == 0; // a copy of the same hero, other clothes
+            cfg.arena = a;
+            cfg.seed = 99 + a;
+            Battle b = new Battle(g, cfg);
+            g.level = b.level;
+            g.screen = Game.PLAY;
+            Cpu human = new Cpu(b, b.fighters.get(0), 1, 5 + a);
+            int[] at = {260, 640, 700};
+            int k = 0;
+            for (int f = 0; f <= 700; f++) {
+                b.level.update(human.think());
+                if (k < at.length && f == at[k]) {
+                    b.level.render(g.gfx);
+                    b.level.renderHud(g.gfx);
+                    shot.save("arena_" + a + "_" + k);
+                    k++;
+                }
+            }
+            String fx = b.arena.kind == Battle.K_LAPILLI ? "eruption " + (b.hazardT > 0 || b.flashT > 0) : b.arena.kind == Battle.K_WIND ? "gust " + b.windT : "";
+            System.out.println("arena " + a + " " + b.arena.name + ": " + b.fighters.size() + " fighters, outfits " + outfits(b) + " " + fx);
+        }
+    }
+
+    static String outfits(Battle b) {
+        StringBuilder sb = new StringBuilder();
+        for (Player p : b.fighters) sb.append(p.hero.name, 0, 3).append(p.alt > 0 ? "*" + p.alt : "").append(' ');
+        return sb.toString();
+    }
+
     /** Each hero's C ability must hurt a rival standing in front of it. */
     public static void abilities(Game g) {
         for (int h = 0; h < Hero.ALL.length; h++) {

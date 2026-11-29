@@ -77,7 +77,31 @@ public class Sim {
                 }
             }
         });
+        else if (sc.equals("coop")) {
+            String[] ls = (args.length > 3 ? args[3] : "0,3,10,17,18,33").split(",");
+            int[] lv = new int[ls.length];
+            for (int i = 0; i < ls.length; i++) lv[i] = Integer.parseInt(ls[i].trim());
+            it.pixelquest.core.CoopCheck.run(args.length > 2 ? Float.parseFloat(args[2]) : 0f, lv, args.length > 4 ? Integer.parseInt(args[4]) : 3000);
+        } else if (sc.equals("coopshots")) it.pixelquest.core.CoopCheck.screens(new it.pixelquest.core.CoopCheck.Shot() {
+            public void save(it.pixelquest.core.Game gm, String name) {
+                try {
+                    gm.render();
+                    Png.save(gm.gfx, 2, out + "/" + name + ".png");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
         else if (sc.equals("lan")) it.pixelquest.core.NetCheck.run(args.length > 2 ? Float.parseFloat(args[2]) : 0f, args.length > 3 ? Integer.parseInt(args[3]) : 2);
+        else if (sc.equals("arenas")) it.pixelquest.core.BattleCheck.arenaShots(g, args.length > 2 ? Integer.parseInt(args[2]) : 7, new it.pixelquest.core.BattleCheck.Shot() {
+            public void save(String name) {
+                try {
+                    Png.save(g.gfx, 2, out + "/" + name + ".png");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
         else if (sc.equals("bmenus")) {
             it.pixelquest.core.BattleCheck.menus(g, new it.pixelquest.core.BattleCheck.Shot() {
                 public void save(String name) {

@@ -5,8 +5,9 @@
 **Capo d'Orlando**, **Paceco**, **Barcellona Pozzo di Gotto** (finita sotto il ghiaccio) e **Naso**. Poi comincia il
 **vero gioco**: 3 mondi all'**Università di Palermo (Unipa)**, dove ad aspettarti all'uscita c'è il **Prof. Giovanni Garbo**
 di Teoria dei Segnali, che con i suoi segnali aleatori ha messo sottosopra la Sicilia.
-C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e l'arena,
-e ve le date con le stesse mosse della storia.
+La storia si può giocare **da soli o in due**, ognuno dal suo telefono (stessa Wi-Fi o hotspot).
+C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e una delle
+**12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
 I protagonisti sono tutti e 5 i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
 **Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**.
 
@@ -19,6 +20,7 @@ I protagonisti sono tutti e 5 i personaggi, disegnati in pixel art a partire dal
 | ![Le quattro città](docs/screenshots/citta.png) | ![La storia](docs/screenshots/storia.png) |
 | ![Unipa - Parcheggio](docs/screenshots/unipa.png) | ![Prof. Garbo](docs/screenshots/garbo.png) |
 | ![Battaglia](docs/screenshots/battaglia.png) | ![Scelta dell'arena](docs/screenshots/battaglia_arene.png) |
+| ![Arena dell'Etna](docs/screenshots/arena_etna.png) | ![La storia in due](docs/screenshots/storia_in_due_livello.png) |
 
 ## Installazione
 1. Copia `release/Uniparty.apk` sul telefono (o scaricalo da GitHub).
@@ -176,9 +178,12 @@ trovi dentro) e i **blocchi U** di Unipa.
 ## Modalità battaglia
 Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia:
 1. scegli **il tuo personaggio**;
-2. scegli **gli avversari** (da 1 a 4, li controlla il telefono), il **livello della CPU** (facile, normale, difficile)
-   e il numero di **vite** (da 1 a 5);
-3. scegli **l'arena** (ognuna ha la sua anteprima).
+2. scegli **gli avversari** (li controlla il telefono, al massimo 5 lottatori in tutto), il **livello della CPU**
+   (facile, normale, difficile) e il numero di **vite** (da 1 a 5). Puoi scegliere **anche il tuo stesso
+   personaggio**: tocca di nuovo la tua carta ("+COPIA") e arriva una copia controllata dal telefono, con vestiti di
+   un altro colore per distinguerla (lo stesso vale se tu e l'amico in Wi-Fi scegliete lo stesso personaggio);
+3. scegli **l'arena** (ognuna ha la sua anteprima), oppure **CASUALE**: ogni partita (e ogni rivincita) un'arena
+   diversa, la stessa su entrambi i telefoni in Wi-Fi.
 
 | Avversari | Risultati |
 |---|---|
@@ -221,10 +226,24 @@ calci con C). Se ti colpiscono perdi il fiore.
 | Aula Magna | Nastri trasportatori che spingono verso il vuoto |
 | Terrazza di Unipa | Blocchi A/B che appaiono e spariscono |
 | Piazzale di Unipa | Arena piatta, senza aiuti |
+| **Cratere dell'Etna** | Di notte, sul vulcano in eruzione: ogni tanto **l'Etna erutta** e piovono **lapilli** infuocati. Dove cadranno compare un segno rosso: spostati! (12% e una bella spinta, schizzi di fuoco dove atterrano) |
+| **Scala dei Turchi** | Al tramonto, sulla scogliera di marna bianca, con gli scalini a sinistra: a folate arriva lo **scirocco**, che spinge tutti da una parte (l'aria si fa calda e piena di sabbia) |
+| **Valle dei Templi** | Di notte, col Tempio della Concordia illuminato e i mandorli in fiore: le **lastre di marmo crollano** poco dopo che ci sali sopra, e ricompaiono dopo 5 secondi |
+| **Asteroide Cerere** | Il sogno di Piazzi: l'asteroide scoperto dall'osservatorio di Palermo nel 1801, con la Terra (e la Sicilia) nel cielo: **gravità bassa**, si salta altissimo e si vola lontano. Il bordo in alto è più lontano |
+| **Festino di Santa Rosalia** | La notte del Festino a Palermo, sul carro della Santuzza, con fuochi d'artificio, luminarie e il Monte Pellegrino: i **tamburi** ai lati del carro fanno **rimbalzare** in alto |
+
+| Etna | Scala dei Turchi | Valle dei Templi |
+|---|---|---|
+| ![Etna](docs/screenshots/arena_etna.png) | ![Scala dei Turchi](docs/screenshots/arena_scala_turchi.png) | ![Valle dei Templi](docs/screenshots/arena_templi.png) |
+
+| Cerere | Festino |
+|---|---|
+| ![Cerere](docs/screenshots/arena_cerere.png) | ![Festino](docs/screenshots/arena_festino.png) |
 
 I **CPU** usano la tecnica del proprio personaggio: Giuseppe spara quando è allineato, Francesco lancia monete e
 banconote da vicino, Andrea rimanda indietro i proiettili, Paolo calcia il pallone a distanza, Mattia si avvicina
-per il pugno. Prendono i power-up, evitano i bordi e la lava e, se vengono sbalzati via, provano a rientrare.
+per il pugno. Prendono i power-up, evitano i bordi, la lava e i lapilli dell'Etna e, se vengono sbalzati via, provano
+a rientrare.
 Più è alto il livello, più sono veloci a reagire e precisi.
 
 Alla fine c'è la **classifica** (KO fatti, cadute, danni inflitti) con **RIVINCITA**, **CAMBIA SFIDA** e **MENU**.
@@ -260,6 +279,37 @@ sull'altro telefono; ogni pacchetto ripete anche i tasti precedenti, quindi un p
 Ogni mezzo secondo i telefoni confrontano un'"impronta" della partita per accorgersi se qualcosa va storto.
 Rete: UDP, porta 47322; la ricerca usa un broadcast sulla rete locale.
 
+## La storia in due (Wi-Fi)
+Al titolo, **STORIA** chiede come vuoi giocare: **DA SOLO** (tutto come sempre) oppure **IN DUE**, ognuno dal suo
+telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno dei due; non serve internet.
+
+1. Sul primo telefono: **IN DUE: CREA LA PARTITA**, scegli il personaggio. Compare l'**indirizzo del telefono**.
+2. Sull'altro: **IN DUE: UNISCITI**, scegli il personaggio; la partita compare da sola (o inserisci l'indirizzo).
+3. Quando l'amico è connesso, chi ha creato la partita tocca **ALLA MAPPA** e sceglie i livelli dalla **sua mappa**:
+   ogni livello scelto parte su entrambi i telefoni. L'amico, tra un livello e l'altro, aspetta la scelta.
+
+| Come vuoi giocare | La mappa di chi ha creato la partita |
+|---|---|
+| ![Storia in due](docs/screenshots/storia_in_due.png) | ![Mappa in due](docs/screenshots/storia_in_due_mappa.png) |
+
+**Regole in due**
+- **Nemici e boss sono più resistenti**: i nemici hanno circa una volta e mezza i punti vita (quelli che morivano
+  con un colpo ne vogliono due), i boss **il 70% di vita in più**.
+- Ognuno vede il **suo** personaggio al centro dello schermo; l'altro ha la scritta **AMICO**, e se è fuori schermo
+  una bolla col suo viso sul bordo indica dov'è. In alto a destra ci sono i suoi cuori.
+- Se cadi, **torni dopo un paio di secondi accanto all'amico** (quando lui tocca terra). Se cadete **tutti e due**, il
+  livello ricomincia dal checkpoint. In due non si perdono vite.
+- Il primo che arriva alla bandiera (o al trofeo del boss) chiude il livello per tutti e due; il livello risulta
+  superato **nei salvataggi di entrambi**, con monete e gemme. Ognuno usa i potenziamenti comprati nel suo negozio.
+- Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
+- La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
+  continua il livello da solo.
+- Servono **la stessa versione del gioco** su entrambi i telefoni (questa è la 2.0, non si collega con la 1.9).
+
+Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
+(il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
+eroi, le piogge di sassi dei boss cadono in una "vista" uguale per tutti e due).
+
 ## Struttura del progetto
 ```
 app/AndroidManifest.xml
@@ -268,7 +318,9 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     Uni/UniBosses/UniArt (nemici, gusci, boss e grafica dei mondi di Unipa),
     TownArt (sfondi delle quattro città: Capo d'Orlando, Paceco, Barcellona P.G., Naso),
     Battle/Cpu/BattleMenu (modalità battaglia: regole e arene, avversari controllati dal telefono, schermate),
-    Net (battaglia in Wi-Fi: ricerca della partita, connessione, scambio dei tasti in lockstep),
+    ArenaArt (sfondi delle arene dell'Etna, della Scala dei Turchi, della Valle dei Templi, di Cerere e del Festino),
+    Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti in lockstep, per battaglia e storia in due),
+    CoopMenu (schermate della storia in due),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
 app/src/it/pixelquest/game/   parte Android: MainActivity, GameView (SurfaceView, touch, AudioTrack)
 levels/levels.txt             i livelli in formato testo (convertiti in Levels.java da tools/genlevels.py)
@@ -297,6 +349,8 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots bot      # verifica che og
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots fuzz 4000
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots controls  # test di reattività dei comandi touch
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots lan 0.2 3 # due partite complete in Wi-Fi su localhost, 20% di pacchetti persi
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```
 Il bot esplora ogni livello con la vera fisica del gioco (corse, salti, wall jump, tripli salti, piattaforme, molle,
 blocchi A/B a tempo) e verifica che si possa arrivare al traguardo e prendere le gemme, anche con i personaggi che

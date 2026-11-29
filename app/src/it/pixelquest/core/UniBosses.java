@@ -59,7 +59,7 @@ public final class UniBosses {
         void rain(int n, Sprite spr, float speed) {
             for (int k = 0; k < n; k++) {
                 float rx = aL() + 20 + rnd.nextFloat() * (aR() - aL() - 40);
-                Uni.UShot s = shot(rx, L.camY - 10 - k * 28, 0, speed, spr);
+                Uni.UShot s = shot(rx, L.simY - 10 - k * 28, 0, speed, spr);
                 s.grv = 0.05f;
                 s.stompable = true;
             }
@@ -105,8 +105,7 @@ public final class UniBosses {
         public void update() {
             x = ax + (float) StrictMath.sin(ang()) * len - 10;
             y = ay + (float) StrictMath.cos(ang()) * len - 10;
-            Player p = L.player;
-            if (t > 20 && life > 20 && Math.abs(p.cx() - cx()) < 13 && Math.abs(p.cy() - cy()) < 18) p.hurt(cx(), false);
+            for (Player p : L.heroes()) if (t > 20 && life > 20 && Math.abs(p.cx() - cx()) < 13 && Math.abs(p.cy() - cy()) < 18) p.hurt(cx(), false);
             if (--life <= 0) dead = true;
         }
 
@@ -154,8 +153,7 @@ public final class UniBosses {
             int hh = height();
             h = Math.max(1, hh);
             y = floor - hh;
-            Player p = L.player;
-            if (hh > 4 && p.overlaps(x + 1, y, w - 2, hh)) p.hurt(cx(), false);
+            for (Player p : L.heroes()) if (hh > 4 && p.overlaps(x + 1, y, w - 2, hh)) p.hurt(cx(), false);
             if (t - delay >= 55) dead = true;
         }
 
@@ -191,8 +189,7 @@ public final class UniBosses {
                 dead = true;
                 return;
             }
-            Player p = L.player;
-            for (int k = 0; k < 8; k++) {
+            for (Player p : L.heroes()) for (int k = 0; k < 8; k++) {
                 double a = t * 0.06 + k * Math.PI / 4;
                 float bx = owner.cx() + (float) StrictMath.cos(a) * 36, by = owner.cy() + (float) StrictMath.sin(a) * 30;
                 if (Math.abs(p.cx() - bx) < 7 && Math.abs(p.cy() - by) < 12) p.hurt(bx, false);
@@ -227,7 +224,7 @@ public final class UniBosses {
         @Override
         public void update() {
             if (t == WARN) Sfx.play(Sfx.SHOOT);
-            if (t >= WARN && t < LIFE && L.player.overlaps(this)) L.player.hurt(cx(), false);
+            if (t >= WARN && t < LIFE) for (Player p : L.heroes()) if (p.overlaps(this)) p.hurt(cx(), false);
             if (t >= LIFE) dead = true;
         }
 
@@ -491,7 +488,7 @@ public final class UniBosses {
                 case 1: // question marks raining down in waves
                     if (--timer <= 0) {
                         float rx = aL() + 20 + rnd.nextFloat() * (aR() - aL() - 40);
-                        Uni.UShot s = shot(rx, L.camY - 10, 0, 1.3f + rage() * 0.6f, UniArt.qmark);
+                        Uni.UShot s = shot(rx, L.simY - 10, 0, 1.3f + rage() * 0.6f, UniArt.qmark);
                         s.sine = true;
                         s.amp = 6;
                         s.freq = 0.15f;

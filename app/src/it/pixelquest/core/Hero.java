@@ -39,6 +39,22 @@ public final class Hero {
         this.icon = HeroArt.icon(look);
     }
 
+    private final Sprite[][] altFrames = new Sprite[3][];
+    private final Sprite[] altIcon = new Sprite[3];
+
+    /** Frames of outfit {@code alt} (0 = the usual clothes). */
+    public Sprite[] frames(int alt) {
+        if (alt <= 0) return frames;
+        if (altFrames[alt] == null) altFrames[alt] = HeroArt.frames(HeroArt.alt(look, alt));
+        return altFrames[alt];
+    }
+
+    public Sprite icon(int alt) {
+        if (alt <= 0) return icon;
+        if (altIcon[alt] == null) altIcon[alt] = HeroArt.icon(HeroArt.alt(look, alt));
+        return altIcon[alt];
+    }
+
     public static Hero[] ALL;
 
     public static void init() {

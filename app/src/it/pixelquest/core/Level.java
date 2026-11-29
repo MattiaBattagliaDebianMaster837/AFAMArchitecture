@@ -23,6 +23,27 @@ public final class Level {
     public final ArrayList<Entity> ents = new ArrayList<>();
     private final ArrayList<Entity> adds = new ArrayList<>();
     public Player player;
+    /**
+     * Story in two over Wi-Fi: both heroes (the host's first). The two phones run the same level in lockstep, so
+     * nothing the simulation does may depend on this phone (its camera, its screen width, its save): it uses
+     * {@link #simX} / {@link #simW} instead of the camera, and the heroes near each entity instead of "the player".
+     * {@link #player} is always this phone's hero outside the update.
+     */
+    public Player[] players;
+    public boolean coop;
+    public int localIdx;
+    /** co-op: who the heroes are (to rebuild the level from the checkpoint) */
+    int[] coopHeroes, coopUpgs;
+    /** co-op: frames each fallen hero has been waiting to come back next to the friend */
+    final int[] downT = new int[2];
+    /** co-op: set when the friend left; the level goes on with this phone's hero only */
+    public String partnerGone;
+    /**
+     * The part of the level the simulation "sees" (enemies wake up, shots vanish, bosses drop things in it). In single
+     * player it is the camera; in co-op it is a camera shared by both phones, {@code simW} wide.
+     */
+    public float simX, simY;
+    public int simW, simH;
     /** set in battle mode: the battle drives update / render / HUD and owns the fighters */
     public Battle battle;
     public float camX, camY;
@@ -163,11 +184,36 @@ public final class Level {
         camY = Math.max(0, Math.min(th * T - game.H, player.y - game.H * 0.55f));
         banner = def.code + "  " + def.name;
         bannerT = 150;
+        simX = camX;
+        simY = camY;
+        simW = game.W;
+        simH = game.H;
     }
 
     void add(Entity e) {
         e.L = this;
+        if (coop) toughen(e);
         adds.add(e);
+    }
+
+    /** Co-op: enemies take more hits (two heroes are attacking them). */
+    private static void toughen(Entity e) {
+        if (e instanceof Ents.Enemy) {
+            Ents.Enemy en = (Ents.Enemy) e;
+            if (!en.toughened) {
+                en.toughened = true;
+                en.hp += Math.max(1, en.hp / 2);
+            }
+        }
+    }
+
+    /** The heroes in the level: one, or two in co-op. */
+    private final Player[] solo = new Player[1];
+
+    public Player[] heroes() {
+        if (coop) return players;
+        solo[0] = player;
+        return solo;
     }
 
     public void spawn(Entity e) {
@@ -202,6 +248,10 @@ public final class Level {
         phaseA = pa;
         Sfx.play(Sfx.SELECT);
         // a block appearing inside the hero pushes him up on top of it
+        for (Player hero : heroes()) pushOut(hero);
+    }
+
+    private void pushOut(Player player) {
         if (player != null && !player.dying) {
             int l = (int) Math.floor(player.x / T), r = (int) Math.floor((player.right() - 0.01f) / T);
             int tp = (int) Math.floor(player.y / T), bt = (int) Math.floor((player.bottom() - 0.01f) / T);
@@ -457,6 +507,16 @@ public final class Level {
             battle.update(in);
             return;
         }
+        if (coop) {
+            coopIn[0] = in;
+            coopIn[1] = noInput;
+            updateCoop(coopIn);
+            return;
+        }
+        simX = camX;
+        simY = camY;
+        simW = game.W;
+        simH = game.H;
         frame++;
         if (bannerT > 0) bannerT--;
         if (shake > 0) shake--;
@@ -499,7 +559,7 @@ public final class Level {
                 if (e.dead || !active(e)) continue;
                 player.interact(e);
             }
-            collectTileCoins();
+            collectTileCoins(player);
         }
         // remove dead
         for (int i = ents.size() - 1; i >= 0; i--) if (ents.get(i).dead) ents.remove(i);
@@ -524,8 +584,7 @@ public final class Level {
         return false;
     }
 
-    private void collectTileCoins() {
-        Player p = player;
+    private void collectTileCoins(Player p) {
         int l = (int) Math.floor(p.x / T), r = (int) Math.floor((p.right() - 0.01f) / T);
         int tp = (int) Math.floor((p.y - 4) / T), bt = (int) Math.floor((p.bottom() - 0.01f) / T);
         for (int rr = tp; rr <= bt; rr++)
@@ -539,6 +598,238 @@ public final class Level {
                     p.die();
                 }
             }
+    }
+
+    /** x is far from what the simulation sees (shots and stray things vanish there). */
+    public boolean offX(float x, float margin) {
+        if (!coop) return x < camX - margin || x > camX + game.W + margin;
+        for (Player p : players) if (Math.abs(x - p.cx()) < simW / 2f + 40 + margin) return false;
+        return true;
+    }
+
+    /** y is below what the simulation sees. */
+    public boolean belowView(float y, float margin) {
+        if (!coop) return y > camY + game.H + margin;
+        for (Player p : players) if (y < p.cy() + simH * 0.6f + margin) return false;
+        return true;
+    }
+
+    /** x is within {@code range} of the middle of what the simulation sees (co-op: of one of the heroes). */
+    public boolean nearView(float x, float range) {
+        if (!coop) return Math.abs(x - (camX + game.W / 2f)) < range;
+        for (Player p : players) if (Math.abs(x - p.cx()) < range) return true;
+        return false;
+    }
+
+    private boolean activeCoop(Entity e) {
+        if (e.alwaysActive || e.boss) return true;
+        for (Player p : players)
+            if (Math.abs(e.cx() - p.cx()) < simW * 0.5f + 92) {
+                e.alwaysActive = e.enemy;
+                return true;
+            }
+        return false;
+    }
+
+    /** The hero an entity cares about: the nearest one still standing. */
+    private int nearest(Entity e) {
+        int best = 0;
+        float bd = Float.MAX_VALUE;
+        for (int i = 0; i < players.length; i++) {
+            Player p = players[i];
+            if (p.dying) continue;
+            float d = Math.abs(p.cx() - e.cx()) + Math.abs(p.cy() - e.cy());
+            if (d < bd) {
+                bd = d;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private final Input[] coopIn = new Input[2];
+    private final Input[] coopPin = new Input[2];
+
+    /**
+     * Co-op: make this level a level for two. {@code heroes}/{@code upgs}: host's hero first; {@code local}: which
+     * one is played on this phone; {@code w}: width of the shared view.
+     */
+    public void makeCoop(int[] heroes, int[] upgs, int local, int w) {
+        coop = true;
+        coopHeroes = heroes.clone();
+        coopUpgs = upgs.clone();
+        localIdx = local;
+        simW = w;
+        simH = 224;
+        players = new Player[2];
+        for (int i = 0; i < 2; i++) {
+            float sx = spawnX + i * 12;
+            if (solidAt(sx + 5, spawnY + 10)) sx = spawnX;
+            players[i] = new Player(this, Hero.ALL[heroes[i]], sx, spawnY, upgs[i]);
+        }
+        if (heroes[0] == heroes[1]) players[1].alt = 1;
+        player = players[local];
+        for (Entity e : ents) toughen(e);
+        if (bossEnt != null) bossEnt.hp = bossEnt.maxHp = Math.round(bossEnt.maxHp * 1.7f);
+        float maxX = tw * T - simW;
+        simX = Math.max(0, Math.min(maxX, (players[0].cx() + players[1].cx()) / 2f - simW / 2f));
+        if (def.autoscroll > 0) simX = Math.max(0, Math.min(maxX, spawnX - 40));
+        if (maxX < 0) simX = maxX / 2f;
+        simY = Math.max(0, Math.min(th * T - simH, players[0].y - simH * 0.55f));
+        camX = Math.max(0, Math.min(tw * T - game.W, player.cx() - game.W / 2f));
+        if (tw * T < game.W) camX = (tw * T - game.W) / 2f;
+        if (def.autoscroll > 0) camX = simX;
+    }
+
+    /** Co-op: the friend left (or the link broke): the level goes on with this phone's hero only. */
+    public void dropPartner(String why) {
+        if (!coop) return;
+        coop = false;
+        player = players[localIdx];
+        partnerGone = why;
+        banner = why;
+        bannerT = 200;
+        if (state == DEAD) return;
+        if (player.dying) playerDied();
+    }
+
+    /** One frame of a level played by two (inputs: host's first). */
+    public void updateCoop(Input[] ins) {
+        frame++;
+        if (bannerT > 0) bannerT--;
+        if (shake > 0) shake--;
+        for (int i = 0; i < bump.length; i++) if (bump[i] > 0) bump[i]--;
+        for (int i = 0; i < 2; i++) coopPin[i] = state == PLAY ? ins[i] : noInput;
+        input = coopPin[0];
+        updatePhase();
+        for (Entity e : ents) if (e.platform && !e.dead && activeCoop(e)) {
+            float ox = e.x, oy = e.y;
+            e.update();
+            e.pdx = e.x - ox;
+            e.pdy = e.y - oy;
+            e.t++;
+        }
+        for (int i = 0; i < 2; i++) {
+            Player p = players[i], o = players[1 - i];
+            player = p;
+            input = coopPin[i];
+            if (state == CLEAR || state == BOSSWIN) p.autoWalk = true;
+            if (p.dying && state == PLAY) { // fallen: back next to the friend after a while (once the friend is on the ground)
+                if (++downT[i] > 150 && !o.dying && o.onGround) {
+                    p.revive(o.x, o.y);
+                    downT[i] = 0;
+                    for (int k = 0; k < 6; k++) spawn(new Ents.Sparkle(p.x + k * 2, p.y + (k * 5) % 20));
+                    Sfx.play(Sfx.SPROUT);
+                }
+            }
+            p.update(coopPin[i]);
+            if (def.autoscroll > 0 && state == PLAY && !p.dying) {
+                float left = simX + 2;
+                if (p.x < left) {
+                    p.x = left;
+                    if (solidAt(p.right() + 0.5f, p.cy())) p.die();
+                }
+                if (p.right() > simX + simW - 4) p.x = simX + simW - 4 - p.w;
+            }
+        }
+        // boss arena: the first one in closes the gate and pulls the friend in
+        if (arenaCol >= 0 && !arenaLocked)
+            for (int i = 0; i < 2; i++)
+                if (!players[i].dying && players[i].x > (arenaCol + 1) * T) {
+                    lockArena();
+                    Player o = players[1 - i];
+                    if (o.x < (arenaCol + 1) * T + 4) {
+                        o.x = players[i].x;
+                        o.y = players[i].y;
+                        o.vx = o.vy = 0;
+                    }
+                    break;
+                }
+        for (Entity e : ents) {
+            if (e.platform || e.dead) continue;
+            if (!activeCoop(e)) continue;
+            int k = nearest(e);
+            player = players[k];
+            input = coopPin[k];
+            e.update();
+            e.t++;
+        }
+        for (int i = 0; i < 2; i++) {
+            Player p = players[i];
+            if (p.dying) continue;
+            player = p;
+            input = coopPin[i];
+            for (Entity e : ents) {
+                if (e.dead || !activeCoop(e)) continue;
+                p.interact(e);
+            }
+            collectTileCoins(p);
+        }
+        for (int i = ents.size() - 1; i >= 0; i--) if (ents.get(i).dead) ents.remove(i);
+        flushAdds();
+        updateSimCamera();
+        player = players[localIdx];
+        input = coopPin[localIdx];
+        updateCamera();
+        stateT++;
+        if (state == PLAY) game.attemptFrames++;
+        boolean skip = stateT > 130 && (ins[0].aP || ins[0].cP || ins[1].aP || ins[1].cP);
+        if (state == DEAD && stateT > 110) game.onCoopFailed(this);
+        else if (state == CLEAR && (stateT > 420 || skip)) game.onLevelClear(this);
+        else if (state == BOSSWIN && (stateT > 460 || skip)) game.onLevelClear(this);
+    }
+
+    /** Co-op: a hero fell. Only when both are down the level starts again (from the checkpoint). */
+    void heroDown(Player p) {
+        boolean all = true;
+        for (Player o : players) if (!o.dying) all = false;
+        if (all) playerDied();
+        else {
+            Sfx.play(Sfx.DIE);
+            spawn(new Ents.FloatText(p.cx(), p.y - 10, "TORNA TRA POCO!", 0xFFFFE070));
+        }
+    }
+
+    /** The camera shared by the two phones in co-op (only the simulation uses it). */
+    private void updateSimCamera() {
+        float minX = 0, maxX = tw * T - simW;
+        if (arenaLocked) minX = Math.min(maxX, arenaCol * T);
+        float sx = 0, sy = 0;
+        int n = 0;
+        for (Player p : players)
+            if (!p.dying) {
+                sx += p.cx();
+                sy += p.y;
+                n++;
+            }
+        if (def.autoscroll > 0) {
+            if (state == PLAY && frame > 100 && n > 0) simX += def.autoscroll;
+        } else if (n > 0 && state == PLAY) simX += (sx / n - simW / 2f - simX) * 0.12f;
+        simX = Math.max(minX, Math.min(maxX, simX));
+        if (maxX < 0) simX = maxX / 2f;
+        if (n > 0) simY += (sy / n - simH * 0.52f - simY) * 0.1f;
+        simY = Math.max(0, Math.min(th * T - simH, simY));
+    }
+
+    /** Fingerprint of the state, compared between the two phones (co-op). */
+    public int checksum() {
+        int h = 17;
+        for (Player p : players) {
+            h = h * 31 + Float.floatToIntBits(p.x);
+            h = h * 31 + Float.floatToIntBits(p.y);
+            h = h * 31 + Float.floatToIntBits(p.vx);
+            h = h * 31 + Float.floatToIntBits(p.vy);
+            h = h * 31 + p.hp * 3 + (p.dying ? 1 : 0);
+        }
+        int n = 0;
+        for (Entity e : ents) {
+            if (e instanceof Ents.Particle) continue;
+            if (n++ < 40) h = h * 31 + (int) e.x * 7 + (int) e.y;
+        }
+        h = h * 31 + n;
+        h = h * 31 + state * 5 + coins;
+        if (bossEnt != null) h = h * 31 + bossEnt.hp;
+        return h;
     }
 
     private void lockArena() {
@@ -556,9 +847,12 @@ public final class Level {
         int W = game.W, H = game.H;
         float minX = 0, maxX = tw * T - W;
         if (arenaLocked) minX = Math.min(maxX, arenaCol * T);
+        Player player = this.player;
+        if (coop && player.dying && !players[1 - localIdx].dying) player = players[1 - localIdx]; // watch the friend meanwhile
         float targetX = player.cx() - W / 2f + player.facing * 28;
         if (state != PLAY) targetX = camX;
-        if (def.autoscroll > 0) {
+        if (coop && def.autoscroll > 0) camX = simX;
+        else if (def.autoscroll > 0) {
             if (state == PLAY && frame > 100 && !player.dying) camX += def.autoscroll;
         } else camX += (targetX - camX) * 0.12f;
         camX = Math.max(minX, Math.min(maxX, camX));
@@ -619,7 +913,7 @@ public final class Level {
         shake = 30;
         game.audio.music(-1);
         Sfx.play(Sfx.BOSSDIE);
-        spawn(new Ents.Trophy(camX + game.W / 2f - 7, camY - 20));
+        spawn(new Ents.Trophy(simX + simW / 2f - 7, simY - 20));
         banner = "BOSS SCONFITTO!";
         bannerT = 180;
     }
@@ -656,6 +950,7 @@ public final class Level {
             sy = (frame * 13 % 5) - 2;
         }
         theme.stage = def.pos;
+        theme.battle = battle;
         theme.drawBackground(g, camX, camY, th * T, frame);
         g.ox = sx;
         g.oy = sy;
@@ -715,11 +1010,32 @@ public final class Level {
             }
         for (Entity e : ents) if (!(e instanceof Ents.Particle)) e.render(g, cx, cy);
         if (battle != null) battle.renderFighters(g, cx, cy);
+        else if (coop) renderCoopHeroes(g, cx, cy);
         else player.render(g, cx, cy);
         for (Entity e : ents) if (e instanceof Ents.Particle) e.render(g, cx, cy);
         // lava glow over everything near the bottom in lava world
         g.ox = 0;
         g.oy = 0;
+    }
+
+    private void renderCoopHeroes(Gfx g, int cx, int cy) {
+        Player me = players[localIdx], fr = players[1 - localIdx];
+        fr.render(g, cx, cy);
+        me.render(g, cx, cy);
+        if (fr.dying) return;
+        int col = 0xFF4A9AFF;
+        int mx = Math.round(fr.cx()) - cx, my = Math.round(fr.y) - cy - 6;
+        g.textC("AMICO", mx, my - 8, col, 0xFF000000, 1);
+        // the friend out of sight: a bubble with the face on the edge of the screen
+        boolean offL = fr.right() < cx, offR = fr.x > cx + g.w, offU = fr.bottom() < cy, offD = fr.y > cy + g.h;
+        if (offL || offR || offU || offD) {
+            int bx = offL ? 14 : offR ? g.w - 14 : Math.max(14, Math.min(g.w - 14, mx));
+            int by = offU ? 44 : offD ? g.h - 40 : Math.max(44, Math.min(g.h - 40, Math.round(fr.cy()) - cy));
+            g.circle(bx, by, 10, 0xFF101020, 200);
+            g.ring(bx, by, 10, 1, col, 255);
+            Sprite ic = fr.icon();
+            g.blit(ic, bx - ic.w / 2, by - ic.h / 2);
+        }
     }
 
     private void renderResults(Gfx g) {
@@ -795,6 +1111,16 @@ public final class Level {
         for (int i = 0; i < gemCount; i++) {
             boolean got = (gems & (1 << i)) != 0 || (game.save.gems(def.index) & (1 << i)) != 0;
             g.blit(got ? Art.hudGem : Art.hudGemEmpty, g.w / 2 - 22 + i * 15, 4);
+        }
+        if (coop) { // the friend: face and hearts, top right
+            Player fr = players[1 - localIdx];
+            int fx = g.w - 34 - 44, fy = 22;
+            g.blit(fr.icon(), fx - 18, fy - 2, false, fr.dying ? 110 : 255, 0);
+            for (int i = 0; i < Player.MAX_HP; i++) g.blit(i < fr.hp ? Art.hudHeart : Art.hudHeartEmpty, fx + i * 12, fy);
+            if (player.dying && state == PLAY && !fr.dying) {
+                String w = fr.onGround ? "TORNI ACCANTO ALL'AMICO..." : "TORNI QUANDO L'AMICO TOCCA TERRA";
+                g.textC(w, g.w / 2, g.h / 2 - 20, 0xFFFFE070, 0xFF000000, 1);
+            }
         }
         // timer (top right, under the pause button)
         if (state == PLAY) {

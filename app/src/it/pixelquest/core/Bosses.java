@@ -258,7 +258,7 @@ public final class Bosses {
                         Sfx.play(Sfx.THUD);
                         // rocks fall from the ceiling
                         for (int k = 0; k < 2 + (int) (rage() * 3); k++)
-                            L.spawn(new Ents.Shot(L.camX + 40 + ((t * 37 + k * 97) % (L.game.W - 80)), L.camY - 10 - k * 30, 0, 0.5f, Ents.Shot.ROCK));
+                            L.spawn(new Ents.Shot(L.simX + 40 + ((t * 37 + k * 97) % (L.simW - 80)), L.simY - 10 - k * 30, 0, 0.5f, Ents.Shot.ROCK));
                     }
                     break;
                 case 3: // stunned
@@ -532,8 +532,8 @@ public final class Bosses {
                         Sfx.play(Sfx.THUD);
                         int n = 3 + (int) (rage() * 3);
                         for (int k = 0; k < n; k++) {
-                            float ix = L.camX + 24 + ((t * 53 + k * 71) % (L.game.W - 48));
-                            L.spawn(new Ents.Shot(ix, L.camY - 8 - k * 26, 0, 0, Ents.Shot.ICICLE));
+                            float ix = L.simX + 24 + ((t * 53 + k * 71) % (L.simW - 48));
+                            L.spawn(new Ents.Shot(ix, L.simY - 8 - k * 26, 0, 0, Ents.Shot.ICICLE));
                         }
                     }
                     break;
@@ -660,7 +660,7 @@ public final class Bosses {
                         state = 2;
                         if (rage() > 0.3f) // fire rain while teleporting
                             for (int k = 0; k < 3; k++)
-                                L.spawn(new Ents.Shot(L.camX + 30 + ((t * 41 + k * 113) % (L.game.W - 60)), L.camY - 10 - k * 20, 0, 1.8f, Ents.Shot.FIRE));
+                                L.spawn(new Ents.Shot(L.simX + 30 + ((t * 41 + k * 113) % (L.simW - 60)), L.simY - 10 - k * 20, 0, 1.8f, Ents.Shot.FIRE));
                     }
                     break;
                 case 2: // fade in, stay vulnerable a moment

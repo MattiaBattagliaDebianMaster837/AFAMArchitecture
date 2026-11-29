@@ -29,6 +29,10 @@ final class BattleMenu {
     Battle.Config netCfg;
     String netProblem;
     final StringBuilder ip = new StringBuilder();
+    /** a short message replacing the subtitle for a moment */
+    private String note;
+    private int noteT;
+    static final int ACOLS = 5;
 
     BattleMenu(Game g) {
         this.g = g;
@@ -99,13 +103,23 @@ final class BattleMenu {
     }
 
     private int thumbW() {
-        return Math.min(112, (g.W - 24) / 4);
+        return Math.min(80, (g.W - 32) / ACOLS);
     }
 
     private int[] thumb(int i) {
         int tw = thumbW(), th = tw * 224 / 480;
-        int x0 = g.W / 2 - (tw * 4 + 12) / 2;
-        return new int[]{x0 + (i % 4) * (tw + 4), 38 + (i / 4) * (th + 16), tw, th};
+        int x0 = g.W / 2 - (tw * ACOLS + 4 * (ACOLS - 1)) / 2;
+        return new int[]{x0 + (i % ACOLS) * (tw + 4), 36 + (i / ACOLS) * (th + 13), tw, th};
+    }
+
+    /** CPU rivals allowed: at most 5 fighters in all */
+    private int maxRivals() {
+        return mode == MODE_CPU ? 4 : 3;
+    }
+
+    private void say(String s) {
+        note = s;
+        noteT = 120;
     }
 
     private int[] resultBtn(int k) {
@@ -174,7 +188,6 @@ final class BattleMenu {
             case S_RIVALS:
                 if (in.leftP) cursor = (cursor + 7) % 8;
                 if (in.rightP) cursor = (cursor + 1) % 8;
-                if (cursor < n && cursor == cfg.hero) cursor = (cursor + (in.leftP ? 7 : 1)) % 8;
                 if (in.aP) activate(cursor);
                 if (in.cP || in.sP) next();
                 for (float[] tp : g.touch.taps) {
@@ -186,11 +199,11 @@ final class BattleMenu {
                 }
                 break;
             case S_ARENA: {
-                int na = Battle.ARENAS.length;
+                int na = Battle.ARENAS.length + 1; // the last card: random
                 if (in.leftP) cfg.arena = (cfg.arena + na - 1) % na;
                 if (in.rightP) cfg.arena = (cfg.arena + 1) % na;
-                if (in.upP && cfg.arena >= 4) cfg.arena -= 4;
-                if (in.downP && cfg.arena + 4 < na) cfg.arena += 4;
+                if (in.upP && cfg.arena >= ACOLS) cfg.arena -= ACOLS;
+                if (in.downP && cfg.arena + ACOLS < na) cfg.arena += ACOLS;
                 if (in.leftP || in.rightP || in.upP || in.downP) Sfx.play(Sfx.SELECT);
                 if (in.aP || in.cP) next();
                 for (float[] tp : g.touch.taps) {
@@ -245,7 +258,7 @@ final class BattleMenu {
         Sfx.play(Sfx.CONFIRM);
         mode = k;
         netProblem = null;
-        if (k == MODE_HOST) cfg.rivals[cfg.hero] = false;
+        for (int i = cfg.rivals.length - 1; i >= 0 && cfg.rivalCount() > maxRivals(); i--) cfg.rivals[i] = false;
         enterSetup(S_HERO);
     }
 
@@ -280,10 +293,14 @@ final class BattleMenu {
 
     void activate(int i) {
         int n = Hero.ALL.length;
-        if (i < n) {
-            if (i == cfg.hero) return;
+        if (i < n) { // your own hero too: a CPU copy with other clothes
             if (mode == MODE_CPU && cfg.rivals[i] && cfg.rivalCount() <= 1) {
                 Sfx.play(Sfx.EMPTY); // at least one rival
+                return;
+            }
+            if (!cfg.rivals[i] && cfg.rivalCount() >= maxRivals()) {
+                Sfx.play(Sfx.EMPTY);
+                say("MASSIMO 5 LOTTATORI: TOGLINE UNO PRIMA");
                 return;
             }
             cfg.rivals[i] = !cfg.rivals[i];
@@ -391,6 +408,7 @@ final class BattleMenu {
 
     void renderSetup(Gfx gx) {
         backdrop(gx);
+        if (noteT > 0) noteT--;
         int n = Hero.ALL.length;
         boolean wifi = mode != MODE_CPU;
         switch (step) {
@@ -413,8 +431,9 @@ final class BattleMenu {
             case S_HERO:
             case S_RIVALS: {
                 String sub = step == S_HERO ? (wifi ? "SCEGLI IL TUO PERSONAGGIO" : "1/3  SCEGLI IL TUO PERSONAGGIO")
-                        : mode == MODE_HOST ? "AGGIUNGI PERSONAGGI DEL TELEFONO (FACOLTATIVO)" : "2/3  SCEGLI GLI AVVERSARI (TOCCA PER AGGIUNGERE)";
-                gx.textC(sub, g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                        : mode == MODE_HOST ? "AGGIUNGI PERSONAGGI DEL TELEFONO (FACOLTATIVO)" : "2/3  SCEGLI GLI AVVERSARI (ANCHE IL TUO STESSO)";
+                if (noteT > 0 && note != null) gx.textC(note, g.W / 2, 24, 0xFFFFE070, 0xFF000000, 1);
+                else gx.textC(sub, g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
                 for (int i = 0; i < n; i++) heroCard(gx, i);
                 if (step == S_RIVALS) {
                     button(gx, optBtn(0), "CPU: " + Battle.LEVEL_NAMES[cfg.level], cursor == 5);
@@ -426,10 +445,9 @@ final class BattleMenu {
             }
             case S_ARENA: {
                 gx.textC(wifi ? "SCEGLI L'ARENA" : "3/3  SCEGLI L'ARENA", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
-                for (int i = 0; i < Battle.ARENAS.length; i++) arenaCard(gx, i);
-                Battle.Arena a = Battle.ARENAS[cfg.arena];
-                int[] r = thumb(Battle.ARENAS.length - 1);
-                gx.textC(a.name + ": " + a.desc, g.W / 2, r[1] + r[3] + 17, 0xFFFFE070, 0xFF000000, 1);
+                for (int i = 0; i <= Battle.ARENAS.length; i++) arenaCard(gx, i);
+                int[] r = thumb(Battle.ARENAS.length);
+                gx.textC(arenaText(), g.W / 2, Math.min(g.H - 37, r[1] + r[3] + 15), 0xFFFFE070, 0xFF000000, 1);
                 button(gx, backBtn(), "INDIETRO", false);
                 button(gx, nextBtn(), mode == MODE_CPU ? "COMBATTI!" : "APRI PARTITA", true);
                 break;
@@ -480,7 +498,7 @@ final class BattleMenu {
         String addr = ips.isEmpty() ? "NESSUNA RETE: ATTIVA WI-FI O HOTSPOT" : "INDIRIZZO DI QUESTO TELEFONO: " + ips.get(0);
         gx.textC(addr, g.W / 2, 148, 0xFFFFE070, 0xFF000000, 1);
         gx.textC("SULL'ALTRO TELEFONO: BATTAGLIA, UNISCITI A UNA PARTITA WI-FI", g.W / 2, 162, 0xFFC0C0D8, 0xFF000000, 1);
-        gx.textC(Battle.ARENAS[cfg.arena].name + "  -  VITE " + cfg.stocks + (cfg.rivalCount() > 0 ? "  -  CPU " + cfg.rivalCount() : ""), g.W / 2, 176, 0xFFFFFFFF, 0xFF000000, 1);
+        gx.textC(arenaName() + "  -  VITE " + cfg.stocks + (cfg.rivalCount() > 0 ? "  -  CPU " + cfg.rivalCount() : ""), g.W / 2, 176, 0xFFFFFFFF, 0xFF000000, 1);
         button(gx, backBtn(), "INDIETRO", false);
         button(gx, nextBtn(), "COMBATTI!", ok);
     }
@@ -538,6 +556,16 @@ final class BattleMenu {
         button(gx, backBtn(), "INDIETRO", false);
     }
 
+    private String arenaName() {
+        return cfg.randomArena() ? "ARENA CASUALE" : Battle.ARENAS[cfg.arena].name;
+    }
+
+    private String arenaText() {
+        if (cfg.randomArena()) return "CASUALE: OGNI PARTITA UN'ARENA DIVERSA";
+        Battle.Arena a = Battle.ARENAS[cfg.arena];
+        return a.name + ": " + a.desc;
+    }
+
     private void heroCard(Gfx gx, int i) {
         Hero h = Hero.ALL[i];
         int[] r = card(i);
@@ -557,29 +585,41 @@ final class BattleMenu {
         if (Gfx.textW(ab, 1) > r[2] - 4) ab = ab.substring(0, Math.max(1, (r[2] - 4) / 6));
         gx.textC(ab, r[0] + r[2] / 2, r[1] + 80, 0xFFFF9A5A, 0xFF000000, 1);
         if (step == S_RIVALS) {
-            String tag = me ? "TU" : rival ? "CPU" : "+";
-            gx.textC(tag, r[0] + r[2] / 2, r[1] + 100, me ? Battle.SLOT_COLORS[0] : rival ? 0xFF4A9AFF : 0xFF8A8AA8, 0xFF000000, 2);
+            if (me) { // tap it again to add a CPU copy of your hero
+                boolean copy = cfg.rivals[i];
+                if (copy) { // the copy, in its other clothes
+                    Sprite cs = h.frames(1)[HeroArt.IDLE0 + (g.frame / 30) % 2];
+                    gx.blit(cs, r[0] + r[2] - cs.w - 3, r[1] + 44, true);
+                }
+                gx.textC("TU", r[0] + r[2] / 2, r[1] + 92, Battle.SLOT_COLORS[0], 0xFF000000, 2);
+                gx.textC(copy ? "COPIA CPU" : "+COPIA", r[0] + r[2] / 2, r[1] + 109, copy ? 0xFF4A9AFF : 0xFF8A8AA8, 0xFF000000, 1);
+            } else {
+                String tag = rival ? "CPU" : "+";
+                gx.textC(tag, r[0] + r[2] / 2, r[1] + 100, rival ? 0xFF4A9AFF : 0xFF8A8AA8, 0xFF000000, 2);
+            }
         } else if (me) gx.textC("TU", r[0] + r[2] / 2, r[1] + 100, 0xFFFFE070, 0xFF000000, 2);
     }
 
     private void arenaCard(Gfx gx, int i) {
         if (thumbs == null) makeThumbs();
         int[] r = thumb(i);
-        boolean sel = cfg.arena == i;
+        boolean random = i == Battle.RANDOM_ARENA;
+        boolean sel = cfg.arena == i || random && cfg.randomArena();
         gx.blit(thumbs[i], r[0], r[1]);
+        if (random) gx.textC("?", r[0] + r[2] / 2, r[1] + r[3] / 2 - 10, (g.frame / 15) % 2 == 0 ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 3);
         gx.rect(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, sel ? 0xFFFFE070 : 0xFF3A3A5A);
         if (sel) gx.rect(r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, 0xFFFFE070);
-        String nm = Battle.ARENAS[i].name;
-        if (Gfx.textW(nm, 1) > r[2]) nm = nm.substring(0, r[2] / 6);
-        gx.textC(nm, r[0] + r[2] / 2, r[1] + r[3] + 4, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
+        String nm = random ? "CASUALE" : Battle.ARENAS[i].label;
+        while (Gfx.textW(nm, 1) > r[2] + 2 && nm.length() > 3) nm = nm.substring(0, nm.length() - 1);
+        gx.textC(nm, r[0] + r[2] / 2, r[1] + r[3] + 3, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
     }
 
     /** A small picture of each arena: the real background and tiles, scaled down. */
     private void makeThumbs() {
-        thumbs = new Sprite[Battle.ARENAS.length];
+        thumbs = new Sprite[Battle.ARENAS.length + 1];
         Gfx big = new Gfx(480, 224);
         int tw = thumbW(), th = tw * 224 / 480;
-        for (int i = 0; i < thumbs.length; i++) {
+        for (int i = 0; i < Battle.ARENAS.length; i++) {
             Battle.Arena a = Battle.ARENAS[i];
             Level L = new Level(g, new LevelDef(a.name, a.world, a.stage, a.music, a.rows), false);
             L.player.x = -999;
@@ -603,6 +643,12 @@ final class BattleMenu {
                 }
             thumbs[i] = s;
         }
+        // "random": strips of four arenas, darkened, with a question mark drawn on top
+        Sprite rs = new Sprite(tw, th);
+        int[] pick = {0, 7, 9, 10};
+        for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++) rs.set(x, y, Gfx.shade(thumbs[pick[Math.min(3, x * 4 / tw)]].get(x, y), 0.55f));
+        thumbs[Battle.ARENAS.length] = rs;
     }
 
     // =================================================================== results
@@ -660,7 +706,7 @@ final class BattleMenu {
         gx.textC(youWon ? "HAI VINTO!" : "HAI PERSO...", g.W / 2, 6, youWon ? 0xFFFFE070 : 0xFFFF8A7A, 0xFF000000, 3);
         gx.textC(youWon ? "" : "VINCE " + first + "!", g.W / 2, 32, 0xFFFFFFFF, 0xFF000000, 1);
         // the winner celebrating
-        Sprite s = win.hero.frames[(g.frame / 20) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(3);
+        Sprite s = win.hero.frames(win.alt)[(g.frame / 20) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(3);
         int wx = Math.max(10, g.W / 2 - 220), wy = 60 + (int) Math.abs(StrictMath.sin(g.frame * 0.08) * 6);
         gx.blit(s, wx, wy);
         gx.fill(wx + 6, wy - 6, 48, 6, 0xFF1A1A22); // graduation cap: the champion of Unipa
@@ -682,7 +728,7 @@ final class BattleMenu {
             int y = ty + 16 + i * 19, col = Battle.SLOT_COLORS[p.slot % Battle.SLOT_COLORS.length];
             gx.fillA(tx - 4, y - 4, 262, 17, col, p.cpu ? 40 : 80);
             gx.textO(p.place + ".", tx, y, p.place == 1 ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
-            gx.blit(p.hero.icon, tx + 16, y - 4);
+            gx.blit(p.icon(), tx + 16, y - 4);
             String nm = p.hero.name.substring(0, p.hero.name.indexOf(' ')) + (p == last.local() ? " (TU)" : p.cpu ? "" : " (AMICO)");
             gx.textO(nm, tx + 36, y, 0xFFFFFFFF, 0xFF000000, 1);
             gx.textO("" + p.kos, tx + 132, y, 0xFFFFFFFF, 0xFF000000, 1);

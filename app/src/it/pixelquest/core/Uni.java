@@ -75,7 +75,7 @@ public final class Uni {
                     return;
                 }
             }
-            if (y > L.th * T + 40 || x < L.camX - 200 || x > L.camX + L.game.W + 200 || y < L.camY - 300) dead = true;
+            if (y > L.th * T + 40 || L.offX(x, 200) || y < L.simY - 300) dead = true;
         }
 
         void boom() {
@@ -112,9 +112,8 @@ public final class Uni {
         @Override
         public void update() {
             super.update();
-            Player p = L.player;
             float r = 6 + t * 1.3f;
-            if (t < 10 && Math.abs(p.cx() - x) < r + 4 && Math.abs(p.cy() - y) < r + 8) p.hurt(x, false);
+            for (Player p : L.heroes()) if (t < 10 && Math.abs(p.cx() - x) < r + 4 && Math.abs(p.cy() - y) < r + 8) p.hurt(x, false);
             if (t == 1) L.shake = Math.max(L.shake, 5);
         }
 
@@ -520,8 +519,7 @@ public final class Uni {
                 while (beamEnd < L.th * T && !L.solidAt(cx(), beamEnd + 1)) beamEnd += 4;
             }
             if ((t + phase) % CYCLE == ON && Math.abs(cx() - L.player.cx()) < L.game.W) Sfx.play(Sfx.SHOOT);
-            Player p = L.player;
-            if (on() && !p.dying && p.overlaps(x + 5, y + 4, 6, beamEnd - y - 4)) p.hurt(cx(), false);
+            for (Player p : L.heroes()) if (on() && !p.dying && p.overlaps(x + 5, y + 4, 6, beamEnd - y - 4)) p.hurt(cx(), false);
         }
 
         @Override
@@ -560,12 +558,13 @@ public final class Uni {
 
         @Override
         public void update() {
-            Player p = L.player;
-            if (p.dying) return;
-            for (int k = 0; k < 3; k++) {
-                double a = angle() + k * Math.PI * 2 / 3;
-                float ex = ox + (float) StrictMath.cos(a) * R, ey = oy + (float) StrictMath.sin(a) * R * (k == 1 ? 0.5f : 1f);
-                if (Math.abs(p.cx() - ex) < 8 && Math.abs(p.cy() - ey) < 13) p.hurt(ex, false);
+            for (Player p : L.heroes()) {
+                if (p.dying) continue;
+                for (int k = 0; k < 3; k++) {
+                    double a = angle() + k * Math.PI * 2 / 3;
+                    float ex = ox + (float) StrictMath.cos(a) * R, ey = oy + (float) StrictMath.sin(a) * R * (k == 1 ? 0.5f : 1f);
+                    if (Math.abs(p.cx() - ex) < 8 && Math.abs(p.cy() - ey) < 13) p.hurt(ex, false);
+                }
             }
         }
 

@@ -313,7 +313,7 @@ public final class Combat {
             }
             if (L.battle != null) { // battle: the arena bounds (the camera differs from phone to phone)
                 if (y > L.th * T + 40 || x < -200 || x > L.tw * T + 200) dead = true;
-            } else if (y > L.th * T + 40 || x < L.camX - 200 || x > L.camX + L.game.W + 200) dead = true;
+            } else if (y > L.th * T + 40 || L.offX(x, 200)) dead = true;
         }
 
         /** Battle: batted back by Andrea's bat, it now belongs to him and flies at the others. */
