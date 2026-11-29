@@ -11,7 +11,9 @@ C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo person
 I protagonisti sono tutti e 5 i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
 **Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**.
 
-**APK pronto da installare:** [`release/Uniparty.apk`](release/Uniparty.apk)
+**APK pronto da installare (Android):** [`release/Uniparty.apk`](release/Uniparty.apk)
+**Su iPhone:** la versione web, che si gioca da Safari: [`docs/gioca/index.html`](docs/gioca/index.html)
+(vedi [Su iPhone](#su-iphone-versione-web)).
 
 | | |
 |---|---|
@@ -31,6 +33,31 @@ L'APK è firmato con una chiave di debug (`keystore/pixelquest-debug.p12`): le b
 fatte con `./build.sh` usano la stessa chiave, quindi si installano sopra la versione precedente.
 Il gioco prima si chiamava "Pixel Quest": il pacchetto interno (`it.pixelquest.game`) è rimasto lo stesso, quindi
 Uniparty si installa sopra la vecchia versione e i salvataggi restano.
+
+## Su iPhone (versione web)
+Apple non permette di installare un'app da un file come l'APK di Android: un'app vera per iPhone si può
+distribuire solo con un Mac (Xcode) e l'Apple Developer Program a pagamento, tramite App Store o TestFlight.
+Per questo Uniparty ha anche una **versione web**: lo stesso gioco (stesso codice Java, tradotto in JavaScript
+con TeaVM), in **un solo file HTML** di circa mezzo mega, che gira in Safari su iPhone e iPad e in qualunque browser.
+
+**Come darlo a chi ha l'iPhone**: mandagli il **link** della pagina, non il file. Un file HTML aperto da WhatsApp,
+Mail o File viene solo "visualizzato" e il gioco non parte; da un link invece funziona.
+1. Pubblica la pagina con GitHub Pages (gratis, una volta sola): nel repository vai su **Settings → Pages**,
+   in *Build and deployment* scegli **Deploy from a branch**, il ramo `claude/android-platform-game-mario-s7ubxu`
+   e la cartella **/docs**, poi **Save**. Dopo un paio di minuti il gioco è su
+   `https://mattiabattagliadebianmaster837.github.io/AFAMArchitecture/gioca/`.
+   (Va bene anche qualunque altro sito che ospita file: basta caricare `docs/gioca/index.html`.)
+2. Chi ha l'iPhone apre il link in **Safari**, tocca **Condividi** e poi **Aggiungi alla schermata Home**: compare
+   l'icona di Uniparty e il gioco si apre **a tutto schermo**, come un'app.
+
+Cosa c'è: la **storia** completa (con mappa, negozio, salvataggi) e la **battaglia contro il telefono** su tutte le
+arene, con gli stessi comandi touch (e la tastiera su computer: frecce, Spazio/Z salto, X spin, C abilità,
+V speciale, Invio pausa).
+Cosa non c'è: il **gioco in due tra telefoni** (battaglia Wi-Fi e storia in due), perché una pagina web non può
+usare la rete locale come l'app Android; nel menu queste voci dicono "solo nell'app Android".
+- Il gioco si tiene in orizzontale (in verticale chiede di girare il telefono).
+- I salvataggi restano nel browser di quel telefono. Se si cancellano i dati di Safari si perdono.
+- Su iPhone col tasto silenzioso attivo il suono può non sentirsi: togli il silenzioso.
 
 ## Comandi (touch)
 | Comando | Azione |
@@ -323,6 +350,8 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     CoopMenu (schermate della storia in due),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
 app/src/it/pixelquest/game/   parte Android: MainActivity, GameView (SurfaceView, touch, AudioTrack)
+web/                          versione web: WebMain (TeaVM), la pagina index.html, Net finto senza rete
+docs/gioca/index.html         la versione web pronta (un solo file), pubblicabile con GitHub Pages
 levels/levels.txt             i livelli in formato testo (convertiti in Levels.java da tools/genlevels.py)
 desktop/                      strumenti di test: simulatore headless con screenshot, bot che verifica i livelli
 tools/                        apkbuild.py (manifest binario + resources.arsc), ApkSign.java (firma v2)
@@ -339,6 +368,15 @@ Serve solo **JDK 17+**, **python3** e **curl** (non serve l'Android SDK né Grad
 ```
 Lo script scarica (una volta, con verifica SHA-256) da Maven Central: `android-all` di Robolectric (API 34)
 per compilare, `dalvik-dx` per generare il `classes.dex` e `apksig` per la firma APK v2.
+
+La versione web (iPhone):
+```bash
+./build-web.sh        # -> docs/gioca/index.html (un solo file con dentro tutto)
+```
+Usa TeaVM 0.17 (scaricato una volta da Maven Central, con verifica SHA-256) per tradurre in JavaScript il
+motore del gioco (`app/src/it/pixelquest/core`) più lo strato per il browser (`web/src`: schermo, tocchi,
+tastiera, audio, salvataggi). Al posto del collegamento Wi-Fi usa `web/stub/Net.java`, che dice che il gioco in
+due c'è solo su Android. La pagina è `web/index.html`.
 
 ### Test sul computer
 ```bash

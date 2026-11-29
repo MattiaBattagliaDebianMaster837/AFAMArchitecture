@@ -70,7 +70,7 @@ public final class CoopCheck {
             t++;
         }
         System.out.println("discovery: " + gg.coop.net.found.size() + " game(s) for two found after " + t + " frames");
-        gg.coop.joinHost(gg.coop.net.found.get(0).addr);
+        gg.coop.joinHost(gg.coop.net.found.get(0));
         t = 0;
         long until = System.currentTimeMillis() + 10000; // the join is repeated every 0.3 s: give lost packets time
         while (!(hg.coop.linked() && gg.coop.net.welcomed && hg.coop.net.peerHero >= 0 && gg.coop.net.peerHero >= 0) && System.currentTimeMillis() < until) {
@@ -231,7 +231,7 @@ public final class CoopCheck {
         gg.coop.net.extraSeek.add(new InetSocketAddress("127.0.0.1", hg.coop.net.localPort()));
         for (int i = 0; i < 60; i++) tick(hg, gg);
         shot.save(gg, "coop_2_find");
-        gg.coop.joinHost(gg.coop.net.found.get(0).addr);
+        gg.coop.joinHost(gg.coop.net.found.get(0));
         for (int i = 0; i < 90; i++) tick(hg, gg);
         shot.save(hg, "coop_3_lobby_ready");
         shot.save(gg, "coop_4_friend_waiting");

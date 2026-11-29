@@ -1,6 +1,5 @@
 package it.pixelquest.core;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 
 /**
@@ -63,7 +62,7 @@ final class BattleMenu {
             netProblem = null;
             return true;
         } catch (Exception e) {
-            netProblem = "RETE NON DISPONIBILE: ATTIVA IL WI-FI O L'HOTSPOT";
+            netProblem = Net.unsupported() != null ? Net.unsupported() : "RETE NON DISPONIBILE: ATTIVA IL WI-FI O L'HOTSPOT";
             net = null;
             return false;
         }
@@ -232,9 +231,9 @@ final class BattleMenu {
                 ArrayList<Net.Found> f = net != null ? net.found : new ArrayList<Net.Found>();
                 if (in.upP) cursor = Math.max(0, cursor - 1);
                 if (in.downP) cursor = Math.min(Math.max(0, f.size() - 1), cursor + 1);
-                if ((in.aP || in.cP) && cursor < f.size()) joinHost(f.get(cursor).addr);
+                if ((in.aP || in.cP) && cursor < f.size()) joinHost(f.get(cursor));
                 for (float[] tp : g.touch.taps) {
-                    for (int i = 0; i < Math.min(4, f.size()); i++) if (in(foundBtn(i), tp[0], tp[1])) joinHost(f.get(i).addr);
+                    for (int i = 0; i < Math.min(4, f.size()); i++) if (in(foundBtn(i), tp[0], tp[1])) joinHost(f.get(i));
                     if (in(ipBtn(), tp[0], tp[1])) openKeypad();
                     if (in(backBtn(), tp[0], tp[1])) back();
                 }
@@ -255,6 +254,11 @@ final class BattleMenu {
     }
 
     private void pickMode(int k) {
+        if (k != MODE_CPU && Net.unsupported() != null) { // web version: no Wi-Fi between phones
+            Sfx.play(Sfx.EMPTY);
+            say(Net.unsupported());
+            return;
+        }
         Sfx.play(Sfx.CONFIRM);
         mode = k;
         netProblem = null;
@@ -345,16 +349,11 @@ final class BattleMenu {
                 break;
             case S_KEYPAD:
                 try {
-                    String s = ip.toString().trim();
-                    String[] parts = s.split("\\.");
-                    if (parts.length != 4) throw new IllegalArgumentException();
-                    byte[] b = new byte[4];
-                    for (int k = 0; k < 4; k++) {
-                        int v = Integer.parseInt(parts[k]);
-                        if (v < 0 || v > 255) throw new IllegalArgumentException();
-                        b[k] = (byte) v;
-                    }
-                    joinHost(new InetSocketAddress(java.net.InetAddress.getByAddress(b), Net.PORT));
+                    if (net == null) throw new IllegalStateException();
+                    net.connectIp(ip.toString().trim());
+                    Sfx.play(Sfx.CONFIRM);
+                    netProblem = null;
+                    step = S_WAIT;
                 } catch (Exception e) {
                     Sfx.play(Sfx.EMPTY);
                     netProblem = "INDIRIZZO NON VALIDO";
@@ -365,11 +364,11 @@ final class BattleMenu {
         }
     }
 
-    void joinHost(InetSocketAddress a) {
+    void joinHost(Net.Found f) {
         if (net == null) return;
         Sfx.play(Sfx.CONFIRM);
         netProblem = null;
-        net.connect(a);
+        net.connect(f);
         step = S_WAIT;
     }
 
@@ -413,10 +412,13 @@ final class BattleMenu {
         boolean wifi = mode != MODE_CPU;
         switch (step) {
             case S_MODE: {
-                gx.textC("COME VUOI GIOCARE?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                if (noteT > 0 && note != null) gx.textC(note, g.W / 2, 24, 0xFFFFE070, 0xFF000000, 1);
+                else gx.textC("COME VUOI GIOCARE?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                boolean web = Net.unsupported() != null;
                 String[] t = {"CONTRO IL TELEFONO", "CREA UNA PARTITA WI-FI", "UNISCITI A UNA PARTITA WI-FI"};
-                String[] d = {"TU CONTRO 1-4 PERSONAGGI GUIDATI DAL TELEFONO", "UN AMICO GIOCA DAL SUO TELEFONO: STESSA WI-FI O HOTSPOT",
-                        "ENTRA NELLA PARTITA CHE HA CREATO UN AMICO"};
+                String[] d = {"TU CONTRO 1-4 PERSONAGGI GUIDATI DAL TELEFONO",
+                        web ? "SOLO NELL'APP ANDROID" : "UN AMICO GIOCA DAL SUO TELEFONO: STESSA WI-FI O HOTSPOT",
+                        web ? "SOLO NELL'APP ANDROID" : "ENTRA NELLA PARTITA CHE HA CREATO UN AMICO"};
                 for (int k = 0; k < 3; k++) {
                     int[] r = modeBtn(k);
                     boolean sel = cursor == k;
@@ -522,7 +524,7 @@ final class BattleMenu {
             gx.blit(hh.icon, r[0] + 6, r[1] + 5);
             String nm = hh.name.substring(0, hh.name.indexOf(' '));
             gx.textO("PARTITA DI " + nm + (h.busy ? " (PIENA)" : ""), r[0] + 26, r[1] + 5, 0xFFFFFFFF, 0xFF000000, 1);
-            gx.textO(h.addr.getAddress().getHostAddress(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
+            gx.textO(h.ip(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
         }
         button(gx, ipBtn(), "INSERISCI INDIRIZZO", false);
         button(gx, backBtn(), "INDIETRO", false);

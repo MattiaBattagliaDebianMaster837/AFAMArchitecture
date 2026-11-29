@@ -85,7 +85,7 @@ public final class NetCheck {
         }
         System.out.println("discovery: friend found " + gm.net.found.size() + " match(es) after " + t + " frames" +
                 (gm.net.found.isEmpty() ? "" : ", host hero " + Hero.ALL[gm.net.found.get(0).hero].name));
-        gm.joinHost(gm.net.found.get(0).addr);
+        gm.joinHost(gm.net.found.get(0));
         t = 0;
         until = System.currentTimeMillis() + 10000;
         while (!(hm.net.connected() && gm.net.welcomed) && System.currentTimeMillis() < until) {
@@ -181,7 +181,7 @@ public final class NetCheck {
         for (int i = 0; i < 5; i++) tick(hg, gg);
         shot.save(gg, "wifi_3_keypad");
         gm.step = BattleMenu.S_FIND;
-        gm.joinHost(gm.net.found.get(0).addr);
+        gm.joinHost(gm.net.found.get(0));
         for (int i = 0; i < 90; i++) tick(hg, gg);
         shot.save(hg, "wifi_4_lobby_ready");
         shot.save(gg, "wifi_5_friend_waiting");

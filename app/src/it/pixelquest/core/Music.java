@@ -26,13 +26,27 @@ public final class Music {
         }
     }
 
+    /** most likely first: title, map, world 1, boss, star, clear */
+    private static final int[] ORDER = {TITLE, MAP, W1, BOSS, STAR, CLEAR, W2, W3, W4, W5, W6, W7, FINAL, GAMEOVER, ENDING};
+    /** false where there are no threads (the web version): the platform calls {@link #prewarmNext()} instead */
+    public static boolean threads = true;
+
+    /** Render the next track not ready yet. Returns false when all are ready. */
+    public static boolean prewarmNext() {
+        for (int i : ORDER)
+            if (cache[i] == null) {
+                get(i);
+                return true;
+            }
+        return false;
+    }
+
     /** Pre-render every track on a background thread so level starts don't hitch. */
     public static void prewarm() {
+        if (!threads) return;
         Thread th = new Thread(new Runnable() {
             public void run() {
-                // most likely first: title, map, world 1, boss, star, clear
-                int[] order = {TITLE, MAP, W1, BOSS, STAR, CLEAR, W2, W3, W4, W5, W6, W7, FINAL, GAMEOVER, ENDING};
-                for (int i : order) get(i);
+                for (int i : ORDER) get(i);
             }
         }, "music-prewarm");
         th.setPriority(Thread.MIN_PRIORITY);

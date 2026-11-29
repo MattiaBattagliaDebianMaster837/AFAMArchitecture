@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Uniparty">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<title>Uniparty</title>
+<link rel="apple-touch-icon" href="data:image/png;base64,@@ICON@@">
+<link rel="icon" type="image/png" href="data:image/png;base64,@@ICON@@">
+<style>
+  :root {
+    --bg: #000000;
+    --ink: #ffffff;
+    --muted: #b8bcd8;
+    --gold: #ffe070;
+    --panel: rgba(10, 10, 26, 0.92);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #000000; }
+  }
+  :root[data-theme="dark"] { --bg: #000000; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none;
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  #wrap {
+    position: fixed; inset: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #area { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .overlay {
+    position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--ink); text-align: center; padding: 24px; box-sizing: border-box; z-index: 5;
+  }
+  .overlay.on { display: flex; }
+  .overlay b { color: var(--gold); font-size: 22px; letter-spacing: 1px; }
+  .overlay p { color: var(--muted); font-size: 15px; max-width: 420px; line-height: 1.4; }
+  .phone {
+    width: 46px; height: 80px; border: 4px solid var(--gold); border-radius: 10px; margin: 18px;
+    animation: turn 2.2s ease-in-out infinite;
+  }
+  @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  #hint {
+    position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; padding: 8px 34px 8px 12px;
+    font-size: 13px; color: var(--ink); max-width: 80vw; display: none; z-index: 4; line-height: 1.35;
+  }
+  #hint.on { display: block; }
+  #hint button {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0;
+    color: var(--gold); font-size: 20px; padding: 4px 6px;
+  }
+  #loading b { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="area"><canvas id="c" width="498" height="224"></canvas></div></div>
+<div id="loading" class="overlay on"><b>UNIPARTY</b><p>Caricamento&hellip;</p></div>
+<div id="rotate" class="overlay"><div class="phone"></div><b>GIRA IL TELEFONO</b><p>Uniparty si gioca in orizzontale.</p></div>
+<div id="fail" class="overlay"><b>UNIPARTY</b><p id="failmsg">Questo browser non riesce ad avviare il gioco.</p></div>
+<div id="hint">Per giocare a schermo intero: tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>.
+  <button id="hintx" aria-label="Chiudi">&times;</button></div>
+<script>
+@@TEAVM@@
+</script>
+<script>
+(function () {
+  "use strict";
+  var area = document.getElementById("area"), cv = document.getElementById("c"), ctx = cv.getContext("2d");
+  var off = document.createElement("canvas"), octx = off.getContext("2d");
+  var img = null, img32 = null, vw = 498, vh = 224, started = false;
+
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  window.UParea = function () {
+    var r = area.getBoundingClientRect();
+    return { w: Math.max(1, r.width), h: Math.max(1, r.height) };
+  };
+
+  function portrait() { return window.innerHeight > window.innerWidth * 1.05; }
+
+  function layout() {
+    var a = window.UParea();
+    var s = Math.min(a.w / vw, a.h / vh);
+    var cw = Math.floor(vw * s), ch = Math.floor(vh * s);
+    var dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.style.width = cw + "px";
+    cv.style.height = ch + "px";
+    var pw = Math.max(1, Math.round(cw * dpr)), ph = Math.max(1, Math.round(ch * dpr));
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    document.getElementById("rotate").classList.toggle("on", portrait());
+  }
+
+  window.UPdraw = function (px, w, h) {
+    if (!img || img.width !== w || img.height !== h) {
+      off.width = w; off.height = h;
+      img = octx.createImageData(w, h);
+      img32 = new Uint32Array(img.data.buffer);
+      vw = w; vh = h;
+      layout();
+    }
+    var n = w * h;
+    for (var i = 0; i < n; i++) {
+      var c = px[i];
+      img32[i] = 0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  };
+
+  // ------------------------------------------------------------------ sound
+  var actx = null;
+  function unlockAudio() {
+    if (!window.UP) return;
+    if (actx) { if (actx.state !== "running") actx.resume(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    try {
+      actx = new AC();
+      var proc = actx.createScriptProcessor(2048, 1, 1);
+      var step = 22050 / actx.sampleRate, q = new Float32Array(16384), qLen = 0, pos = 0;
+      proc.onaudioprocess = function (ev) {
+        var out = ev.outputBuffer.getChannelData(0);
+        var need = Math.ceil(out.length * step) + 2;
+        while (qLen - Math.floor(pos) < need) {
+          var s0 = Math.floor(pos);
+          if (s0 > 0) { q.copyWithin(0, s0, qLen); qLen -= s0; pos -= s0; }
+          window.UP.fill(1024);
+          var b = window.UP.pcm;
+          for (var i = 0; i < 1024; i++) q[qLen++] = b[i] / 32768;
+        }
+        for (var j = 0; j < out.length; j++) {
+          var k = pos | 0, f = pos - k;
+          out[j] = q[k] + (q[k + 1] - q[k]) * f;
+          pos += step;
+        }
+      };
+      proc.connect(actx.destination);
+      var buf = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();
+      src.buffer = buf; src.connect(actx.destination); src.start(0);
+      actx.resume();
+    } catch (e) { actx = null; }
+  }
+
+  // ------------------------------------------------------------------ touch, mouse, keys
+  function toGame(cx, cy) {
+    var r = cv.getBoundingClientRect();
+    return [(cx - r.left) * vw / r.width, (cy - r.top) * vh / r.height];
+  }
+  function touches(kind) {
+    return function (e) {
+      e.preventDefault();
+      if (!window.UP) return;
+      if (kind === 0) document.getElementById("hint").classList.remove("on"); // never over the controls
+      if (kind !== 1) unlockAudio();
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i], p = toGame(t.clientX, t.clientY);
+        window.UP.touch(kind, t.identifier, p[0], p[1]);
+      }
+    };
+  }
+  var opt = { passive: false };
+  cv.addEventListener("touchstart", touches(0), opt);
+  cv.addEventListener("touchmove", touches(1), opt);
+  cv.addEventListener("touchend", touches(2), opt);
+  cv.addEventListener("touchcancel", touches(2), opt);
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, opt);
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, opt);
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); }, opt);
+
+  var mouseDown = false, MOUSE = 1000001;
+  cv.addEventListener("mousedown", function (e) {
+    if (!window.UP) return;
+    mouseDown = true; unlockAudio();
+    var p = toGame(e.clientX, e.clientY); window.UP.touch(0, MOUSE, p[0], p[1]);
+  });
+  window.addEventListener("mousemove", function (e) {
+    if (!mouseDown || !window.UP) return;
+    var p = toGame(e.clientX, e.clientY); window.UP.touch(1, MOUSE, p[0], p[1]);
+  });
+  window.addEventListener("mouseup", function () {
+    if (!mouseDown || !window.UP) return;
+    mouseDown = false; window.UP.touch(2, MOUSE, 0, 0);
+  });
+
+  var KEYS = {
+    ArrowLeft: 0, KeyA: 0, ArrowRight: 1, KeyD: 1, ArrowUp: 2, KeyW: 2, ArrowDown: 3, KeyS: 3,
+    Space: 4, KeyZ: 4, KeyK: 4, KeyX: 5, KeyJ: 5, KeyC: 6, KeyL: 6, KeyV: 7, KeyF: 7,
+    Enter: 8, KeyP: 8, Escape: 8, Backspace: 9
+  };
+  function key(down) {
+    return function (e) {
+      var k = KEYS[e.code];
+      if (k === undefined || !window.UP) return;
+      e.preventDefault();
+      if (down) unlockAudio();
+      if (e.repeat) return;
+      window.UP.key(k, down);
+    };
+  }
+  window.addEventListener("keydown", key(true));
+  window.addEventListener("keyup", key(false));
+
+  // ------------------------------------------------------------------ page life
+  function resized() {
+    layout();
+    if (window.UP) { var a = window.UParea(); window.UP.size(0, Math.round(a.w), Math.round(a.h)); }
+  }
+  window.addEventListener("resize", resized);
+  window.addEventListener("orientationchange", function () { setTimeout(resized, 250); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (window.UP) window.UP.size(1, 0, 0);
+      if (actx) actx.suspend();
+    }
+  });
+  window.addEventListener("blur", function () { if (window.UP) window.UP.touch(3, 0, 0, 0); });
+
+  function loop(t) {
+    try { window.UP.frame(t); } catch (e) { showFail(e); return; }
+    requestAnimationFrame(loop);
+  }
+
+  function showFail(e) {
+    document.getElementById("failmsg").textContent = "Il gioco si è fermato per un errore: " + (e && e.message ? e.message : e);
+    document.getElementById("fail").classList.add("on");
+  }
+
+  window.UPready = function () {
+    if (started) return;
+    started = true;
+    document.getElementById("loading").classList.remove("on");
+    resized();
+    requestAnimationFrame(loop);
+    var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var framed = false;
+    try { framed = window.top !== window.self; } catch (e) { framed = true; }
+    if (ios && !standalone && !framed && store("uniparty.hint") !== "no") {
+      document.getElementById("hint").classList.add("on");
+      setTimeout(function () { document.getElementById("hint").classList.remove("on"); }, 12000);
+    }
+  };
+  document.getElementById("hintx").addEventListener("click", function () {
+    document.getElementById("hint").classList.remove("on");
+    store("uniparty.hint", "no");
+  });
+  document.getElementById("hint").addEventListener("touchend", function (e) {
+    e.stopPropagation();
+    document.getElementById("hint").classList.remove("on");
+    store("uniparty.hint", "no");
+  });
+
+  layout();
+  setTimeout(function () { // let the loading screen show first: building the game takes a moment
+    try { main([]); } catch (e) { showFail(e); }
+  }, 60);
+})();
+</script>
+</body>
+</html>

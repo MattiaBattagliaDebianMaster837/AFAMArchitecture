@@ -43,6 +43,11 @@ public final class Net {
         final String token;
         long seen;
 
+        /** the host's address, as shown on screen */
+        public String ip() {
+            return addr.getAddress().getHostAddress();
+        }
+
         Found(InetSocketAddress addr, int hero, boolean busy, boolean coop, String token, long seen) {
             this.addr = addr;
             this.coop = coop;
@@ -276,6 +281,29 @@ public final class Net {
         welcomed = false;
         joinT = 0;
         error = null;
+    }
+
+    /** Friend's phone: join the game listed here. */
+    public void connect(Found f) {
+        connect(f.addr);
+    }
+
+    /** Friend's phone: join the host at this address typed by hand (like 192.168.1.5). */
+    public void connectIp(String ip) throws Exception {
+        String[] parts = ip.split("\\.");
+        if (parts.length != 4) throw new IllegalArgumentException();
+        byte[] b = new byte[4];
+        for (int k = 0; k < 4; k++) {
+            int v = Integer.parseInt(parts[k]);
+            if (v < 0 || v > 255) throw new IllegalArgumentException();
+            b[k] = (byte) v;
+        }
+        connect(new InetSocketAddress(InetAddress.getByAddress(b), PORT));
+    }
+
+    /** Why the local network can't be used on this platform (null: it can). */
+    public static String unsupported() {
+        return null;
     }
 
     public boolean connected() {

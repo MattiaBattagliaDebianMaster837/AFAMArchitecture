@@ -1,6 +1,5 @@
 package it.pixelquest.core;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 
 /**
@@ -24,6 +23,8 @@ final class CoopMenu {
     int pending = NONE;
     Net net;
     String problem;
+    private String note;
+    private int noteT;
     final StringBuilder ip = new StringBuilder();
 
     CoopMenu(Game g) {
@@ -64,7 +65,7 @@ final class CoopMenu {
             problem = null;
             return true;
         } catch (Exception e) {
-            problem = "RETE NON DISPONIBILE: ATTIVA IL WI-FI O L'HOTSPOT";
+            problem = Net.unsupported() != null ? Net.unsupported() : "RETE NON DISPONIBILE: ATTIVA IL WI-FI O L'HOTSPOT";
             net = null;
             return false;
         }
@@ -156,9 +157,9 @@ final class CoopMenu {
                 ArrayList<Net.Found> f = net != null ? net.found : new ArrayList<Net.Found>();
                 if (in.upP) cursor = Math.max(0, cursor - 1);
                 if (in.downP) cursor = Math.min(Math.max(0, f.size() - 1), cursor + 1);
-                if ((in.aP || in.cP) && cursor < f.size()) joinHost(f.get(cursor).addr);
+                if ((in.aP || in.cP) && cursor < f.size()) joinHost(f.get(cursor));
                 for (float[] tp : g.touch.taps) {
-                    for (int i = 0; i < Math.min(4, f.size()); i++) if (in(foundBtn(i), tp[0], tp[1])) joinHost(f.get(i).addr);
+                    for (int i = 0; i < Math.min(4, f.size()); i++) if (in(foundBtn(i), tp[0], tp[1])) joinHost(f.get(i));
                     if (in(ipBtn(), tp[0], tp[1])) openKeypad();
                     if (in(backBtn(), tp[0], tp[1])) back();
                 }
@@ -179,6 +180,12 @@ final class CoopMenu {
     }
 
     private void pick(int k) {
+        if (k != 0 && Net.unsupported() != null) { // web version: no Wi-Fi between phones
+            Sfx.play(Sfx.EMPTY);
+            note = Net.unsupported();
+            noteT = 150;
+            return;
+        }
         Sfx.play(Sfx.CONFIRM);
         problem = null;
         closeNet();
@@ -222,15 +229,11 @@ final class CoopMenu {
                 break;
             case S_KEYPAD:
                 try {
-                    String[] parts = ip.toString().trim().split("\\.");
-                    if (parts.length != 4) throw new IllegalArgumentException();
-                    byte[] b = new byte[4];
-                    for (int k = 0; k < 4; k++) {
-                        int v = Integer.parseInt(parts[k]);
-                        if (v < 0 || v > 255) throw new IllegalArgumentException();
-                        b[k] = (byte) v;
-                    }
-                    joinHost(new InetSocketAddress(java.net.InetAddress.getByAddress(b), Net.PORT));
+                    if (net == null) throw new IllegalStateException();
+                    net.connectIp(ip.toString().trim());
+                    Sfx.play(Sfx.CONFIRM);
+                    problem = null;
+                    step = S_WAIT;
                 } catch (Exception e) {
                     Sfx.play(Sfx.EMPTY);
                     problem = "INDIRIZZO NON VALIDO";
@@ -241,11 +244,11 @@ final class CoopMenu {
         }
     }
 
-    void joinHost(InetSocketAddress a) {
+    void joinHost(Net.Found f) {
         if (net == null) return;
         Sfx.play(Sfx.CONFIRM);
         problem = null;
-        net.connect(a);
+        net.connect(f);
         step = S_WAIT;
     }
 
@@ -299,10 +302,13 @@ final class CoopMenu {
         backdrop(gx);
         switch (step) {
             case S_MODE: {
-                gx.textC("COME VUOI GIOCARE?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                if (noteT > 0) noteT--;
+                if (noteT > 0 && note != null) gx.textC(note, g.W / 2, 24, 0xFFFFE070, 0xFF000000, 1);
+                else gx.textC("COME VUOI GIOCARE?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                boolean web = Net.unsupported() != null;
                 String[] t = {"DA SOLO", "IN DUE: CREA LA PARTITA", "IN DUE: UNISCITI"};
-                String[] d = {"LA STORIA COME SEMPRE", "TU SCEGLI I LIVELLI, L'AMICO GIOCA DAL SUO TELEFONO",
-                        "ENTRA NELLA STORIA DI UN AMICO (STESSA WI-FI O HOTSPOT)"};
+                String[] d = {"LA STORIA COME SEMPRE", web ? "SOLO NELL'APP ANDROID" : "TU SCEGLI I LIVELLI, L'AMICO GIOCA DAL SUO TELEFONO",
+                        web ? "SOLO NELL'APP ANDROID" : "ENTRA NELLA STORIA DI UN AMICO (STESSA WI-FI O HOTSPOT)"};
                 for (int k = 0; k < 3; k++) {
                     int[] r = modeBtn(k);
                     boolean sel = cursor == k;
@@ -311,7 +317,7 @@ final class CoopMenu {
                     gx.textC(t[k], g.W / 2, r[1] + 9, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
                     gx.textC(d[k], g.W / 2, r[1] + 26, 0xFFC0C0D8, 0xFF000000, 1);
                 }
-                gx.textC("IN DUE: NEMICI E BOSS PIÙ RESISTENTI", g.W / 2, 198, 0xFFFFC070, 0xFF000000, 1);
+                if (!web) gx.textC("IN DUE: NEMICI E BOSS PIÙ RESISTENTI", g.W / 2, 198, 0xFFFFC070, 0xFF000000, 1);
                 button(gx, backBtn(), "MENU", false);
                 break;
             }
@@ -354,7 +360,7 @@ final class CoopMenu {
                     gx.blit(hh.icon, r[0] + 6, r[1] + 5);
                     String nm = hh.name.substring(0, hh.name.indexOf(' '));
                     gx.textO("STORIA DI " + nm + (h.busy ? " (PIENA)" : ""), r[0] + 26, r[1] + 5, 0xFFFFFFFF, 0xFF000000, 1);
-                    gx.textO(h.addr.getAddress().getHostAddress(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
+                    gx.textO(h.ip(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
                 }
                 button(gx, ipBtn(), "INSERISCI INDIRIZZO", false);
                 button(gx, backBtn(), "INDIETRO", false);
