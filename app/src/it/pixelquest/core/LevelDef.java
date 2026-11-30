@@ -8,7 +8,7 @@ package it.pixelquest.core;
  */
 public final class LevelDef {
     public static final int WORLDS = 7, PROLOGUE_LEVELS = 16;
-    /** the special world (index 7): Trapani and the fried chicken restaurant, after Naso, only with Andrea Di Giorgio */
+    /** the special world (index 7): Trapani and the fried chicken restaurant, after Naso, only with Andrea Giorgio */
     public static final int SPECIAL = 7;
 
     public final int index, world, pos, music, bossId;
@@ -41,9 +41,20 @@ public final class LevelDef {
         this.music = world < 4 ? Music.W1 + world : world == SPECIAL ? Music.W8 : Music.W5 + (world - 4);
     }
 
-    /** A level of the special world (Trapani and the KFC), played by Andrea Di Giorgio. */
+    /** A level of the special world (Trapani and the KFC), played by Andrea Giorgio. */
     public boolean special() {
         return index >= 0 && world == SPECIAL;
+    }
+
+    private int secret = -1;
+
+    /** A secret treasure ('Q', up the hidden hooks) is in this level of the story. */
+    public boolean hasSecret() {
+        if (secret < 0) {
+            secret = 0;
+            if (!special()) for (String r : rows) if (r.indexOf('Q') >= 0) secret = 1;
+        }
+        return secret == 1;
     }
 
     /** The tile set and backgrounds: the world's, Trapani or the KFC in the special world, the arena's in a battle. */

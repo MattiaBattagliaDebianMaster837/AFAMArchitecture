@@ -15,7 +15,7 @@ import re
 SRC = sys.argv[1] if len(sys.argv) > 1 else "levels/levels.txt"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "app/src/it/pixelquest/core/Levels.java"
 
-VALID = set(" .#=Bb?MhLI*-^~%okPCGgsrvfpxXTmwnFKieuYZzql<>AVUtajcdyO@_DRN")
+VALID = set(" .#=Bb?MhLI*-^~%okPCGgsrvfpxXTmwnFKieuYZzql<>AVUtajcdyO@_DRNQ")
 
 
 def parse(path):

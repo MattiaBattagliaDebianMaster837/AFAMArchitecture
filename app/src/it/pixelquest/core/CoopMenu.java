@@ -290,7 +290,7 @@ final class CoopMenu {
     }
 
     private void bigHero(Gfx gx, int hero, int cx, int y, String label, int col) {
-        if (hero < 0 || hero >= Hero.STORY) return;
+        if (hero < 0 || hero >= Hero.ALL.length) return;
         Sprite s = Hero.ALL[hero].frames[HeroArt.IDLE0 + (g.frame / 30) % 2].scaled(2);
         gx.blit(s, cx - s.w / 2, y);
         String nm = Hero.ALL[hero].name;

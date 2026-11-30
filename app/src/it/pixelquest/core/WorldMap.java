@@ -208,7 +208,7 @@ public final class WorldMap {
                 iconX = nx(cur);
                 iconY = ny(cur);
                 sv.lastNode = cur;
-                if (cur == SP && !sv.seenSpecial) { // the first time down the road: the story of Andrea Di Giorgio
+                if (cur == SP && !sv.seenSpecial) { // the first time down the road: the story of Andrea Giorgio
                     sv.seenSpecial = true;
                     sv.store();
                     game.go(Game.STORY, 2);
@@ -245,7 +245,8 @@ public final class WorldMap {
         // signposts of the branch
         sign(g, SIGN_X - c, SIGN_Y - cy, "TRAPANI", true, forkOpen());
         sign(g, BACK_X - c, BACK_Y - cy, "NASO", false, true);
-        // nodes
+        // nodes (with the secret treasures, once Andrea Giorgio can look for them)
+        boolean treasures = s.giorgioUnlocked();
         for (int i = 0; i < Save.LEVELS; i++) {
             int x = nx(i) - c, y = ny(i) - cy;
             if (x < -20 || x > g.w + 20 || y < -20 || y > g.h + 20) continue;
@@ -261,6 +262,7 @@ public final class WorldMap {
             int gm = s.gems(i);
             if (open && !boss)
                 for (int k = 0; k < 3; k++) g.fill(x - 5 + k * 4, y + 6, 3, 3, (gm & (1 << k)) != 0 ? 0xFF6AC8FF : 0xFF2A2A3A);
+            if (open && treasures && Levels.get(i).hasSecret()) miniChest(g, x + 7, y - 1, (s.secrets & (1L << i)) != 0);
         }
         if (UNI_X - c > -260 && UNI_X - c < game.W && cy < MH)
             g.textO("IL VERO GIOCO: UNIPA", UNI_X - c + 10, 40 - cy, 0xFFFFE070, 0xFF5A1A2A, 1);
@@ -273,8 +275,8 @@ public final class WorldMap {
             g.textO("TRAPANI", SP_X + 30 - c, MH + 190 - cy, 0xFFFFFFFF, 0xFF1A1A2A, 1);
             g.textO("KFC", SP_X + 500 - c, MH + 190 - cy, 0xFFFFFFFF, 0xFF6A1A1A, 1);
         }
-        // hero icon: Andrea Di Giorgio in the special world
-        Hero hero = cur >= SP && (moveFrom < 0 || moveFrom >= SP || iconY > MH) ? Hero.DIGIORGIO : game.hero();
+        // hero icon: Andrea Giorgio in the special world
+        Hero hero = cur >= SP && (moveFrom < 0 || moveFrom >= SP || iconY > MH) ? Hero.GIORGIO : game.hero();
         Sprite icon = hero.icon;
         int bob = moveFrom < 0 ? (int) Math.round(StrictMath.sin(t * 0.12) * 2) : 0;
         g.fillA((int) iconX - c - 6, (int) iconY - cy + 1, 12, 3, 0xFF000000, 90);
@@ -290,6 +292,12 @@ public final class WorldMap {
         if (!d.boss) for (int k = 0; k < 3; k++) g.blit((s.gems(cur) & (1 << k)) != 0 ? Art.hudGem : Art.hudGemEmpty, nx + k * 14, 15);
         else if (s.isCleared(cur)) g.textO("\u0006 SCONFITTO", nx, 19, 0xFF7CFF7C, 0xFF000000, 1);
         if (s.grades[cur] > 0) g.textO("GRADO " + Save.GRADE_NAMES[s.grades[cur]], nx + 48, 19, 0xFFFFE070, 0xFF000000, 1);
+        if (treasures && d.hasSecret()) {
+            boolean found = (s.secrets & (1L << cur)) != 0;
+            int tx = 6 + Gfx.textW(world, 1) + 10;
+            miniChest(g, tx, 5, found);
+            g.textO(found ? "TESORO TROVATO" : "TESORO NASCOSTO", tx + 10, 5, found ? 0xFFFFE070 : 0xFFB0B0C0, 0xFF000000, 1);
+        }
         // right: lives / coins / gems
         int rx = game.W - 120;
         g.blit(hero.icon, rx, 3);
@@ -302,7 +310,7 @@ public final class WorldMap {
         // the fork: how to take the other road
         int fork = LevelDef.PROLOGUE_LEVELS - 1;
         if (moveFrom < 0 && forkOpen() && cur == fork && (t / 30) % 4 != 3)
-            g.textC("GI\u00d9 O TOCCA IL CARTELLO: IL MONDO SPECIALE DI ANDREA DI GIORGIO", game.W / 2, 40, 0xFFFFE070, 0xFF000000, 1);
+            g.textC("GI\u00d9 O TOCCA IL CARTELLO: IL MONDO SPECIALE DI ANDREA GIORGIO", game.W / 2, 40, 0xFFFFE070, 0xFF000000, 1);
         if (moveFrom < 0 && cur == SP)
             g.textC("SINISTRA O TOCCA IL CARTELLO: TORNI A NASO", game.W / 2, 40, 0xFFC0E0FF, 0xFF000000, 1);
 
@@ -576,5 +584,14 @@ public final class WorldMap {
                 }
                 break;
         }
+    }
+
+    /** A tiny chest next to a node: gold once found, dark until then. */
+    static void miniChest(Gfx g, int x, int y, boolean found) {
+        g.fill(x, y + 2, 8, 6, 0xFF1A0E08);
+        g.fill(x + 1, y + 3, 6, 4, found ? 0xFFB06A2A : 0xFF4A3A30);
+        g.fill(x, y + 1, 8, 2, found ? 0xFF8A4A1A : 0xFF3A2E26);
+        g.fill(x + 3, y + 3, 2, 2, found ? 0xFFFFE070 : 0xFF707070);
+        if (found) g.fill(x + 1, y, 6, 1, 0xFFFFE070);
     }
 }

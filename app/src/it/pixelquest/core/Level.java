@@ -9,7 +9,7 @@ public final class Level {
     public static final byte EMPTY = 0, GROUND = 1, STONE = 2, BRICK = 3, QBLOCK = 4, USED = 5, SEMI = 6, SPIKE = 7,
             LAVA = 8, LAVA_BODY = 9, COIN = 10, ICE = 11, CANNON = 12, GATE = 13, CONV_L = 14, CONV_R = 15,
             TIMED_A = 16, TIMED_B = 17, UBLOCK = 18,
-    /** special world: a hook and a bar that Andrea Di Giorgio's tail can hold (nobody can stand on them) */
+    /** special world: a hook and a bar that Andrea Giorgio's tail can hold (nobody can stand on them) */
     HOOK = 19, BAR = 20;
     // q-block contents
     public static final byte C_COIN = 1, C_MULTI = 2, C_HEART = 3, C_STAR = 4, C_LIFE = 5, C_FIRE = 6, C_ICE = 7;
@@ -50,6 +50,8 @@ public final class Level {
     public Battle battle;
     public float camX, camY;
     public int frame, coins, gems, gemCount;
+    /** the secret treasure of this level was opened (Andrea Giorgio) */
+    public boolean secretFound;
     public float spawnX, spawnY;
     public boolean checkpoint;
     public int shake;
@@ -127,6 +129,7 @@ public final class Level {
                     case 'D': add(new Trapani.Gull(ex, ey)); break;
                     case 'R': add(new Trapani.Crab(ex, ey)); break;
                     case 'N': add(new Trapani.Hen(ex, ey)); break;
+                    case 'Q': add(new Trapani.Chest(ex, ey, def.index >= 0 && (game.save.secrets & (1L << def.index)) != 0)); break;
                     case '_': tiles[i] = BAR; break;
                     case '^': tiles[i] = SPIKE; break;
                     case '~': tiles[i] = LAVA; break;
@@ -184,7 +187,7 @@ public final class Level {
             checkpoint = true;
             for (Entity e : ents) if (e instanceof Ents.Checkpoint && Math.abs(e.x - spawnX) < 40) ((Ents.Checkpoint) e).on = true;
         }
-        player = new Player(this, def.special() ? Hero.DIGIORGIO : game.hero(), spawnX, spawnY);
+        player = new Player(this, def.special() ? Hero.GIORGIO : game.hero(), spawnX, spawnY);
         camX = Math.max(0, Math.min(tw * T - game.W, player.cx() - game.W / 2f));
         if (tw * T < game.W) camX = (tw * T - game.W) / 2f;
         if (def.autoscroll > 0) camX = Math.max(0, Math.min(tw * T - game.W, player.x - 40));
@@ -673,12 +676,16 @@ public final class Level {
         for (int i = 0; i < 2; i++) {
             float sx = spawnX + i * 12;
             if (solidAt(sx + 5, spawnY + 10)) sx = spawnX;
-            // the special world is played by Andrea Di Giorgio (both of them: the friend in other clothes)
-            players[i] = new Player(this, def.special() ? Hero.DIGIORGIO : Hero.get(heroes[i]), sx, spawnY, def.special() ? 0 : upgs[i]);
+            // the special world is played by Andrea Giorgio (both of them: the friend in other clothes)
+            players[i] = new Player(this, def.special() ? Hero.GIORGIO : Hero.get(heroes[i]), sx, spawnY, def.special() ? 0 : upgs[i]);
         }
         if (heroes[0] == heroes[1] || def.special()) players[1].alt = 1;
         player = players[local];
-        for (Entity e : ents) toughen(e);
+        for (Entity e : ents) {
+            toughen(e);
+            // the two phones must start from the same level: a treasure chest is closed for both (each one saves it)
+            if (e instanceof Trapani.Chest) ((Trapani.Chest) e).open = false;
+        }
         if (bossEnt != null) bossEnt.hp = bossEnt.maxHp = Math.round(bossEnt.maxHp * 1.7f);
         float maxX = tw * T - simW;
         simX = Math.max(0, Math.min(maxX, (players[0].cx() + players[1].cx()) / 2f - simW / 2f));

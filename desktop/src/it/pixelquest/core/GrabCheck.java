@@ -1,6 +1,6 @@
 package it.pixelquest.core;
 
-/** Battle: Andrea Di Giorgio's tail grabs a rival, punches him, throws him; a rival pressing buttons gets free sooner. */
+/** Battle: Andrea Giorgio's tail grabs a rival, punches him, throws him; a rival pressing buttons gets free sooner. */
 public final class GrabCheck {
     public interface Shot {
         void save(String name);
@@ -17,7 +17,7 @@ public final class GrabCheck {
     /** One grab: the victim presses a button every {@code mashEvery} frames (0 = never); Andrea punches, then throws. */
     static void once(Game g, Shot shot, int mashEvery, boolean doThrow, String name) {
         Battle.Config c = new Battle.Config();
-        c.hero = Hero.DIGIORGIO_ID;
+        c.hero = Hero.GIORGIO_ID;
         c.rivals[0] = true;
         c.arena = 6;
         c.seed = 5;

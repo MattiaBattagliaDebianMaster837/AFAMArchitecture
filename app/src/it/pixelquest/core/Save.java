@@ -18,6 +18,8 @@ public final class Save {
     public boolean music = true, sfx = true, seenIntro;
     /** the story of the special world has been told; the fork after Naso has been pointed out */
     public boolean seenSpecial, seenFork;
+    /** the secret treasures found (one bit per level): hidden up the hooks that only Andrea Giorgio's tail reaches */
+    public long secrets;
     /** TouchControls.STICK or TouchControls.ARROWS */
     public int controls = TouchControls.STICK;
     public boolean vibration = true;
@@ -51,6 +53,16 @@ public final class Save {
 
     public boolean isCleared(int level) {
         return (cleared & (1L << level)) != 0;
+    }
+
+    /** Andrea Giorgio can be picked for the story (and upgraded) once his world is done. */
+    public boolean giorgioUnlocked() {
+        return isCleared(LEVELS - 1);
+    }
+
+    /** Heroes that can be picked for the story: the five, and Andrea Giorgio once his world is done. */
+    public int storyHeroes() {
+        return Hero.STORY + (giorgioUnlocked() ? 1 : 0);
     }
 
     /** Can this level be played? The story goes in order; the special world opens once Naso is free. */
@@ -90,7 +102,8 @@ public final class Save {
             if (p.length > 15) coinLife = Integer.parseInt(p[15]);
             if (p.length > 16) seenSpecial = p[16].equals("1");
             if (p.length > 17) seenFork = p[17].equals("1");
-            if (hero >= 5 || hero < 0) hero = 0;
+            if (p.length > 18) secrets = Long.parseLong(p[18]);
+            if (hero < 0 || hero >= Hero.STORY + 1 || hero == Hero.STORY && !giorgioUnlocked()) hero = 0;
         } catch (Exception e) {
             // corrupted save: start fresh
         }
@@ -115,6 +128,6 @@ public final class Save {
         st.put("save", "v1;" + unlocked + ";" + cleared + ";" + g + ";" + lives + ";" + totalCoins + ";" + hero + ";"
                 + (music ? 1 : 0) + ";" + (sfx ? 1 : 0) + ";" + lastNode + ";" + (seenIntro ? 1 : 0) + ";" + controls
                 + ";" + (vibration ? 1 : 0) + ";" + join(upgrades) + ";" + join(grades) + ";" + coinLife
-                + ";" + (seenSpecial ? 1 : 0) + ";" + (seenFork ? 1 : 0));
+                + ";" + (seenSpecial ? 1 : 0) + ";" + (seenFork ? 1 : 0) + ";" + secrets);
     }
 }

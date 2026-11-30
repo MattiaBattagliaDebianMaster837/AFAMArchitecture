@@ -1,6 +1,6 @@
 package it.pixelquest.core;
 
-/** Andrea Di Giorgio's tail: swinging across a gap from hook to hook, hanging along a bar, the whip and the special. */
+/** Andrea Giorgio's tail: swinging across a gap from hook to hook, hanging along a bar, the whip and the special. */
 public final class TailCheck {
     public interface Shot {
         void save(String name);
@@ -104,19 +104,19 @@ public final class TailCheck {
         keys(in, 0, false, false, true); // whip: the tail takes the first one
         L4.update(in);
         for (int f = 0; f < 20; f++) { keys(in, 0, false, false, false); L4.update(in); }
-        boolean tailHas = a.tailShell == s1;
+        boolean tailHas = a.tailHeld == s1;
         for (int f = 0; f < 60 && a.carrying == null; f++) { keys(in, 1, false, false, false); L4.update(in); } // walk into the second
-        boolean both = a.tailShell == s1 && a.carrying == s2;
+        boolean both = a.tailHeld == s1 && a.carrying == s2;
         L4.render(g.gfx);
         L4.renderHud(g.gfx);
         shot.save("tail_two_shells");
         keys(in, 0, false, false, true);
         L4.update(in);
-        boolean handKicked = a.carrying == null && s2.state == Uni.Shell.MOVING && a.tailShell == s1;
+        boolean handKicked = a.carrying == null && s2.state == Uni.Shell.MOVING && a.tailHeld == s1;
         for (int f = 0; f < 20; f++) { keys(in, 0, false, false, false); L4.update(in); }
         keys(in, 0, false, false, true);
         L4.update(in);
-        boolean tailThrown = a.tailShell == null && s1.state == Uni.Shell.MOVING;
+        boolean tailThrown = a.tailHeld == null && s1.state == Uni.Shell.MOVING && !s1.dead;
         System.out.println("shells: tail took one " + tailHas + ", tail + hands " + both + ", C kicks the hand one first " + handKicked + ", then throws the tail one " + tailThrown);
         // an enemy caught by the tail and thrown at another one; an enemy shot caught and thrown back
         String[] flat = new String[ROWS.length];

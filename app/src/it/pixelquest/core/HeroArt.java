@@ -348,9 +348,9 @@ public final class HeroArt {
         return l;
     }
 
-    // --------------------------------------------------------- Andrea Di Giorgio
+    // --------------------------------------------------------- Andrea Giorgio
     /** The hero of the special world (Trapani and the KFC): short brown hair, full beard, white t-shirt, a monkey's tail. */
-    public static Look digiorgio() {
+    public static Look giorgio() {
         Look l = tee(0xFFEBB89C, 0xFFCB927C, 0xFFF0F0EC, 0xFFC6C8CE, 0xFFFFFFFF, 0xFF2E3A58, 0xFF222A40, 0xFF2C2C32, 0xFFE4E4E4, 5);
         HashMap<Character, Integer> p = pal(
                 'H', 0xFF4C3222, 'h', 0xFF76523A, 'S', l.skin, 's', l.skinSh, 'E', 0xFF2A170E, 'W', 0xFFF6EEE8,

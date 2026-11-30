@@ -163,8 +163,7 @@ public final class Uni {
 
     /** Turtle shell: pick it up by walking into it, kick it with C. A moving shell flattens everything. */
     public static final class Shell extends Entity {
-        /** TAIL: held by Andrea Di Giorgio's tail (to throw it later; he can carry another one in his hands) */
-        public static final int IDLE = 0, CARRIED = 1, MOVING = 2, TAIL = 3;
+        public static final int IDLE = 0, CARRIED = 1, MOVING = 2;
         public int state = IDLE;
         int idleT, safeT, bounces, moveT;
         Player carrier;
@@ -191,22 +190,8 @@ public final class Uni {
             idleT = 0;
             vy = -2;
             vx = 0;
-            if (carrier != null) {
-                if (carrier.carrying == this) carrier.carrying = null;
-                if (carrier.tailShell == this) carrier.tailShell = null;
-            }
+            if (carrier != null && carrier.carrying == this) carrier.carrying = null;
             carrier = null;
-        }
-
-        /** Caught by Andrea Di Giorgio's tail (lying on the ground, or flying at him). */
-        void tailGrab(Player p) {
-            state = TAIL;
-            carrier = p;
-            kicker = null;
-            p.tailShell = this;
-            vx = vy = 0;
-            Sfx.play(Sfx.SELECT);
-            L.spawn(new Ents.Sparkle(cx(), cy()));
         }
 
         public void kick(Player p) {
@@ -214,7 +199,6 @@ public final class Uni {
             state = MOVING;
             carrier = null;
             if (p.carrying == this) p.carrying = null;
-            if (p.tailShell == this) p.tailShell = null;
             facing = p.facing;
             vx = facing * 5.2f;
             vy = 0;
@@ -252,10 +236,7 @@ public final class Uni {
 
         void breakApart() {
             dead = true;
-            if (carrier != null) {
-                if (carrier.carrying == this) carrier.carrying = null;
-                if (carrier.tailShell == this) carrier.tailShell = null;
-            }
+            if (carrier != null && carrier.carrying == this) carrier.carrying = null;
             L.spawn(new Ents.Puff(cx(), cy()));
             for (int k = 0; k < 4; k++) L.spawn(new Combat.Shard(cx(), cy(), (k - 1.5f) * 1.2f, -2.5f));
         }
@@ -300,17 +281,6 @@ public final class Uni {
                         breakApart();
                         return;
                     }
-                    break;
-                }
-                case TAIL: { // curled in the tail, behind him (by his hips when he hangs upside down)
-                    Player p = carrier;
-                    if (p == null || p.dying || p.out || p.koT > 0 || p.tailShell != this) {
-                        drop();
-                        break;
-                    }
-                    float[] at = p.tailSpot(w, h);
-                    x = at[0];
-                    y = at[1];
                     break;
                 }
                 default: { // MOVING

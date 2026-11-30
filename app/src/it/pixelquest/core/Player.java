@@ -39,10 +39,12 @@ public final class Player extends Entity {
     boolean bigBat;
     /** turtle shell being carried (kicked with C) */
     public Uni.Shell carrying;
-    /** Andrea Di Giorgio: a second shell, held by his tail (thrown with C when his hands are free) */
-    public Uni.Shell tailShell;
-    /** Andrea Di Giorgio: an enemy or an enemy shot caught by the tail (out of the level until he throws it with C) */
+    /**
+     * Andrea Giorgio: what the tail caught (an enemy, an enemy shot, a shell), out of the level until he throws it
+     * with C; and whether the tail is lashing (only a real whip catches things, not the throw)
+     */
     public Entity tailHeld;
+    boolean whipping;
     // special
     public float energy;
     public int specialT;
@@ -56,12 +58,12 @@ public final class Player extends Entity {
     static final int SSJ_T = 480, SSJ_AURA = 40;
     static final float SSJ_RUN = 1.25f, SSJ_JUMP = 1.15f;
 
-    // ---- Andrea Di Giorgio's monkey tail
+    // ---- Andrea Giorgio's monkey tail
     /** hanging by the tail: 0 = no, 1 = from a bar (moves along it), 2 = from a hook (swings) */
     public int hang;
     /** where the tail holds on; swing angle (0 = straight down, positive = to the right) and its speed */
     float ancX, ancY, swA, swW;
-    /** battle: the rival held by Andrea Di Giorgio's tail, the one holding this fighter, and the timers of the hold */
+    /** battle: the rival held by Andrea Giorgio's tail, the one holding this fighter, and the timers of the hold */
     public Player holding, heldBy;
     int holdT, punchT, grabCool;
     /** the last place he stood on solid ground (once the level is won, a sea or a pit puts him back there) */
@@ -72,7 +74,7 @@ public final class Player extends Entity {
     int lastHold = -1;
     /** from the hook to the middle of the body, and the reach of the whip */
     static final float SWING_R = 22, WHIP = 28;
-    /** Andrea Di Giorgio's special: the bucket of fried chicken (frames) */
+    /** Andrea Giorgio's special: the bucket of fried chicken (frames) */
     static final int BUCKET_T = 240;
 
     int anim;
@@ -137,9 +139,9 @@ public final class Player extends Entity {
                 cdTime = upg >= 2 ? 36 : 60;
                 bigBat = upg >= 1;
                 break;
-            case Hero.TAIL:
-                cdTime = 22;
-                reach = WHIP;
+            case Hero.TAIL: // upgrades: a longer tail (whip and hooks), then a faster one with stronger throws
+                cdTime = upg >= 2 ? 14 : 22;
+                reach = upg >= 1 ? 36 : WHIP;
                 break;
             default:
                 maxCharges = upg >= 1 ? 2 : 1;
@@ -386,7 +388,8 @@ public final class Player extends Entity {
         if (in.cP && !autoWalk) useAbility();
         if (hero.ability_ == Hero.PUNCH && actT >= 5 && actT <= 14) punchHits();
         if (hero.ability_ == Hero.BAT && actT >= 6 && actT <= 14) batHits();
-        if (hero.ability_ == Hero.TAIL && actT >= 4 && actT <= 11) whipHits();
+        if (hero.ability_ == Hero.TAIL && whipping && actT >= 4 && actT <= 11) whipHits();
+        if (actT == 0) whipping = false;
 
         // ---------------------------------------------------------- special (S)
         if (in.sP && !autoWalk) {
@@ -481,12 +484,6 @@ public final class Player extends Entity {
             case Hero.TAIL:
                 // in the air, near a hook or a bar: C throws the tail at it
                 if (!onGround && grab(true)) return;
-                if (tailShell != null) { // the shell kept in the tail: thrown forward now
-                    tailShell.kick(this);
-                    actT = 12;
-                    cd = 10;
-                    return;
-                }
                 if (tailHeld != null) { // what the tail caught: thrown at the others
                     throwHeld();
                     return;
@@ -769,6 +766,7 @@ public final class Player extends Entity {
     // ================================================================ the tail
     /** Lash the tail forward: it hits enemies and breaks bricks a little farther than a punch. */
     private void whip() {
+        whipping = true;
         actT = 16;
         cd = cdTime;
         curPunch = ++L.punchId;
@@ -777,13 +775,14 @@ public final class Player extends Entity {
     }
 
     boolean tailEmpty() {
-        return tailShell == null && tailHeld == null;
+        return tailHeld == null;
     }
 
     /** Every enemy but a boss (also a frozen one, an egg, a chick) and every enemy shot can be caught by the tail. */
     private static boolean tailCatches(Entity e) {
         if (e.boss) return false;
         if (e instanceof Ents.Enemy) return ((Ents.Enemy) e).ko == 0;
+        if (e instanceof Uni.Shell) return ((Uni.Shell) e).state != Uni.Shell.CARRIED;
         return e.projectile && (e instanceof Ents.Shot || e instanceof Uni.UShot);
     }
 
@@ -794,7 +793,13 @@ public final class Player extends Entity {
         e.x = facing > 0 ? right() + 2 : x - e.w - 2;
         e.y = y + 6;
         e.dead = false;
-        if (e instanceof Ents.Enemy) {
+        whipping = false;
+        if (e instanceof Uni.Shell) { // back in the level, kicked forward
+            Uni.Shell sh = (Uni.Shell) e;
+            sh.state = Uni.Shell.IDLE;
+            L.spawn(sh);
+            sh.kick(this);
+        } else if (e instanceof Ents.Enemy) {
             Ents.Enemy en = (Ents.Enemy) e;
             en.enemy = false;
             en.frozen = 0;
@@ -803,10 +808,13 @@ public final class Player extends Entity {
             Combat.PShot ps = Combat.PShot.batted(en, facing);
             ps.vy = -0.6f; // thrown low and straight, at the others' height
             ps.grv = 0.1f;
+            if (upg >= 2) ps.dmg++;
             shoot(ps);
         } else {
             e.dead = true;
-            shoot(Combat.PShot.reflect(e, facing));
+            Combat.PShot ps = Combat.PShot.reflect(e, facing);
+            if (upg >= 2) ps.dmg++;
+            shoot(ps);
         }
         actT = 12;
         cd = 10;
@@ -821,11 +829,11 @@ public final class Player extends Entity {
 
     private void whipHits() {
         float hy = hang != 0 ? y + 12 : y + 6, hh = 10;
-        float hx = facing > 0 ? cx() : cx() - WHIP;
+        float hx = facing > 0 ? cx() : cx() - reach;
         for (int i = 0; i < L.ents.size(); i++) {
             Entity e = L.ents.get(i);
             if (e.dead || e.hitStamp == curPunch || !Combat.target(e)) continue;
-            if (!e.overlaps(hx, hy, WHIP, hh)) continue;
+            if (!e.overlaps(hx, hy, reach, hh)) continue;
             e.hitStamp = curPunch;
             if (tailEmpty() && tailCatches(e)) { // the tail catches it and keeps it
                 tailHeld = e;
@@ -844,30 +852,34 @@ public final class Player extends Entity {
         if (L.battle != null && holding == null && hang == 0) {
             Player grab = null;
             for (Player f : L.battle.fighters)
-                if (f != this && Battle.alive(f) && f.hitStamp != curPunch && f.overlaps(hx, hy, WHIP, hh) && f.heldBy == null
+                if (f != this && Battle.alive(f) && f.hitStamp != curPunch && f.overlaps(hx, hy, reach, hh) && f.heldBy == null
                         && f.holding == null && f.grabCool == 0 && f.invuln == 0 && f.starT == 0) {
                     grab = f;
                     break;
                 }
             if (grab != null) startHold(grab);
-            else L.battle.melee(this, hx, hy, WHIP, hh, curPunch, Battle.WHIP_PCT, Battle.WHIP_KB, power);
+            else L.battle.melee(this, hx, hy, reach, hh, curPunch, Battle.WHIP_PCT, Battle.WHIP_KB, power);
         }
         // things the tail can take: a shell (kept in the tail), power-ups, gems and coins (pulled to him)
         for (int i = 0; i < L.ents.size(); i++) {
             Entity e = L.ents.get(i);
-            if (e.dead || !e.overlaps(hx, hy - 4, WHIP, hh + 8)) continue;
+            if (e.dead || !e.overlaps(hx, hy - 4, reach, hh + 8)) continue;
             if (e instanceof Uni.Shell) {
                 Uni.Shell sh = (Uni.Shell) e;
-                if (sh == carrying || sh.state == Uni.Shell.CARRIED || sh.state == Uni.Shell.TAIL) continue;
-                if (tailEmpty()) sh.tailGrab(this);
-                else if (sh.state == Uni.Shell.IDLE) sh.kick(this); // the tail is full: it flicks this one away
+                if (sh == carrying || sh.state == Uni.Shell.CARRIED) continue;
+                if (tailEmpty()) { // kept in the tail, like everything else
+                    tailHeld = sh;
+                    sh.dead = true;
+                    Sfx.play(Sfx.SELECT);
+                    L.spawn(new Ents.Sparkle(sh.cx(), sh.cy()));
+                } else if (sh.state == Uni.Shell.IDLE) sh.kick(this); // the tail is full: it flicks this one away
             } else if (e instanceof Ents.Item || e instanceof Ents.Gem) {
                 e.x = cx() - e.w / 2f;
                 e.y = y + 4;
                 if (e instanceof Ents.Item) ((Ents.Item) e).rise = 0;
             }
         }
-        for (int c = (int) Math.floor(hx / Level.T); c <= (int) Math.floor((hx + WHIP) / Level.T); c++)
+        for (int c = (int) Math.floor(hx / Level.T); c <= (int) Math.floor((hx + reach) / Level.T); c++)
             for (int r = (int) Math.floor((hy - 4) / Level.T); r <= (int) Math.floor((hy + hh + 4) / Level.T); r++)
                 if (L.tile(c, r) == Level.COIN) {
                     L.setTile(c, r, Level.EMPTY);
@@ -875,7 +887,7 @@ public final class Player extends Entity {
                     L.spawn(new Ents.Sparkle(c * Level.T + 8, r * Level.T + 8));
                 }
         // the first brick along the tail
-        int c0 = (int) Math.floor(cx() / Level.T), c1 = (int) Math.floor((facing > 0 ? hx + WHIP : hx) / Level.T);
+        int c0 = (int) Math.floor(cx() / Level.T), c1 = (int) Math.floor((facing > 0 ? hx + reach : hx) / Level.T);
         int r = (int) Math.floor((hy + hh / 2) / Level.T);
         for (int c = c0; facing > 0 ? c <= c1 : c >= c1; c += facing > 0 ? 1 : -1) {
             byte tl = L.tile(c, r);
@@ -992,7 +1004,7 @@ public final class Player extends Entity {
                 if (tl == Level.HOOK) {
                     float dx = c * Level.T + 8 - cx(), dy = r * Level.T + 8 - y;
                     d = (float) Math.sqrt(dx * dx + dy * dy);
-                    if (d > (thrown ? 46 : 20)) continue;
+                    if (d > (thrown ? (upg >= 1 ? 58 : 46) : 20)) continue;
                 } else if (tl == Level.BAR) {
                     float by = r * Level.T + 5;
                     if (cx() < c * Level.T - 2 || cx() > c * Level.T + Level.T + 2) continue;
@@ -1080,7 +1092,7 @@ public final class Player extends Entity {
         if (in.aP && !autoWalk) letGo(true);
         else if ((in.downP || in.bP) && !autoWalk) letGo(false);
         else if (in.cP && !autoWalk && cd == 0) whip();
-        if (hang != 0 && actT >= 4 && actT <= 11) whipHits();
+        if (hang != 0 && whipping && actT >= 4 && actT <= 11) whipHits();
     }
 
     /** Let go of the hook or the bar; {@code jump}: with a jump (from a swing it keeps the speed of the swing). */
@@ -1416,7 +1428,7 @@ public final class Player extends Entity {
         }
         Sprite s = f[frameIdx];
         if (tailHeld != null && !dying) { // what the tail caught, at the curl of the tail
-            Sprite hs = tailHeld instanceof Ents.Enemy ? ((Ents.Enemy) tailHeld).frame()
+            Sprite hs = tailHeld instanceof Ents.Enemy ? ((Ents.Enemy) tailHeld).frame() : tailHeld instanceof Uni.Shell ? UniArt.shell[0]
                     : tailHeld instanceof Ents.Shot ? ((Ents.Shot) tailHeld).sprite() : ((Uni.UShot) tailHeld).sprite();
             float[] at = tailSpot(hs.w, hs.h);
             g.blit(hs, Math.round(at[0]) - camX, Math.round(at[1]) - camY, facing > 0, 255, 0);
@@ -1530,7 +1542,7 @@ public final class Player extends Entity {
         if (actT > 12) // wound up behind him
             n = curve(bx, by, bx - f * 6, by - 2, bx - f * 10, by - 12, bx - f * 4, by - 17);
         else if (actT > 3) { // lashing forward at his chest
-            float k = Math.min(1f, (12 - actT) / 5f), len = 10 + k * (WHIP - 4);
+            float k = Math.min(1f, (12 - actT) / 5f), len = 10 + k * (reach - 4);
             n = curve(bx, by, bx + f * 2, by - 8, px + f * len * 0.6f, by - 9, px + f * len, by - 6 + (1 - k) * 4);
         } else if (!onGround) // trailing
             n = curve(bx, by, bx - f * 6, by + 3, bx - f * 11, by + 4 + Math.min(4, vy), bx - f * 15, by + 1 + Math.min(6, vy * 1.5f));

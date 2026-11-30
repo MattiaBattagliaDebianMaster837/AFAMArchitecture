@@ -61,14 +61,14 @@ public final class Levels {
 
     private static LevelDef L0() {
         LevelDef d = new LevelDef(0, "IL LUNGOMARE", false, new String[]{
+                "                                                                                                                                                               oooQ                                                                                                               ",
+                "                                                                                                                                   g                           -----                                                                                                              ",
+                "                                                                                                                                                            @                                                                                                                     ",
                 "                                                                                                                                                                                                                                                                                  ",
-                "                                                                                                                                   g                                                                                                                                              ",
-                "                                                                                                                                                                                                                                                                                  ",
-                "                                                                                                                                                                                                                                                                                  ",
-                "                                     o                                                   v                                 ooo     s    s                                           ooo                                                                                           ",
+                "                                     o                                                   v                                 ooo     s    s              @                            ooo                                                                                           ",
                 "                                                                                                          =   ##########################=                                         g                                                                                               ",
                 "                                                                                                          = o ##########################==                                                                                          g                                             ",
-                "                                                             ooo                 ooo       ooo            =   ##########################===                                       =======                                                                 ====                    ",
+                "                                                             ooo                 ooo       ooo            =   ##########################===       @                               =======                                                                 ====                    ",
                 "                                ?   BYB?Bh                    s                                           = o ##########################====                                      =======              BBMBZB                                            =====                    ",
                 "                                                            -----                                         =   ##########################=====                                                                                    v                      ======                    ",
                 "                                                                                                            o ##########################======                                                                                 w                       =======                    ",
@@ -83,14 +83,14 @@ public final class Levels {
 
     private static LevelDef L1() {
         LevelDef d = new LevelDef(1, "IL PORTO", false, new String[]{
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
+                "                               oooQ                                                                                                                                                                       ",
+                "                               -----                                                                                                                                                                      ",
+                "                            @                                                                                                                                                                             ",
                 "                                                           g                                                                                                                                              ",
-                "                                                                                                          v                              g                                                                ",
+                "                       @                                                                                  v                              g                                                                ",
                 "                                                    -----     F  F                                                                   ooo                                                                  ",
                 "                                                                                                        ----                                          BBBBBBB                                             ",
-                "                                 ooooo                                                                                            v                   B  g  B                      =                      ",
+                "                  @              ooooo                                                                                            v                   B  g  B                      =                      ",
                 "         ?h?                                                                   ?MY                  v           ----                                  BBBBBBB                     ==    oo                ",
                 "                                                                                                                                                                                 ===                      ",
                 "                                                                                                           ooo               w          n                                       ====                      ",
@@ -230,14 +230,14 @@ public final class Levels {
 
     private static LevelDef L8() {
         LevelDef d = new LevelDef(8, "IL LONGANO GHIACCIATO", false, new String[]{
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                  g                                                                                                                       ",
+                "                                 oooQ                                                                                                                                                                     ",
+                "                                 -----                                                                                                                                                                    ",
+                "                              @                                                   g                                                                                                                       ",
                 "                                                                                IIIII                 v       v     v                                                                                     ",
-                "                                                                                                                                                                                                          ",
+                "                         @                                                                                                                                                                                ",
                 "                                          g                                                                                                                                                               ",
                 "                                  ooooo                       ooo                                                                  p   p                                                                  ",
-                "                                                                                                        ooo                          IIIII                BBB                     ====                    ",
+                "                    @                                                                                   ooo                          IIIII                BBB                     ====                    ",
                 "       ?hZ                                                  ###                       ?Y?                                          IIIIIII                BgB                    =====                    ",
                 "                                                          #######                                  F     F     F                 IIIIIIIII                BBB                   ======                    ",
                 "                                                        ########### r                                                          IIIIIIIIIII                                     =======                    ",
@@ -339,14 +339,14 @@ public final class Levels {
 
     private static LevelDef L12() {
         LevelDef d = new LevelDef(12, "LA STRADA PER NASO", false, new String[]{
+                "                                      oooQ                                                                                                                                                                ",
+                "                                      -----                                                                                        g                                                                      ",
+                "                                   @                                                                                                                                                                      ",
                 "                                                                                                                                                                                                          ",
-                "                                                                                                                                   g                                                                      ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                       v                                                                       -----                      g                                               ",
+                "                              @                        v                                                                       -----                      g                                               ",
                 "                                                          g                      X      X                                                                                                                 ",
                 "                             ooo        ooo                                                               ooo                                           ooo                                               ",
-                "                                                                                                                                        F                     v                   ====                    ",
+                "                         @                                                                                                              F                     v                   ====                    ",
                 "        ?hY                                                                                                                                                                      =====                    ",
                 "                                                                                        k                                                                                       ======                    ",
                 "                                                    m     m                             =                                                          n     u     n               =======                    ",
@@ -474,14 +474,14 @@ public final class Levels {
 
     private static LevelDef L17() {
         LevelDef d = new LevelDef(17, "VIALE DELLE SCIENZE", false, new String[]{
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                         g                                                                ",
+                "                                oooQ                                                                                                                                                                      ",
+                "                                -----                                                                                                                                                                     ",
+                "                             @                                                                                                           g                                                                ",
                 "                                                        g                        d      d                                                             a        a                                          ",
-                "                                                            k                                                                          <<<<                                                               ",
+                "                        @                                   k                                                                          <<<<                                                               ",
                 "                                      a             >>>>>>>>=>>>>>>                                                                                        a                                              ",
                 "                                                    =======UUU=====                                                                >>>>                     g                                             ",
-                "                                ooooo               ===============                                                                                       UUUU                     =                      ",
+                "                   @            ooooo               ===============                                                                                       UUUU                     =                      ",
                 "         ?Z?                                        =   =      =  =                                  BYB     BbB               <<<<                                               ==                      ",
                 "                                                                                                                                                    UU          UU               ===    k                 ",
                 "                                                                                                                           >>>>                                                 ====    =                 ",
@@ -569,14 +569,14 @@ public final class Levels {
 
     private static LevelDef L20() {
         LevelDef d = new LevelDef(20, "IL CORTILE", false, new String[]{
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
+                "                                                                                                                                                          oooQ                                            ",
+                "                                                                                                                                                          -----                                           ",
+                "                                                                                                                                                       @                                                  ",
                 "                            X       X       X          d         d                                        a                                                                                               ",
-                "                                                                                                                                                                                                          ",
+                "                                                                                                                                                  @                                                       ",
                 "                                                            a                     c                                           BhB                                                                         ",
                 "                                                                                 UUU                                                                                                                      ",
-                "                                                          g                      UUU                            g                                                                 UUUU                    ",
+                "                                                          g                      UUU                            g                            @                                    UUUU                    ",
                 "        ?UY?                                                                  -----------                                           B                                            UUUUU                    ",
                 "                                                                                                   AAA   VVV   AAA                  B                k          k               UUUUUU                    ",
                 "                                                    m         e                                                                     B                =          =              UUUUUUU                    ",
@@ -833,14 +833,14 @@ public final class Levels {
 
     private static LevelDef L31() {
         LevelDef d = new LevelDef(31, "I TETTI DI UNIPA", false, new String[]{
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
-                "                                                                                                                                                                                                          ",
+                "                                                                                                                                                              oooQ                                        ",
+                "                                                                                                                                                              -----                                       ",
+                "                                                                                                                                                           @                                              ",
                 "                                      d                                       d         d                 d                                                                                               ",
-                "                                                          g                                                                                                                                               ",
+                "                                                          g                                                                                           @                                                   ",
                 "                                                                                                                                UUUUUUUU                                                                  ",
                 "                                     k                                                                                          U  g   U                                                                  ",
-                "                                  ========                                                                g                                                                       UUUU                    ",
+                "                                  ========                                                                g                                      @                                UUUU                    ",
                 "         ?ZY                      ======== F                                                                                                                                     UUUUU                    ",
                 "                                  ========        T                                                                        AAA  VVV  AAA  VVV        k          k               UUUUUU                    ",
                 "                        =======   ========      ========                                            m         e                                      =          =              UUUUUUU                    ",
@@ -914,7 +914,7 @@ public final class Levels {
                 "#######################################%%%#############%%%%%%%%%%%#####################################################################################%%%%%%%%%%%%%%%%%%%%%####################################################",
                 "#######################################%%%#############%%%%%%%%%%%#####################################################################################%%%%%%%%%%%%%%%%%%%%%####################################################",
         });
-        d.hints = new String[]{"SEI ANDREA DI GIORGIO! C: FRUSTATA CON LA CODA DA SCIMMIA.", "SALTA VERSO UN GANCIO: LA CODA SI AGGANCIA. DA PI\u00d9 LONTANO PREMI C.", "APPESO: AVANTI E INDIETRO PER DONDOLARE, A PER LANCIARTI!", "LA CODA PRENDE UN GUSCIO E LO TIENE: C LO LANCIA. UN ALTRO LO PORTI IN MANO!", "SALTA SOTTO UNA SBARRA PER APPENDERTI E SPOSTARTI. GI\u00d9: LASCI.", "TANTO MARE? DI GANCIO IN GANCIO, SOLO LA CODA TI PORTA DI L\u00c0!", "S: SECCHIELLO DI POLLO, UNA PIOGGIA DI POLLO FRITTO!"};
+        d.hints = new String[]{"SEI ANDREA GIORGIO! C: FRUSTATA CON LA CODA DA SCIMMIA.", "SALTA VERSO UN GANCIO: LA CODA SI AGGANCIA. DA PI\u00d9 LONTANO PREMI C.", "APPESO: AVANTI E INDIETRO PER DONDOLARE, A PER LANCIARTI!", "LA CODA PRENDE UN GUSCIO E LO TIENE: C LO LANCIA. UN ALTRO LO PORTI IN MANO!", "SALTA SOTTO UNA SBARRA PER APPENDERTI E SPOSTARTI. GI\u00d9: LASCI.", "TANTO MARE? DI GANCIO IN GANCIO, SOLO LA CODA TI PORTA DI L\u00c0!", "S: SECCHIELLO DI POLLO, UNA PIOGGIA DI POLLO FRITTO!"};
         return d;
     }
 

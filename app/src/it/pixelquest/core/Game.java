@@ -406,7 +406,7 @@ public final class Game {
             else go(TITLE, 0);
             return;
         }
-        int n = Hero.STORY;
+        int n = save.storyHeroes();
         if (input.leftP) {
             selCursor = (selCursor + n - 1) % n;
             Sfx.play(Sfx.SELECT);
@@ -445,7 +445,7 @@ public final class Game {
     }
 
     private int portraitAt(float x) {
-        int n = Hero.STORY;
+        int n = save.storyHeroes();
         int x0 = W / 2 - n * 24 / 2;
         int k = (int) Math.floor((x - x0) / 24);
         return k >= 0 && k < n ? k : -1;
@@ -929,7 +929,7 @@ public final class Game {
         level.renderHud(g);
         if (controls && level.state == Level.PLAY) {
             touch.visible = true;
-            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.tailShell != null || level.player.tailHeld != null ? "LANCIA" : level.player.hero.cLabel(), true, true);
+            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.tailHeld != null ? "LANCIA" : level.player.hero.cLabel(), true, true);
         }
         if (level.battle != null && level.battle.net != null) renderNetOverlay(g, level.battle.net);
         if (level.coop && coop.net != null) renderCoopOverlay(g, coop.net);
@@ -1025,7 +1025,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V2.6", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.7", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {
@@ -1063,7 +1063,7 @@ public final class Game {
         g.textO("\u0006 SPECIALE: " + h.special, cx + 6, cy + 112, 0xFFFFE070, 0xFF000000, 1);
         g.text(h.specialDesc, cx + 6, cy + 124, 0xFFE0E0F0);
         // portraits
-        int n = Hero.STORY, x0 = W / 2 - n * 24 / 2;
+        int n = save.storyHeroes(), x0 = W / 2 - n * 24 / 2;
         for (int i = 0; i < n; i++) {
             int px = x0 + i * 24;
             if (i == selCursor) g.fillA(px, 190, 22, 20, 0xFFFFE070, 120);
@@ -1095,7 +1095,7 @@ public final class Game {
             go(MAP, 0);
             return;
         }
-        int n = Hero.STORY;
+        int n = save.storyHeroes();
         if (input.leftP) {
             shopHero = (shopHero + n - 1) % n;
             Sfx.play(Sfx.SELECT);
@@ -1228,10 +1228,10 @@ public final class Game {
                             "PRIMO ANNO, SECONDO ANNO, ULTIMO ANNO."},
                     {"IL PROF. GIOVANNI GARBO", "TI ASPETTA: HA BLOCCATO L'USCITA DI UNIPA", "CON I SUOI SEGNALI ALEATORI."},
                     {"SUPERA GLI ESAMI...", "E CONQUISTA LA LAUREA!", "", "IN BOCCA AL LUPO!"}},
-            // chapter 2: down the road after Naso, the special world of Andrea Di Giorgio
+            // chapter 2: down the road after Naso, the special world of Andrea Giorgio
             {
                     {"INTANTO, A TRAPANI...", "I SEGNALI ALEATORI DEL PROF. GARBO", "SONO ARRIVATI FINO A TRAPANI."},
-                    {"ANDREA DI GIORGIO", "VIVE A TRAPANI E LAVORA AL KFC.", "UN SEGNALE LO HA COLPITO IN PIENO...",
+                    {"ANDREA GIORGIO", "VIVE A TRAPANI E LAVORA AL KFC.", "UN SEGNALE LO HA COLPITO IN PIENO...",
                             "E GLI \u00c8 SPUNTATA UNA CODA DA SCIMMIA!"},
                     {"TRAPANI \u00c8 IN SUBBUGLIO", "IL RE TONNO \u00c8 USCITO DAL MARE ALLA TORRE DI LIGNY",
                             "E NELLA CELLA FRIGORIFERA DEL KFC", "UNA GALLINA \u00c8 DIVENTATA GIGANTE!"},
@@ -1240,13 +1240,15 @@ public final class Game {
             // chapter 3: the special world is free
             {
                     {"LA GALLINA GIGANTE \u00c8 SCONFITTA!", "IL KFC PU\u00d2 RIAPRIRE", "E TRAPANI \u00c8 DI NUOVO TRANQUILLA."},
-                    {"ANDREA DI GIORGIO", "SALUTA TRAPANI E RAGGIUNGE GLI ALTRI:", "LA STRADA PER UNIPA TI ASPETTA!"}}};
+                    {"ANDREA GIORGIO", "SALUTA TRAPANI E RAGGIUNGE GLI ALTRI:", "LA STRADA PER UNIPA TI ASPETTA!"},
+                    {"ANDREA \u00c8 DEI VOSTRI!", "ORA PUOI SCEGLIERLO IN TUTTA LA STORIA", "E POTENZIARLO NEL NEGOZIO.", "",
+                            "E OCCHIO AI GANCI NASCOSTI NEI LIVELLI:", "SOLO LA SUA CODA ARRIVA AI TESORI SEGRETI!"}}};
     /** Background of every page: {theme, stage, show Garbo}. */
     private static final int[][][] STORY_BG = {
             {{0, 0, 0}, {6, 4, 1}, {2, 1, 0}, {3, 0, 0}},
             {{3, 3, 0}, {4, 1, 0}, {6, 4, 1}, {4, 3, 0}},
             {{Theme.TRAPANI, 0, 1}, {Theme.TRAPANI, 1, 2}, {Theme.TRAPANI, 2, 0}, {Theme.KFC, 4, 2}},
-            {{Theme.KFC, 3, 2}, {Theme.TRAPANI, 2, 2}}};
+            {{Theme.KFC, 3, 2}, {Theme.TRAPANI, 2, 2}, {0, 0, 2}}};
 
     private void renderStory(Gfx g) {
         String[][] pages = STORIES[storyChapter];
@@ -1263,8 +1265,8 @@ public final class Game {
         if (bg[2] == 1) {
             Sprite gb = UniArt.garbo[(frame / 30) % 2];
             g.blit(gb, W - 70, H - 80, false);
-        } else if (bg[2] == 2) { // Andrea Di Giorgio, with his tail
-            Sprite s = Hero.DIGIORGIO.frames[(frame / 30) % 2 == 0 ? HeroArt.IDLE0 : HeroArt.IDLE1].scaled(2);
+        } else if (bg[2] == 2) { // Andrea Giorgio, with his tail
+            Sprite s = Hero.GIORGIO.frames[(frame / 30) % 2 == 0 ? HeroArt.IDLE0 : HeroArt.IDLE1].scaled(2);
             g.blit(s, W - 64, H - 74 - s.h / 2, true);
         }
         if (screenT > 40 && (frame / 25) % 2 == 0) g.textC("TOCCA PER CONTINUARE", W / 2, H - 14, 0xFFC0C0D8, 0xFF000000, 1);
@@ -1276,10 +1278,10 @@ public final class Game {
         th.drawBackground(g, frame * 0.3f, 0, H, frame);
         g.dim(0xFF000000, 90);
         g.textC("CONGRATULAZIONI, DOTTORE!", W / 2, 10, 0xFFFFD040, 0xFF3A1A08, 2);
-        // the five, and Andrea Di Giorgio too if his world was played
-        int n = Hero.STORY + (save.isCleared(Save.LEVELS - 1) ? 1 : 0);
+        // the five, and Andrea Giorgio too if his world was played
+        int n = save.storyHeroes();
         for (int i = 0; i < n; i++) {
-            Hero hh = i < Hero.STORY ? Hero.ALL[i] : Hero.DIGIORGIO;
+            Hero hh = i < Hero.STORY ? Hero.ALL[i] : Hero.GIORGIO;
             Sprite s = hh.frames[(frame / 20 + i) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(2);
             int hx = W / 2 - n * 30 + i * 60 + 6, hy = 40 + (int) Math.abs(StrictMath.sin((frame + i * 20) * 0.08) * 6);
             g.blit(s, hx, hy);

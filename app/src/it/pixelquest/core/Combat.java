@@ -197,7 +197,7 @@ public final class Combat {
             return s;
         }
 
-        /** Andrea Di Giorgio's special: a piece of fried chicken thrown out of the bucket. */
+        /** Andrea Giorgio's special: a piece of fried chicken thrown out of the bucket. */
         public static PShot drumstick(float cx, float cy, float vx, float vy) {
             PShot s = new PShot(DRUMSTICK, cx, cy, vx, vy, Trapani.drumstick, 10, 8);
             s.dmg = 2;

@@ -1,7 +1,7 @@
 package it.pixelquest.core;
 
 /**
- * The special world of Andrea Di Giorgio (Trapani, where he lives, and the fried chicken restaurant where he works):
+ * The special world of Andrea Giorgio (Trapani, where he lives, and the fried chicken restaurant where he works):
  * the hooks and bars his tail holds, the fried chicken of his special move, the enemies and the two bosses.
  */
 public final class Trapani {
@@ -10,7 +10,7 @@ public final class Trapani {
     /** a hook to swing from, and a bar (pieces: middle, left end, right end, both ends) to hang from */
     public static Sprite hook;
     public static final Sprite[] bar = new Sprite[4];
-    /** Andrea Di Giorgio's special: a drumstick of fried chicken, and the bucket it comes out of */
+    /** Andrea Giorgio's special: a drumstick of fried chicken, and the bucket it comes out of */
     public static Sprite drumstick, bucket;
 
     static {
@@ -26,6 +26,88 @@ public final class Trapani {
                 "......DD....",
         }, 'F', 0xFFD8902E, 'f', 0xFFF4C060, 'D', 0xFF9A5A1A, 'W', 0xFFF6F0E0);
         bucket = makeBucket();
+    }
+
+    // =================================================================== the secret treasures
+    /** a chest, closed and open (with the gold in it) */
+    public static Sprite chest, chestOpen;
+    public static final int TREASURE = 50;
+
+    static {
+        Object[] cp = {'W', 0xFF8A5A2A, 'w', 0xFF5E3A1A, 'G', 0xFFF2C830, 'g', 0xFFB08A1A, 'k', 0xFF1A1018, 'Y', 0xFFFFF0A0};
+        chest = Art.spr(new String[]{
+                "..WWWWWWWWWW..",
+                ".WwwwwwwwwwwW.",
+                "WGGGGGGGGGGGGW",
+                "WwwwwwGGwwwwwW",
+                "WWWWWGkkGWWWWW",
+                "WwwwwwGGwwwwwW",
+                "WWWWWWWWWWWWWW",
+                "WGGGGGGGGGGGGW",
+                "WwwwwwwwwwwwwW",
+                ".wwwwwwwwwwww.",
+        }, cp);
+        chestOpen = Art.spr(new String[]{
+                ".WWWWWWWWWWWW.",
+                "WwwwwwwwwwwwwW",
+                "WGGGGGGGGGGGGW",
+                "..............",
+                ".YGYGGYGGYGYG.",
+                "WGGYGGGYGGGYGW",
+                "WWWWWWWWWWWWWW",
+                "WGGGGGGGGGGGGW",
+                "WwwwwwwwwwwwwW",
+                ".wwwwwwwwwwww.",
+        }, cp);
+    }
+
+    /**
+     * A secret treasure, up the hooks hidden in the levels of the story: only Andrea Giorgio's tail gets there. Opening
+     * it gives {@link #TREASURE} coins (for the shop) the first time, and it stays marked on the map.
+     */
+    static final class Chest extends Entity {
+        final boolean had;
+        boolean open;
+        int openT;
+
+        Chest(float tx, float ty, boolean had) {
+            x = tx + 1;
+            y = ty + 4;
+            w = 14;
+            h = 12;
+            this.had = had;
+            open = had;
+            gravity = false;
+            solidTiles = false;
+        }
+
+        @Override
+        public void update() {
+            if (open) {
+                openT++;
+                if (openT < 40 && openT % 4 == 0) L.spawn(new Ents.Sparkle(x + (openT * 5) % w, y - 2));
+                return;
+            }
+            for (Player p : L.heroes()) {
+                if (p.dying || !p.overlaps(this)) continue;
+                open = true;
+                openT = 0;
+                L.secretFound = true;
+                L.addCoin(TREASURE);
+                if (!Rewind.predicting) L.game.save.secrets |= 1L << L.def.index;
+                L.spawn(new Ents.FloatText(cx(), y - 10, "TESORO SEGRETO! +" + TREASURE + " MONETE", 0xFFFFE070));
+                for (int k = 0; k < 8; k++) L.spawn(new Ents.Sparkle(x + k * 2, y + (k % 3) * 3));
+                Sfx.play(Sfx.LIFE);
+                break;
+            }
+        }
+
+        @Override
+        public void render(Gfx g, int cx, int cy) {
+            int px = Math.round(x) - cx - 1, py = Math.round(y) - cy - 1;
+            if (!open) g.circle(px + 8, py + 6, 11 + (L.frame / 6) % 3, 0xFFFFE070, 60);
+            g.blit(open ? chestOpen : chest, px, py, false, had ? 140 : 255, 0);
+        }
     }
 
     // =================================================================== enemies

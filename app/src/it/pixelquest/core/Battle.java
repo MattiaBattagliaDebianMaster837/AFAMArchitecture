@@ -20,7 +20,7 @@ public final class Battle {
     /** Mattia as a Super Saiyan: his punch (instead of 9%) */
     static final float SSJ_PCT = 16, SSJ_KB = 4.2f;
     /**
-     * Andrea Di Giorgio's tail: a whip that can't grab hits like a light attack; a grab holds the rival for a
+     * Andrea Giorgio's tail: a whip that can't grab hits like a light attack; a grab holds the rival for a
      * while: punches (C) and a throw (B) at the end. The held rival gets free sooner by pressing buttons.
      */
     static final float WHIP_PCT = 6, WHIP_KB = 2.6f, HOLD_PCT = 3, THROW_PCT = 7, THROW_KB = 3.8f;
@@ -567,7 +567,6 @@ public final class Battle {
         level.shake = 14;
         Sfx.play(Sfx.BOSSDIE);
         if (f.carrying != null) f.carrying = null;
-        f.tailShell = null;
         f.tailHeld = null;
         if (f.holding != null) f.releaseHold();
         if (f.heldBy != null) f.heldBy.releaseHold();

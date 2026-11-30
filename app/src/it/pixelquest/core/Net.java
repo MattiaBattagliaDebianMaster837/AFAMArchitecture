@@ -30,7 +30,7 @@ import java.util.Random;
  * fingerprint of the sure state, to notice a desync.
  */
 public final class Net {
-    public static final int PORT = 47322, VERSION = 8, RING = 1024, SEND_BACK = 16;
+    public static final int PORT = 47322, VERSION = 9, RING = 1024, SEND_BACK = 16;
     static final String MAGIC = "UPARTY";
     static final long SEC = 1_000_000_000L;
 

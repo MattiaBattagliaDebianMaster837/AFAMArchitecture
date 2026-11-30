@@ -3,8 +3,8 @@ package it.pixelquest.core;
 /** A playable character: shared platforming moves + a unique ability (C) + a special move (S). */
 public final class Hero {
     public static final int PUNCH = 0, GUN = 1, COIN = 2, BAT = 3, BALL = 4, TAIL = 5;
-    /** id of Andrea Di Giorgio: in the story only in the special world, in the battles like the others */
-    public static final int DIGIORGIO_ID = 5;
+    /** id of Andrea Giorgio: in the story only in the special world, in the battles like the others */
+    public static final int GIORGIO_ID = 5;
     /** the heroes that can be picked for the story (the first ones of {@link #ALL}) */
     public static final int STORY = 5;
     /** Upgrade prices in coins (level 1, level 2). */
@@ -89,10 +89,10 @@ public final class Hero {
         return altIcon[alt];
     }
 
-    /** every fighter of the battles: the five heroes of the story ({@link #STORY}), then Andrea Di Giorgio */
+    /** every fighter of the battles: the five heroes of the story ({@link #STORY}), then Andrea Giorgio */
     public static Hero[] ALL;
-    /** Andrea Di Giorgio: in the story only in the special world (Trapani and the KFC), where everyone plays as him */
-    public static Hero DIGIORGIO;
+    /** Andrea Giorgio: in the story only in the special world (Trapani and the KFC), where everyone plays as him */
+    public static Hero GIORGIO;
 
     /** A hero by id. */
     public static Hero get(int id) {
@@ -133,27 +133,28 @@ public final class Hero {
                         new String[]{"2 PALLONI PRONTI", "5 RIMBALZI, PIÙ VELOCE"},
                         1.65f, 3.1f, 5.25f, 5, 4, 3, HeroArt.paolo()),
         };
-        DIGIORGIO = new Hero(DIGIORGIO_ID, "ANDREA DI GIORGIO", TAIL, "CODA DA SCIMMIA",
+        GIORGIO = new Hero(GIORGIO_ID, "ANDREA GIORGIO", TAIL, "CODA DA SCIMMIA",
                 "FRUSTA I NEMICI E SI APPENDE\nA GANCI E SBARRE.",
                 "SECCHIELLO DI POLLO", "UNA PIOGGIA DI POLLO FRITTO\nCOLPISCE TUTTI I NEMICI.",
-                new String[]{"", ""}, new String[]{"", ""},
-                1.6f, 3.0f, 5.25f, 4, 4, 4, HeroArt.digiorgio());
+                new String[]{"CODA LUNGA", "CODA RAPIDA"},
+                new String[]{"FRUSTA E GANCI PI\u00d9 LONTANI", "FRUSTA RAPIDA, LANCI PI\u00d9 FORTI"},
+                1.6f, 3.0f, 5.25f, 4, 4, 4, HeroArt.giorgio());
         Hero[] all = new Hero[ALL.length + 1];
         System.arraycopy(ALL, 0, all, 0, ALL.length);
-        all[DIGIORGIO_ID] = DIGIORGIO;
+        all[GIORGIO_ID] = GIORGIO;
         ALL = all;
     }
 
     /** The short name of the screens (the two Andreas told apart). */
     public String first() {
         if (ability_ == BAT) return "ANDREA S.";
-        if (id == DIGIORGIO_ID) return "ANDREA DG";
+        if (id == GIORGIO_ID) return "ANDREA G.";
         return name.substring(0, name.indexOf(' '));
     }
 
     /** Three letters, where there is no room for more. */
     public String tag() {
-        return id == DIGIORGIO_ID ? "ADG" : name.substring(0, 3);
+        return id == GIORGIO_ID ? "AGI" : name.substring(0, 3);
     }
 
     public boolean punch() {

@@ -5,13 +5,13 @@
 **Capo d'Orlando**, **Paceco**, **Barcellona Pozzo di Gotto** (finita sotto il ghiaccio) e **Naso**. Poi comincia il
 **vero gioco**: 3 mondi all'**Università di Palermo (Unipa)**, dove ad aspettarti all'uscita c'è il **Prof. Giovanni Garbo**
 di Teoria dei Segnali, che con i suoi segnali aleatori ha messo sottosopra la Sicilia.
-Dopo Naso la strada si divide: andando verso il basso si entra nel **mondo speciale di Andrea Di Giorgio**, a **Trapani** e
+Dopo Naso la strada si divide: andando verso il basso si entra nel **mondo speciale di Andrea Giorgio**, a **Trapani** e
 nel **KFC** dove lavora, che si gioca solo con lui e con la sua **coda da scimmia**.
 La storia si può giocare **da soli o in due**, ognuno dal suo telefono (stessa Wi-Fi o hotspot).
 C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e una delle
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
 I protagonisti sono i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
-**Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Di Giorgio** (il suo mondo speciale e la battaglia).
+**Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Giorgio** (il suo mondo speciale e la battaglia).
 
 **APK pronto da installare (Android):** [`release/Uniparty.apk`](release/Uniparty.apk)
 **Su iPhone:** la versione web, che si gioca da Safari: [`docs/gioca/index.html`](docs/gioca/index.html)
@@ -106,7 +106,7 @@ Combinazioni comuni a tutti i personaggi:
 | **Francesco Inzerillo**: ricci neri, apparecchio, maglia crema | **Moneta d'oro**: un'esplosione di **banconote taglienti** colpisce tutti i nemici vicini (circa 3 blocchi davanti e 2 dietro, 1 danno, distrugge anche i proiettili), poi una moneta rimbalza 3 volte e colpisce chi incontra (ogni 2,5 s) | **Tocco di Re Mida**: diventa d'oro con la corona e una fontana di monete colpisce tutto per 3 s; ogni nemico colpito dà una moneta |
 | **Andrea Sapienza**: frangia scura, maglia nera | **Mazza totem** (nera, a forma di persona): swing ogni secondo che rispedisce indietro palle di cannone e proiettili e scaglia via i nemici, che diventano proiettili | **Totem di fuoco**: il totem gigante appare sopra di lui e lancia palle di fuoco per 4,5 s |
 | **Paolo Zingales**: ciuffo, barba folta, maglia grigia | **Pallone**: calcio con 3 grandi rimbalzi, danno 2 (si ricarica in 2,5 s) | **Super tiro**: un pallone gigante va dritto e travolge nemici e mattoni (5 ai boss) |
-| **Andrea Di Giorgio** (nella storia solo nel mondo speciale, in battaglia come gli altri): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia). La coda **prende tutto e lo tiene**: ogni **nemico** (tranne i boss, anche quelli congelati, le uova e i pulcini della gallina), ogni **proiettile nemico** (spine, palle di cannone, libri, sabbia...) e i **gusci di tartaruga** (anche al volo). Premendo di nuovo **C** lo **rilancia**: un nemico vola dritto e travolge gli altri (e conta come sconfitto), un proiettile torna indietro, il guscio scivola come un calcio. Intanto un **secondo guscio** lo può portare in mano camminandoci contro, così ne ha **due**: C calcia prima quello in mano, poi lancia quello della coda. Cuori, fiori, stelle, gemme e monete che la frustata tocca li tira a sé e li prende | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
+| **Andrea Giorgio** (nella storia: nel mondo speciale, poi **ovunque** una volta finito il suo mondo; in battaglia come gli altri): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia). La coda **prende tutto e lo tiene**: ogni **nemico** (tranne i boss, anche quelli congelati, le uova e i pulcini della gallina), ogni **proiettile nemico** (spine, palle di cannone, libri, sabbia...) e i **gusci di tartaruga** (anche al volo). Premendo di nuovo **C** lo **rilancia**: un nemico vola dritto e travolge gli altri (e conta come sconfitto), un proiettile torna indietro, il guscio scivola come un calcio. Intanto un **secondo guscio** lo può portare in mano camminandoci contro, così ne ha **due**: C calcia prima quello in mano, poi lancia quello della coda. Cuori, fiori, stelle, gemme e monete che la frustata tocca li tira a sé e li prende | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
 
 Tutti hanno in comune corsa, salto variabile, spin, wall jump e triplo salto con capriola, e con l'abilità **C**
 tutti possono rompere i mattoni davanti a sé (pugno, colpi di pistola, moneta, mazza, pallone, coda): alcune gemme sono
@@ -137,6 +137,7 @@ comunque una vita.
 | Francesco | 2 monete pronte | Ricarica in 1,7 s, più banconote e più lontano |
 | Andrea | Mazza pesante: più grande, 2 danni ai boss | Swing ogni 0,6 s |
 | Paolo | 2 palloni pronti | Tiro potente: 5 rimbalzi, più veloce |
+| Andrea Giorgio (dopo il suo mondo) | Coda lunga: frustata più lunga, ganci e sbarre presi più da lontano | Coda rapida: frusta più spesso e quello che lancia fa un danno in più |
 
 Si può comprare anche una **vita extra** (60 monete).
 
@@ -187,16 +188,16 @@ castello del boss di fine mondo**. Sono molto più difficili del prologo.
 | 7 – **Ultimo anno** (la fuga da Unipa, di notte) | Corridoi di Notte, Segreteria, I Tetti di Unipa, **La Grande Fuga** (lo schermo scorre da solo!) | **Luca Cruciata** (Terrazza di Unipa): *scatti*, *frisbee* a boomerang, onde del *megafono* | **Prof. Giovanni Garbo** (L'Uscita di Unipa): *segnali aleatori*, *sinusoidi*, *impulsi di Dirac*, *onda quadra*, fantasmi della *trasformata di Fourier*, teletrasporto |
 
 Battendo Garbo si esce da Unipa... **con la laurea**, con tanto di tocco in testa nel finale (e, se hai finito il mondo
-speciale, a festeggiare c'è anche Andrea Di Giorgio).
+speciale, a festeggiare c'è anche Andrea Giorgio).
 
 ### Il mondo speciale: Trapani e il KFC (dopo Naso)
 Battuto Lord Magmus, sulla mappa la strada **si divide**: andando dritti si va a Unipa come prima, andando **verso il
 basso** (giù sulla levetta, oppure tocca il cartello **TRAPANI ↓** accanto al Castello di Naso) la mappa scende al
 mondo speciale. Il cartello **NASO ↑** (o sinistra dal primo livello) riporta su. La prima volta una breve storia
-racconta cosa è successo: i segnali aleatori del Prof. Garbo sono arrivati fino a **Trapani**, dove vive **Andrea Di
+racconta cosa è successo: i segnali aleatori del Prof. Garbo sono arrivati fino a **Trapani**, dove vive **Andrea
 Giorgio**, che lavora al **KFC**; un segnale lo ha colpito in pieno e gli è spuntata una **coda da scimmia**.
 
-In questo mondo **si gioca solo con Andrea Di Giorgio** (anche nella storia in due: l'amico è un secondo Andrea con i
+In questo mondo **si gioca solo con Andrea Giorgio** (anche nella storia in due: l'amico è un secondo Andrea con i
 vestiti di un altro colore), perché certi passaggi si superano **solo con la coda**: tratti di mare, di olio bollente o
 di vuoto troppo lunghi per qualunque salto, da attraversare di gancio in gancio o appesi alle sbarre.
 
@@ -208,6 +209,21 @@ di vuoto troppo lunghi per qualunque salto, da attraversare di gancio in gancio 
 | S-4 **La Sala del KFC** | La sala del ristorante, con i tavoli, le sedie rosse e i menù: galline scappate dalla cucina, pepite, distributori di bibite, un nastro dei vassoi e una grande pozza di olio bollente da passare appesi alle sbarre delle lampade |
 | S-5 **La Cucina del KFC** | Friggitrici piene d'olio (con fiamme che saltano fuori), presse, nastri trasportatori: la coda è l'unico modo per passare |
 | S-6 **La Cella Frigorifera** | Boss: **la Gallina Gigante**. Carica a testa bassa (contro il muro resta stordita), depone uova che rotolano e si schiudono in pulcini, salta e sbatte a terra mandando onde di ghiaccio lungo il pavimento: saltale o resta appeso alle sbarre |
+
+### Andrea Giorgio nella storia e i tesori segreti
+Battuta la Gallina Gigante, una pagina della storia lo annuncia: **Andrea Giorgio diventa giocabile in tutta la
+storia** (si sceglie con **C EROE** sulla mappa come gli altri) e si **potenzia nel negozio** (coda lunga, coda
+rapida). Nel suo mondo speciale, da solo, si gioca con i suoi potenziamenti.
+
+In **7 livelli della storia** sono nascosti dei **ganci** in alto, sopra il percorso: dal primo (raggiungibile con un
+salto) si dondola al secondo, poi al terzo, e si arriva a una **sporgenza segreta** in cima allo schermo con qualche
+moneta e un **forziere**: toccandolo si aprono **50 monete** in più (solo la prima volta). Gli altri personaggi non
+ci arrivano (neanche Mattia Super Saiyan con il doppio salto: è verificato livello per livello), quindi bisogna prima
+**sbloccare Andrea Giorgio**. I tesori sono in 1-1 Il Lungomare, 1-2 Il Porto, 3-1 Il Longano Ghiacciato, 4-1 La
+Strada per Naso, 5-2 Viale delle Scienze, 5-5 Il Cortile e 7-4 I Tetti di Unipa. Sulla mappa, una volta sbloccato
+Andrea, accanto a quei livelli c'è un piccolo forziere (**dorato** se l'hai già aperto, **scuro** se manca) e in
+alto c'è scritto *TESORO NASCOSTO* o *TESORO TROVATO*. Nella storia in due il forziere è chiuso per tutti e due e
+ognuno lo segna nel suo salvataggio.
 
 Sulle mura e sulla funivia ci sono anche le **tartarughe marine**: saltaci sopra e la coda ne può tenere il guscio.
 Battuto un boss, la camminata della vittoria si ferma sul bordo dell'acqua (e a livello vinto il mare non fa più cadere).
@@ -260,7 +276,7 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
 | Avversari | Risultati |
 |---|---|
 | ![Avversari](docs/screenshots/battaglia_avversari.png) | ![Risultati](docs/screenshots/battaglia_risultati.png) |
-| ![Andrea Di Giorgio blocca Mattia con la coda](docs/screenshots/battaglia_coda.png) | ![I sei personaggi della battaglia](docs/screenshots/battaglia_personaggi.png) |
+| ![Andrea Giorgio blocca Mattia con la coda](docs/screenshots/battaglia_coda.png) | ![I sei personaggi della battaglia](docs/screenshots/battaglia_personaggi.png) |
 
 **Regole, come in Smash Bros**
 - Le mosse sono quelle della storia: corsa, salto, spin, wall jump, triplo salto, abilità **C** e mossa speciale.
@@ -283,7 +299,7 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
 | Francesco | Banconote tutt'intorno (3% a chi è vicino) e la moneta che rimbalza (6%) |
 | Andrea | Mazza totem: 9% e una spinta forte; **rispedisce indietro i proiettili** degli altri, più forti |
 | Paolo | Pallone con i rimbalzi: 8% |
-| Andrea Di Giorgio | Coda: se colpisce un avversario lo **avvolge e lo blocca** davanti a sé. Mentre lo tiene, **C** lo prende a **pugni** (3% l'uno) e **B** lo **lancia** (7% e una bella spinta). La presa dura circa un secondo e mezzo (un po' di più se l'avversario ha già tanti danni) e ogni pugno la accorcia. **Per liberarsi**: chi è preso preme i tasti (qualunque tasto o direzione), e ogni pressione allenta la coda; si libera anche se qualcun altro colpisce Andrea o chi è preso. Appena liberato non si può essere ripresi per un attimo. Se la coda non può prendere (l'avversario è appena scappato o è invincibile) la frustata colpisce e basta (6%). Speciale: il secchiello di pollo, ogni coscia 3% |
+| Andrea Giorgio | Coda: se colpisce un avversario lo **avvolge e lo blocca** davanti a sé. Mentre lo tiene, **C** lo prende a **pugni** (3% l'uno) e **B** lo **lancia** (7% e una bella spinta). La presa dura circa un secondo e mezzo (un po' di più se l'avversario ha già tanti danni) e ogni pugno la accorcia. **Per liberarsi**: chi è preso preme i tasti (qualunque tasto o direzione), e ogni pressione allenta la coda; si libera anche se qualcun altro colpisce Andrea o chi è preso. Appena liberato non si può essere ripresi per un attimo. Se la coda non può prendere (l'avversario è appena scappato o è invincibile) la frustata colpisce e basta (6%). Speciale: il secchiello di pollo, ogni coscia 3% |
 
 **Ricarica dell'abilità**: sotto il tuo riquadro, come nella storia, ci sono i colpi pronti (i proiettili di Giuseppe,
 le monete di Francesco, i palloni di Paolo) e la barra della ricarica (anche per la mazza di Andrea Sapienza e per le
@@ -323,7 +339,7 @@ calci con C). Se ti colpiscono perdi il fiore.
 
 I **CPU** usano la tecnica del proprio personaggio: Giuseppe spara quando è allineato, Francesco lancia monete e
 banconote da vicino, Andrea rimanda indietro i proiettili, Paolo calcia il pallone a distanza, Mattia si avvicina
-per il pugno, Andrea Di Giorgio afferra con la coda e prende a pugni (e quando sono presi, i CPU premono i tasti per
+per il pugno, Andrea Giorgio afferra con la coda e prende a pugni (e quando sono presi, i CPU premono i tasti per
 liberarsi: più è alto il livello, più sono veloci). Prendono i power-up, evitano i bordi, la lava e i lapilli dell'Etna e, se vengono sbalzati via, provano
 a rientrare.
 Più è alto il livello, più sono veloci a reagire e precisi.
@@ -396,7 +412,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.6 non si collega con la 2.5).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.7 non si collega con la 2.6).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -414,7 +430,7 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti, per battaglia e storia in due),
     Rewind (salva e rimette lo stato della partita: previsione e rollback del gioco in Wi-Fi), Rng (numeri casuali),
     CoopMenu (schermate della storia in due),
-    Trapani/TrapaniArt (il mondo speciale di Andrea Di Giorgio: ganci e sbarre per la coda, gabbiani, granchi,
+    Trapani/TrapaniArt (il mondo speciale di Andrea Giorgio: ganci e sbarre per la coda, gabbiani, granchi,
     galline, Re Tonno e la Gallina Gigante; gli sfondi di Trapani, di Erice e del KFC),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
 app/src/it/pixelquest/game/   parte Android: MainActivity, GameView (SurfaceView, touch, AudioTrack)
@@ -459,7 +475,8 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots smooth 0.1 150 30 # fluidi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rewind    # tornare indietro e rigiocare non lascia tracce
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # Mattia Super Saiyan: pugni, salti, velocità, doppio salto, durata
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots grab      # la presa con la coda in battaglia: pugni, lancio, liberarsi
-java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Di Giorgio, il bivio sulla mappa, gli sfondi
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Giorgio, il bivio sulla mappa, gli sfondi
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots secret    # i tesori segreti: Andrea Giorgio ci arriva, gli altri no
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

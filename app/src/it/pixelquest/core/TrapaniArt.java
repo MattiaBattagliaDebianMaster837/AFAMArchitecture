@@ -8,7 +8,7 @@ package it.pixelquest.core;
  * <li>1 the cable car up to Erice, in the golden afternoon: Monte Erice with the medieval town and the castle on top,
  * the red cabins going up and down;</li>
  * <li>2 the Torre di Ligny at the tip of the town, at sunset;</li>
- * <li>3 the fried chicken restaurant where Andrea Di Giorgio works: the dining room;</li>
+ * <li>3 the fried chicken restaurant where Andrea Giorgio works: the dining room;</li>
  * <li>4 its kitchen, with the fryers, the hoods and the heat lamps;</li>
  * <li>5 the cold room, where the giant hen got loose.</li>
  * </ul>
