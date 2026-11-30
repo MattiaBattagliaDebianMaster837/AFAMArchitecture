@@ -38,8 +38,20 @@ final class Cpu {
         return lvl == 0 ? 0.3f : lvl == 1 ? 0.65f : 0.95f;
     }
 
+    /** held in a tail: buttons pressed one after the other to get free; holding someone: punches, then a throw */
+    boolean mash;
+
     Input think() {
         boolean A = false, B = false, C = false, S = false;
+        if (me.heldBy != null) { // struggle: harder CPUs press faster
+            mash = !mash && rnd.nextInt(100) < (lvl == 0 ? 22 : lvl == 1 ? 40 : 60);
+            return latch(mash ? (rnd.nextBoolean() ? 1 : -1) : 0, mash, false, false, false);
+        }
+        if (me.holding != null) { // punch, then throw before the tail lets go
+            mash = !mash;
+            boolean throwNow = me.holdT < 22 + (lvl == 0 ? 0 : 10) || me.holding.dmg > 110 && lvl > 0;
+            return latch(0, false, throwNow, !throwNow && mash, false);
+        }
         if (me.out || me.koT > 0 || me.hurtT > 0 || me.frozenT > 0) {
             holdA = 0;
             return latch(0, false, false, false, false);
@@ -238,6 +250,7 @@ final class Cpu {
         switch (me.hero.ability_) {
             case Hero.PUNCH: return 14;
             case Hero.BAT: return 20;
+            case Hero.TAIL: return 18;
             case Hero.GUN: return 100;
             case Hero.COIN: return 34;
             default: return 70;
@@ -253,6 +266,7 @@ final class Cpu {
         switch (me.hero.ability_) {
             case Hero.PUNCH: return adx < 26 && ady < 16;
             case Hero.BAT: return adx < 34 && ady < 22;
+            case Hero.TAIL: return adx < 30 && ady < 16;
             case Hero.GUN: return adx < 210 && ady < 12;
             case Hero.COIN: return adx < 52 && ady < 30 || adx < 140 && ady < 14;
             default: return adx < 150 && ady < 14;
@@ -263,6 +277,7 @@ final class Cpu {
         switch (me.hero.ability_) {
             case Hero.PUNCH: return 300;
             case Hero.COIN: return 120;
+            case Hero.TAIL: return 130;
             default: return 220;
         }
     }

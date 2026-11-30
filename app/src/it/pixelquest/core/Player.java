@@ -39,6 +39,8 @@ public final class Player extends Entity {
     boolean bigBat;
     /** turtle shell being carried (kicked with C) */
     public Uni.Shell carrying;
+    /** Andrea Di Giorgio: a second shell, held by his tail (thrown with C when his hands are free) */
+    public Uni.Shell tailShell;
     // special
     public float energy;
     public int specialT;
@@ -53,6 +55,11 @@ public final class Player extends Entity {
     public int hang;
     /** where the tail holds on; swing angle (0 = straight down, positive = to the right) and its speed */
     float ancX, ancY, swA, swW;
+    /** battle: the rival held by Andrea Di Giorgio's tail, the one holding this fighter, and the timers of the hold */
+    public Player holding, heldBy;
+    int holdT, punchT, grabCool;
+    /** the last place he stood on solid ground (once the level is won, a sea or a pit puts him back there) */
+    float safeX, safeY;
     /** frames before the tail can hold on again (after letting go), and before it can take the same one again */
     int hangCool, sameCool;
     /** the hook or bar just let go of (tile index) */
@@ -96,6 +103,8 @@ public final class Player extends Entity {
         this.hero = hero;
         this.x = x;
         this.y = y;
+        safeX = x;
+        safeY = y;
         w = 10;
         h = 22;
         facing = 1;
@@ -147,6 +156,7 @@ public final class Player extends Entity {
             }
             if (lastHitT > 0 && --lastHitT == 0) lastHitBy = null;
             if (frozenT > 0) frozenT--;
+            if (grabCool > 0) grabCool--;
             // launched by a hit (hitstun) or frozen: no control
             if (hurtT > 0 || frozenT > 0) in = NO_INPUT;
         }
@@ -177,6 +187,15 @@ public final class Player extends Entity {
         // charging and firing the Kamehameha he walks and jumps (no running, no spins, no punches): while charging he
         // can still turn round to aim, while firing he keeps facing the beam, which follows his hands
         boolean kame = kamehameha();
+        if (heldBy != null && heldTick(in)) { // held in a tail: only struggling
+            animate();
+            return;
+        }
+        if (holding != null) { // holding a rival with the tail: punches and a throw
+            holdTick(in);
+            animate();
+            return;
+        }
         if (hero.ability_ == Hero.TAIL) {
             if (hangCool > 0) hangCool--;
             if (sameCool > 0) sameCool--;
@@ -205,8 +224,9 @@ public final class Player extends Entity {
 
         int dir = in.dir();
         boolean runHeld = in.runHeld() && !kame;
-        if (autoWalk) {
-            dir = 1;
+        if (autoWalk) { // the walk after the level is won: it stops at an edge (a sea, a fryer, a pit)
+            float fx = right() + 2;
+            dir = !onGround || L.solidAt(fx, bottom() + 2) ? 1 : 0;
             runHeld = false;
         }
         if (hurtT > 10 || wallLock > 0) dir = wallLock > 0 ? 0 : dir;
@@ -303,6 +323,10 @@ public final class Player extends Entity {
             }
         }
         if (onGround && !wasOnGround) land();
+        if (onGround && riding == null && L.solidAt(cx(), bottom() + 1)) {
+            safeX = x;
+            safeY = y;
+        }
         // conveyor belts carry the hero
         if (onGround && riding == null && (groundT == Level.CONV_L || groundT == Level.CONV_R))
             L.moveX(this, groundT == Level.CONV_L ? -1.2f : 1.2f);
@@ -456,6 +480,12 @@ public final class Player extends Entity {
             case Hero.TAIL:
                 // in the air, near a hook or a bar: C throws the tail at it
                 if (!onGround && grab(true)) return;
+                if (tailShell != null) { // the shell kept in the tail: thrown forward now
+                    tailShell.kick(this);
+                    actT = 12;
+                    cd = 10;
+                    return;
+                }
                 if (cd > 0) return;
                 whip();
                 break;
@@ -646,7 +676,7 @@ public final class Player extends Entity {
         }
         if (hero.ability_ == Hero.TAIL) {
             // pieces of fried chicken fly out of the bucket over his head and rain down all around
-            if (specialT % 4 == 0) {
+            if (specialT % (L.battle != null ? 6 : 4) == 0) { // fewer in a battle (each one hits the rivals)
                 int k = specialT / 4;
                 float a = ((k * 37) % 17) / 16f, b = ((k * 13) % 7) / 6f;
                 shoot(Combat.PShot.drumstick(cx(), y - 16, (a * 2 - 1) * 4.4f + facing * 0.8f, -4.4f - b * 2.2f));
@@ -761,6 +791,40 @@ public final class Player extends Entity {
                 Sfx.play(Sfx.HIT);
             }
         }
+        // battle: the tail wraps a rival and holds him (or, if it can't, it lashes him)
+        if (L.battle != null && holding == null && hang == 0) {
+            Player grab = null;
+            for (Player f : L.battle.fighters)
+                if (f != this && Battle.alive(f) && f.hitStamp != curPunch && f.overlaps(hx, hy, WHIP, hh) && f.heldBy == null
+                        && f.holding == null && f.grabCool == 0 && f.invuln == 0 && f.starT == 0) {
+                    grab = f;
+                    break;
+                }
+            if (grab != null) startHold(grab);
+            else L.battle.melee(this, hx, hy, WHIP, hh, curPunch, Battle.WHIP_PCT, Battle.WHIP_KB, power);
+        }
+        // things the tail can take: a shell (kept in the tail), power-ups, gems and coins (pulled to him)
+        for (int i = 0; i < L.ents.size(); i++) {
+            Entity e = L.ents.get(i);
+            if (e.dead || !e.overlaps(hx, hy - 4, WHIP, hh + 8)) continue;
+            if (e instanceof Uni.Shell) {
+                Uni.Shell sh = (Uni.Shell) e;
+                if (sh == carrying || sh.state == Uni.Shell.CARRIED || sh.state == Uni.Shell.TAIL) continue;
+                if (tailShell == null) sh.tailGrab(this);
+                else if (sh.state == Uni.Shell.IDLE) sh.kick(this); // the tail is full: it flicks this one away
+            } else if (e instanceof Ents.Item || e instanceof Ents.Gem) {
+                e.x = cx() - e.w / 2f;
+                e.y = y + 4;
+                if (e instanceof Ents.Item) ((Ents.Item) e).rise = 0;
+            }
+        }
+        for (int c = (int) Math.floor(hx / Level.T); c <= (int) Math.floor((hx + WHIP) / Level.T); c++)
+            for (int r = (int) Math.floor((hy - 4) / Level.T); r <= (int) Math.floor((hy + hh + 4) / Level.T); r++)
+                if (L.tile(c, r) == Level.COIN) {
+                    L.setTile(c, r, Level.EMPTY);
+                    L.addCoin(1);
+                    L.spawn(new Ents.Sparkle(c * Level.T + 8, r * Level.T + 8));
+                }
         // the first brick along the tail
         int c0 = (int) Math.floor(cx() / Level.T), c1 = (int) Math.floor((facing > 0 ? hx + WHIP : hx) / Level.T);
         int r = (int) Math.floor((hy + hh / 2) / Level.T);
@@ -773,6 +837,93 @@ public final class Player extends Entity {
             }
             if (Level.solid(tl)) break;
         }
+    }
+
+    // ---------------------------------------------------------------- battle: the hold
+    private void startHold(Player f) {
+        holding = f;
+        f.heldBy = this;
+        f.hitStamp = curPunch;
+        holdT = Battle.HOLD_T + (int) Math.min(60, f.dmg * 0.4f); // the more damage he has, the longer he stays held
+        punchT = 6;
+        actT = 0;
+        f.vx = f.vy = 0;
+        f.hurtT = 0;
+        f.spinning = f.flipping = f.wallSliding = false;
+        f.hang = 0;
+        if (f.carrying != null) f.carrying.drop();
+        if (f.holding != null) f.releaseHold();
+        if (f.kamehameha()) f.specialT = 1; // a Kamehameha being fired stops
+        Sfx.play(Sfx.SELECT);
+        L.spawn(new Ents.FloatText(f.cx(), f.y - 14, f.cpu ? "PRESO!" : "PRESO! PREMI I TASTI!", 0xFFFFE070));
+    }
+
+    /** The held rival: stuck in front of him, every button pressed loosens the tail. */
+    private boolean heldTick(Input in) {
+        Player h = heldBy;
+        if (h == null || h.holding != this || h.out || h.koT > 0 || out || koT > 0) {
+            heldBy = null;
+            return false;
+        }
+        if (in.aP || in.bP || in.cP || in.sP || in.leftP || in.rightP || in.upP || in.downP) {
+            h.holdT -= Battle.HOLD_MASH;
+            if (t % 2 == 0) L.spawn(new Ents.Dust(cx(), bottom()));
+        }
+        x = h.facing > 0 ? h.right() + 5 : h.x - w - 5;
+        y = h.y - 3;
+        vx = vy = 0;
+        onGround = false;
+        facing = -h.facing;
+        spinning = flipping = wallSliding = false;
+        hang = 0;
+        actT = 0;
+        return true;
+    }
+
+    /** Holding a rival with the tail: C punches him, B throws him; the hold ends by itself. */
+    private void holdTick(Input in) {
+        Player v = holding;
+        if (v == null || v.heldBy != this || v.out || v.koT > 0) {
+            holding = null;
+            return;
+        }
+        holdT--;
+        if (punchT > 0) punchT--;
+        vx = 0;
+        vy = Math.min(vy + GRAV, MAX_FALL);
+        L.move(this, 0, vy);
+        if (in.cP && punchT == 0 && !autoWalk) {
+            v.dmg = Math.min(999, v.dmg + Battle.HOLD_PCT);
+            v.lastHitBy = this;
+            v.lastHitT = 360;
+            dealt += Battle.HOLD_PCT;
+            addEnergy(Battle.HOLD_PCT * 1.1f);
+            holdT -= Battle.HOLD_PUNCH;
+            punchT = 12;
+            actT = 10;
+            L.spawn(new Ents.Impact(v.cx(), v.cy()));
+            L.shake = Math.max(L.shake, 3);
+            Sfx.play(Sfx.PUNCH);
+        } else if (in.bP && !autoWalk) { // the throw
+            releaseHold();
+            v.battleHit(Battle.THROW_PCT, Battle.THROW_KB, v.cx() - facing * 10, this, power);
+            actT = 14;
+            Sfx.play(Sfx.KICK);
+            return;
+        }
+        if (holdT <= 0) releaseHold();
+    }
+
+    /** The tail lets go (time up, a throw, or someone hit one of the two). */
+    void releaseHold() {
+        Player v = holding;
+        holding = null;
+        cd = Math.max(cd, 30);
+        if (v == null || v.heldBy != this) return;
+        v.heldBy = null;
+        v.grabCool = Battle.GRAB_COOL;
+        v.vx = facing * 1.6f;
+        v.vy = -2.6f;
     }
 
     /**
@@ -844,6 +995,10 @@ public final class Player extends Entity {
         onGround = false;
         spinning = flipping = wallSliding = running = skidding = false;
         int dir = autoWalk ? 0 : in.dir();
+        if (autoWalk) { // the level is won: down from the hook (back to safe ground if below there is the sea)
+            letGo(false);
+            return;
+        }
         if (hang == 1) {
             vy = 0;
             vx = dir * 1.3f;
@@ -1012,6 +1167,8 @@ public final class Player extends Entity {
      */
     public void battleHit(float pct, float kb, float fromX, Player by, int element) {
         if (out || koT > 0 || invuln > 0 || starT > 0 || by == this) return;
+        if (holding != null) releaseHold(); // hit while holding: the tail lets go
+        if (heldBy != null) heldBy.releaseHold(); // hit while held: knocked out of the tail
         if (element == Combat.FIRE) pct += 3;
         dmg = Math.min(999, dmg + pct);
         float k = Math.min(13f, kb * (1 + dmg / 45f));
@@ -1048,6 +1205,13 @@ public final class Player extends Entity {
             return;
         }
         if (dying) return;
+        if (L.state == Level.CLEAR || L.state == Level.BOSSWIN) { // the level is already won: nothing can kill him now
+            x = safeX;
+            y = safeY;
+            vx = vy = 0;
+            hang = 0;
+            return;
+        }
         dying = true;
         hp = 0;
         power = Combat.NONE;
@@ -1112,6 +1276,14 @@ public final class Player extends Entity {
         }
         if (hang != 0) { // upside down, by the tail
             frameIdx = actT > 0 ? HeroArt.ACT1 : HeroArt.JUMP;
+            return;
+        }
+        if (heldBy != null) { // wriggling in the tail
+            frameIdx = HeroArt.HURT;
+            return;
+        }
+        if (holding != null) { // punching the one he holds
+            frameIdx = actT > 0 ? HeroArt.ACT1 : HeroArt.IDLE0;
             return;
         }
         if (kamehameha()) { // hands back while charging (walking legs on the ground), pushed forward while firing
@@ -1223,7 +1395,7 @@ public final class Player extends Entity {
         }
         boolean batBehind = hero.ability_ == Hero.BAT && actT == 0;
         if (batBehind) drawBat(g, px, py);
-        boolean tailFront = hero.ability_ == Hero.TAIL && actT > 3 && actT <= 12;
+        boolean tailFront = hero.ability_ == Hero.TAIL && (actT > 3 && actT <= 12 || holding != null);
         if (hero.ability_ == Hero.TAIL && !tailFront) drawTail(g, px, py, flip ? -1 : 1);
         g.blit(s, sx, sy, flip, 255, 0);
         if (flash != 0) g.blit(s, sx, sy, flip, fa, flash);
@@ -1295,6 +1467,16 @@ public final class Player extends Entity {
         float bx = px - f * 4, by = py - 9;
         float sway = (float) StrictMath.sin(t * 0.12) * 2;
         int n;
+        if (holding != null) { // round the waist of the rival he holds
+            float vx2 = holding.cx() - cx() + px, vy2 = holding.cy() - bottom() + py + 2;
+            n = curve(bx, by, bx - f * 5, by - 16, vx2 - f * 6, vy2 - 16, vx2, vy2);
+            strokeTail(g, n);
+            int wx = Math.round(vx2) - 6, wy = Math.round(vy2) - 1;
+            g.fill(wx - 1, wy - 1, 14, 4, TAIL_OUT);
+            g.fill(wx, wy, 12, 2, TAIL_FUR);
+            g.fill(wx + (f > 0 ? 9 : 0), wy, 3, 2, TAIL_TIP);
+            return;
+        }
         if (actT > 12) // wound up behind him
             n = curve(bx, by, bx - f * 6, by - 2, bx - f * 10, by - 12, bx - f * 4, by - 17);
         else if (actT > 3) { // lashing forward at his chest

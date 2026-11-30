@@ -21,13 +21,13 @@ public final class TraceCheck {
                 for (int i = 0; i < b.fighters.size(); i++) {
                     Player p = b.fighters.get(i);
                     Cpu c = i == 0 ? human : b.cpus.get(i);
-                    sb.append(String.format("  %s x%.0f y%.0f g%s vx%.1f dmg%.0f ax%.1f tgt=%s", p.hero.name.substring(0, 3), p.cx(), p.bottom(), p.onGround ? "Y" : "n",
-                            p.vx, p.dmg, c.ax, c.target == null ? "-" : c.target instanceof Player ? ((Player) c.target).hero.name.substring(0, 3) : c.target.getClass().getSimpleName()));
+                    sb.append(String.format("  %s x%.0f y%.0f g%s vx%.1f dmg%.0f ax%.1f tgt=%s", BattleCheck.tag(p.hero), p.cx(), p.bottom(), p.onGround ? "Y" : "n",
+                            p.vx, p.dmg, c.ax, c.target == null ? "-" : c.target instanceof Player ? BattleCheck.tag(((Player) c.target).hero) : c.target.getClass().getSimpleName()));
                 }
                 System.out.println(sb);
                 if (Boolean.getBoolean("traceFull")) for (Player p : b.fighters)
                     System.out.println(String.format("    %s vy%.2f hurt%d frozen%d inv%d wallSl%b wallDir%d spin%b ko%d riding%s air%d frame%d",
-                            p.hero.name.substring(0, 3), p.vy, p.hurtT, p.frozenT, p.invuln, p.wallSliding, p.wallDir, p.spinning, p.koT,
+                            BattleCheck.tag(p.hero), p.vy, p.hurtT, p.frozenT, p.invuln, p.wallSliding, p.wallDir, p.spinning, p.koT,
                             p.riding, p.airSpins, p.frameIdx));
             }
         }

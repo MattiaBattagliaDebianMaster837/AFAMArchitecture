@@ -19,6 +19,12 @@ public final class Battle {
     static final float PUNCH_PCT = 9, PUNCH_KB = 3.2f, BAT_PCT = 9, BAT_KB = 3.2f;
     /** Mattia's Kamehameha: from far away, after a charge you can see coming */
     static final float SUPER_PCT = 18, SUPER_KB = 4.6f;
+    /**
+     * Andrea Di Giorgio's tail: a whip that can't grab hits like a light attack; a grab holds the rival for a
+     * while: punches (C) and a throw (B) at the end. The held rival gets free sooner by pressing buttons.
+     */
+    static final float WHIP_PCT = 6, WHIP_KB = 2.6f, HOLD_PCT = 3, THROW_PCT = 7, THROW_KB = 3.8f;
+    static final int HOLD_T = 100, HOLD_MASH = 8, HOLD_PUNCH = 10, GRAB_COOL = 100;
     public static final int[] SLOT_COLORS = {0xFFFF4A4A, 0xFF4A9AFF, 0xFF5AE06A, 0xFFFFD040, 0xFFC07AFF};
 
     // ------------------------------------------------------------------ arenas
@@ -192,7 +198,7 @@ public final class Battle {
     /** Choices made in the battle setup screens. */
     public static final class Config {
         public int hero, level = 1, stocks = 3, arena;
-        public final boolean[] rivals = new boolean[5];
+        public final boolean[] rivals = new boolean[6];
         /** Wi-Fi battle: the friend's hero (fighter 1) and the random seed shared by both phones */
         public boolean net;
         public int guestHero = -1;
@@ -531,6 +537,7 @@ public final class Battle {
             case Combat.PShot.GIANT: pct = 22; kb = 6.2f; break;
             case Combat.PShot.TOTEM: pct = 6; kb = 2.4f; break;
             case Combat.PShot.REFLECT: pct = 10; kb = 3.2f; break;
+            case Combat.PShot.DRUMSTICK: pct = 3; kb = 1.6f; break;
             default: pct = 5; kb = 2f; break;
         }
         if (s.owner != null && s.owner.hero.ability_ == Hero.BAT && s.kind != Combat.PShot.TOTEM) { // batted back: stronger
@@ -559,6 +566,9 @@ public final class Battle {
         level.shake = 14;
         Sfx.play(Sfx.BOSSDIE);
         if (f.carrying != null) f.carrying = null;
+        f.tailShell = null;
+        if (f.holding != null) f.releaseHold();
+        if (f.heldBy != null) f.heldBy.releaseHold();
         f.power = Combat.NONE;
         f.specialT = 0;
         f.ssjT = 0;
@@ -573,7 +583,7 @@ public final class Battle {
             int left = 0;
             for (Player p : fighters) if (!p.out) left++;
             f.place = left + 1;
-            level.banner = f.hero.name.substring(0, f.hero.name.indexOf(' ')) + " ELIMINATO!";
+            level.banner = f.hero.first() + " ELIMINATO!";
             level.bannerT = 110;
             checkEnd();
         } else f.koT = 100;
@@ -892,8 +902,8 @@ public final class Battle {
                 String ds = f.koT > 0 ? "KO" : d + "%";
                 g.textO(ds, sx + 22, 6, dc, 0xFF000000, 2);
             }
-            String nm = f.hero.name.substring(0, f.hero.name.indexOf(' '));
-            if (Gfx.textW(nm, 1) > sw - 8 - Math.min(5, f.stocks) * 6) nm = nm.substring(0, 3);
+            String nm = f.hero.first();
+            if (Gfx.textW(nm, 1) > sw - 8 - Math.min(5, f.stocks) * 6) nm = f.hero.tag();
             g.textO(nm, sx + 3, 23, f.cpu ? 0xFFC0C0D8 : 0xFFFFFFFF, 0xFF000000, 1);
             for (int k = 0; k < Math.min(5, f.stocks); k++) g.circle(sx + sw - 8 - k * 6, 26, 2, col, 255);
             if (i == localIdx) { // the special bar of this phone's hero, under the slot

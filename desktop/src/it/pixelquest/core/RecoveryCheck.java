@@ -38,7 +38,7 @@ public final class RecoveryCheck {
                         boolean back = landed && cpu.stocks == cfg.stocks;
                         total++;
                         if (back) ok++;
-                        else fails.append(String.format(" %s@%s%.0f/%.0f", Hero.ALL[h].name.substring(0, 3), side > 0 ? "R" : "L", sp[0], sp[1]));
+                        else fails.append(String.format(" %s@%s%.0f/%.0f", BattleCheck.tag(Hero.ALL[h]), side > 0 ? "R" : "L", sp[0], sp[1]));
                     }
             System.out.println(Battle.ARENAS[arena].name + " CPU " + Battle.LEVEL_NAMES[lvl] + ": back on the arena " + ok + "/" + total + (fails.length() > 0 ? "  fails:" + fails : ""));
         }

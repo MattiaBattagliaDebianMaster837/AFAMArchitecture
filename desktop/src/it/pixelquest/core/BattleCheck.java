@@ -6,6 +6,11 @@ package it.pixelquest.core;
  * drawing code runs as well.
  */
 public final class BattleCheck {
+    /** Three letters for the reports (the two Andreas apart). */
+    static String tag(Hero h) {
+        return h.tag();
+    }
+
     public interface Shot {
         void save(String name);
     }
@@ -50,11 +55,11 @@ public final class BattleCheck {
                 for (Player p : b.fighters) {
                     dealtBy[p.hero.id] += p.dealt;
                     kosBy[p.hero.id] += p.kos;
-                    sb.append(String.format(" %s[pl%d ko%d fall%d dealt%.0f]", p.hero.name.substring(0, 3), p.place, p.kos, p.falls, p.dealt));
+                    sb.append(String.format(" %s[pl%d ko%d fall%d dealt%.0f]", BattleCheck.tag(p.hero), p.place, p.kos, p.falls, p.dealt));
                 }
                 if (b.over) wins[b.winner().hero.id]++;
                 System.out.println(String.format("arena %d %-22s %d fighters lvl%d: %s in %ds%s", a, b.arena.name, b.fighters.size(), cfg.level,
-                        b.over ? "WIN " + b.winner().hero.name.substring(0, 3) : "NOT OVER", f / 60, sb));
+                        b.over ? "WIN " + BattleCheck.tag(b.winner().hero) : "NOT OVER", f / 60, sb));
             }
         }
         System.out.println("battles " + battles + ", finished " + finished + ", avg " + (totalFrames / Math.max(1, battles) / 60) + "s");

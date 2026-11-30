@@ -10,8 +10,8 @@ nel **KFC** dove lavora, che si gioca solo con lui e con la sua **coda da scimmi
 La storia si può giocare **da soli o in due**, ognuno dal suo telefono (stessa Wi-Fi o hotspot).
 C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e una delle
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
-I protagonisti sono tutti e 5 i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
-**Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**.
+I protagonisti sono i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
+**Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Di Giorgio** (il suo mondo speciale e la battaglia).
 
 **APK pronto da installare (Android):** [`release/Uniparty.apk`](release/Uniparty.apk)
 **Su iPhone:** la versione web, che si gioca da Safari: [`docs/gioca/index.html`](docs/gioca/index.html)
@@ -106,7 +106,7 @@ Combinazioni comuni a tutti i personaggi:
 | **Francesco Inzerillo**: ricci neri, apparecchio, maglia crema | **Moneta d'oro**: un'esplosione di **banconote taglienti** colpisce tutti i nemici vicini (circa 3 blocchi davanti e 2 dietro, 1 danno, distrugge anche i proiettili), poi una moneta rimbalza 3 volte e colpisce chi incontra (ogni 2,5 s) | **Tocco di Re Mida**: diventa d'oro con la corona e una fontana di monete colpisce tutto per 3 s; ogni nemico colpito dà una moneta |
 | **Andrea Sapienza**: frangia scura, maglia nera | **Mazza totem** (nera, a forma di persona): swing ogni secondo che rispedisce indietro palle di cannone e proiettili e scaglia via i nemici, che diventano proiettili | **Totem di fuoco**: il totem gigante appare sopra di lui e lancia palle di fuoco per 4,5 s |
 | **Paolo Zingales**: ciuffo, barba folta, maglia grigia | **Pallone**: calcio con 3 grandi rimbalzi, danno 2 (si ricarica in 2,5 s) | **Super tiro**: un pallone gigante va dritto e travolge nemici e mattoni (5 ai boss) |
-| **Andrea Di Giorgio** (solo nel mondo speciale): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia) | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
+| **Andrea Di Giorgio** (nella storia solo nel mondo speciale, in battaglia come gli altri): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia). La coda **prende anche le cose**: i nemici li stende, ma un **guscio di tartaruga** lo afferra e **lo tiene** (anche al volo, se gli arriva addosso): C poi lo lancia. Intanto un **secondo guscio** lo può portare in mano camminandoci contro, così ne ha **due**: C calcia prima quello in mano, poi lancia quello della coda. Cuori, fiori, stelle, gemme e monete che la frustata tocca li tira a sé | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
 
 Tutti hanno in comune corsa, salto variabile, spin, wall jump e triplo salto con capriola, e con l'abilità **C**
 tutti possono rompere i mattoni davanti a sé (pugno, colpi di pistola, moneta, mazza, pallone, coda): alcune gemme sono
@@ -206,6 +206,9 @@ di vuoto troppo lunghi per qualunque salto, da attraversare di gancio in gancio 
 | S-5 **La Cucina del KFC** | Friggitrici piene d'olio (con fiamme che saltano fuori), presse, nastri trasportatori: la coda è l'unico modo per passare |
 | S-6 **La Cella Frigorifera** | Boss: **la Gallina Gigante**. Carica a testa bassa (contro il muro resta stordita), depone uova che rotolano e si schiudono in pulcini, salta e sbatte a terra mandando onde di ghiaccio lungo il pavimento: saltale o resta appeso alle sbarre |
 
+Sulle mura e sulla funivia ci sono anche le **tartarughe marine**: saltaci sopra e la coda ne può tenere il guscio.
+Battuto un boss, la camminata della vittoria si ferma sul bordo dell'acqua (e a livello vinto il mare non fa più cadere).
+
 Nemici nuovi: **gabbiani** (planano verso di te e si tuffano in picchiata), **granchi** (corrono di lato a scatti e
 si fermano a chiudere le chele), **galline** (corrono e ti saltano addosso sbattendo le ali); nel mondo speciale le
 gelatine diventano **pepite di pollo fritto** e i ricci spinosi **ricci di mare**.
@@ -254,6 +257,7 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
 | Avversari | Risultati |
 |---|---|
 | ![Avversari](docs/screenshots/battaglia_avversari.png) | ![Risultati](docs/screenshots/battaglia_risultati.png) |
+| ![Andrea Di Giorgio blocca Mattia con la coda](docs/screenshots/battaglia_coda.png) | ![I sei personaggi della battaglia](docs/screenshots/battaglia_personaggi.png) |
 
 **Regole, come in Smash Bros**
 - Le mosse sono quelle della storia: corsa, salto, spin, wall jump, triplo salto, abilità **C** e mossa speciale.
@@ -275,6 +279,7 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
 | Francesco | Banconote tutt'intorno (3% a chi è vicino) e la moneta che rimbalza (6%) |
 | Andrea | Mazza totem: 9% e una spinta forte; **rispedisce indietro i proiettili** degli altri, più forti |
 | Paolo | Pallone con i rimbalzi: 8% |
+| Andrea Di Giorgio | Coda: se colpisce un avversario lo **avvolge e lo blocca** davanti a sé. Mentre lo tiene, **C** lo prende a **pugni** (3% l'uno) e **B** lo **lancia** (7% e una bella spinta). La presa dura circa un secondo e mezzo (un po' di più se l'avversario ha già tanti danni) e ogni pugno la accorcia. **Per liberarsi**: chi è preso preme i tasti (qualunque tasto o direzione), e ogni pressione allenta la coda; si libera anche se qualcun altro colpisce Andrea o chi è preso. Appena liberato non si può essere ripresi per un attimo. Se la coda non può prendere (l'avversario è appena scappato o è invincibile) la frustata colpisce e basta (6%). Speciale: il secchiello di pollo, ogni coscia 3% |
 
 **Power-up** (cadono dal cielo ogni tanto, come in Smash): **cuore** (−30% di danno), **stella** (invincibile per
 8 secondi, chi tocchi vola via), **fiore di fuoco** (+3% a ogni colpo), **fiore di ghiaccio** (i colpi congelano per
@@ -308,7 +313,8 @@ calci con C). Se ti colpiscono perdi il fiore.
 
 I **CPU** usano la tecnica del proprio personaggio: Giuseppe spara quando è allineato, Francesco lancia monete e
 banconote da vicino, Andrea rimanda indietro i proiettili, Paolo calcia il pallone a distanza, Mattia si avvicina
-per il pugno. Prendono i power-up, evitano i bordi, la lava e i lapilli dell'Etna e, se vengono sbalzati via, provano
+per il pugno, Andrea Di Giorgio afferra con la coda e prende a pugni (e quando sono presi, i CPU premono i tasti per
+liberarsi: più è alto il livello, più sono veloci). Prendono i power-up, evitano i bordi, la lava e i lapilli dell'Etna e, se vengono sbalzati via, provano
 a rientrare.
 Più è alto il livello, più sono veloci a reagire e precisi.
 
@@ -380,7 +386,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.4 non si collega con la 2.3).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.5 non si collega con la 2.4).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due

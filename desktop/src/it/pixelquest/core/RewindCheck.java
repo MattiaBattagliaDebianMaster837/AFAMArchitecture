@@ -69,9 +69,10 @@ public final class RewindCheck {
             for (int pass = 0; pass < 2; pass++) {
                 Battle.Config c = new Battle.Config();
                 c.hero = arena % 5;
-                c.guestHero = (arena + 2) % 5;
+                c.guestHero = arena == 0 || arena == 9 ? Hero.DIGIORGIO_ID : (arena + 2) % 5; // with Andrea Di Giorgio's tail too
                 c.net = true;
                 c.rivals[(arena + 1) % 5] = c.rivals[c.hero] = true;
+                if (arena == 7 || arena == 11) c.rivals[Hero.DIGIORGIO_ID] = true;
                 c.arena = arena;
                 c.seed = 4242 + arena;
                 c.stocks = 3;

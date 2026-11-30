@@ -290,7 +290,7 @@ final class CoopMenu {
     }
 
     private void bigHero(Gfx gx, int hero, int cx, int y, String label, int col) {
-        if (hero < 0 || hero >= Hero.ALL.length) return;
+        if (hero < 0 || hero >= Hero.STORY) return;
         Sprite s = Hero.ALL[hero].frames[HeroArt.IDLE0 + (g.frame / 30) % 2].scaled(2);
         gx.blit(s, cx - s.w / 2, y);
         String nm = Hero.ALL[hero].name;
@@ -358,7 +358,7 @@ final class CoopMenu {
                     gx.rect(r[0], r[1], r[2], r[3], sel ? 0xFFFFE070 : 0xFF8A8AA8);
                     Hero hh = Hero.ALL[Math.max(0, Math.min(Hero.ALL.length - 1, h.hero))];
                     gx.blit(hh.icon, r[0] + 6, r[1] + 5);
-                    String nm = hh.name.substring(0, hh.name.indexOf(' '));
+                    String nm = hh.first();
                     gx.textO("STORIA DI " + nm + (h.busy ? " (PIENA)" : ""), r[0] + 26, r[1] + 5, 0xFFFFFFFF, 0xFF000000, 1);
                     gx.textO(h.ip(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
                 }

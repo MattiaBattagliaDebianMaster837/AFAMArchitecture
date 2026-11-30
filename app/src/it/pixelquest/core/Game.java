@@ -406,7 +406,7 @@ public final class Game {
             else go(TITLE, 0);
             return;
         }
-        int n = Hero.ALL.length;
+        int n = Hero.STORY;
         if (input.leftP) {
             selCursor = (selCursor + n - 1) % n;
             Sfx.play(Sfx.SELECT);
@@ -445,7 +445,7 @@ public final class Game {
     }
 
     private int portraitAt(float x) {
-        int n = Hero.ALL.length;
+        int n = Hero.STORY;
         int x0 = W / 2 - n * 24 / 2;
         int k = (int) Math.floor((x - x0) / 24);
         return k >= 0 && k < n ? k : -1;
@@ -929,7 +929,7 @@ public final class Game {
         level.renderHud(g);
         if (controls && level.state == Level.PLAY) {
             touch.visible = true;
-            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.hero.cLabel(), true, true);
+            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.tailShell != null ? "LANCIA" : level.player.hero.cLabel(), true, true);
         }
         if (level.battle != null && level.battle.net != null) renderNetOverlay(g, level.battle.net);
         if (level.coop && coop.net != null) renderCoopOverlay(g, coop.net);
@@ -1025,7 +1025,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V2.4", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.5", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {
@@ -1063,7 +1063,7 @@ public final class Game {
         g.textO("\u0006 SPECIALE: " + h.special, cx + 6, cy + 112, 0xFFFFE070, 0xFF000000, 1);
         g.text(h.specialDesc, cx + 6, cy + 124, 0xFFE0E0F0);
         // portraits
-        int n = Hero.ALL.length, x0 = W / 2 - n * 24 / 2;
+        int n = Hero.STORY, x0 = W / 2 - n * 24 / 2;
         for (int i = 0; i < n; i++) {
             int px = x0 + i * 24;
             if (i == selCursor) g.fillA(px, 190, 22, 20, 0xFFFFE070, 120);
@@ -1095,7 +1095,7 @@ public final class Game {
             go(MAP, 0);
             return;
         }
-        int n = Hero.ALL.length;
+        int n = Hero.STORY;
         if (input.leftP) {
             shopHero = (shopHero + n - 1) % n;
             Sfx.play(Sfx.SELECT);
@@ -1277,9 +1277,9 @@ public final class Game {
         g.dim(0xFF000000, 90);
         g.textC("CONGRATULAZIONI, DOTTORE!", W / 2, 10, 0xFFFFD040, 0xFF3A1A08, 2);
         // the five, and Andrea Di Giorgio too if his world was played
-        int n = Hero.ALL.length + (save.isCleared(Save.LEVELS - 1) ? 1 : 0);
+        int n = Hero.STORY + (save.isCleared(Save.LEVELS - 1) ? 1 : 0);
         for (int i = 0; i < n; i++) {
-            Hero hh = i < Hero.ALL.length ? Hero.ALL[i] : Hero.DIGIORGIO;
+            Hero hh = i < Hero.STORY ? Hero.ALL[i] : Hero.DIGIORGIO;
             Sprite s = hh.frames[(frame / 20 + i) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(2);
             int hx = W / 2 - n * 30 + i * 60 + 6, hy = 40 + (int) Math.abs(StrictMath.sin((frame + i * 20) * 0.08) * 6);
             g.blit(s, hx, hy);

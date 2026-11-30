@@ -3,8 +3,10 @@ package it.pixelquest.core;
 /** A playable character: shared platforming moves + a unique ability (C) + a special move (S). */
 public final class Hero {
     public static final int PUNCH = 0, GUN = 1, COIN = 2, BAT = 3, BALL = 4, TAIL = 5;
-    /** id of Andrea Di Giorgio, the hero of the special world (not in {@link #ALL}: he can't be picked elsewhere) */
+    /** id of Andrea Di Giorgio: in the story only in the special world, in the battles like the others */
     public static final int DIGIORGIO_ID = 5;
+    /** the heroes that can be picked for the story (the first ones of {@link #ALL}) */
+    public static final int STORY = 5;
     /** Upgrade prices in coins (level 1, level 2). */
     public static final int[] UPGRADE_COST = {120, 280};
 
@@ -87,14 +89,14 @@ public final class Hero {
         return altIcon[alt];
     }
 
-    /** the five heroes of the story and of the battles */
+    /** every fighter of the battles: the five heroes of the story ({@link #STORY}), then Andrea Di Giorgio */
     public static Hero[] ALL;
-    /** Andrea Di Giorgio: only in the special world (Trapani and the KFC), where everyone plays as him */
+    /** Andrea Di Giorgio: in the story only in the special world (Trapani and the KFC), where everyone plays as him */
     public static Hero DIGIORGIO;
 
-    /** A hero by id: the five of {@link #ALL}, or Andrea Di Giorgio. */
+    /** A hero by id. */
     public static Hero get(int id) {
-        return id == DIGIORGIO_ID ? DIGIORGIO : ALL[Math.max(0, Math.min(ALL.length - 1, id))];
+        return ALL[Math.max(0, Math.min(ALL.length - 1, id))];
     }
 
     public static void init() {
@@ -136,6 +138,22 @@ public final class Hero {
                 "SECCHIELLO DI POLLO", "UNA PIOGGIA DI POLLO FRITTO\nCOLPISCE TUTTI I NEMICI.",
                 new String[]{"", ""}, new String[]{"", ""},
                 1.6f, 3.0f, 5.25f, 4, 4, 4, HeroArt.digiorgio());
+        Hero[] all = new Hero[ALL.length + 1];
+        System.arraycopy(ALL, 0, all, 0, ALL.length);
+        all[DIGIORGIO_ID] = DIGIORGIO;
+        ALL = all;
+    }
+
+    /** The short name of the screens (the two Andreas told apart). */
+    public String first() {
+        if (ability_ == BAT) return "ANDREA S.";
+        if (id == DIGIORGIO_ID) return "ANDREA DG";
+        return name.substring(0, name.indexOf(' '));
+    }
+
+    /** Three letters, where there is no room for more. */
+    public String tag() {
+        return id == DIGIORGIO_ID ? "ADG" : name.substring(0, 3);
     }
 
     public boolean punch() {

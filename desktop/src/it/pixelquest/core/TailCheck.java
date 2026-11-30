@@ -93,6 +93,31 @@ public final class TailCheck {
             }
         }
         System.out.println("special: " + q.hero.special + ", drumsticks in the air " + sticks);
+        // two shells: one caught by the tail, one carried in the hands; C kicks the hand one, then throws the tail one
+        Level L4 = new Level(g, def, false);
+        g.level = L4;
+        Player a = L4.player;
+        Uni.Shell s1 = new Uni.Shell(a.x + 22, a.bottom() - 9), s2 = new Uni.Shell(a.x + 70, a.bottom() - 9);
+        L4.spawn(s1);
+        L4.spawn(s2);
+        for (int f = 0; f < 20; f++) { keys(in, 0, false, false, false); L4.update(in); }
+        keys(in, 0, false, false, true); // whip: the tail takes the first one
+        L4.update(in);
+        for (int f = 0; f < 20; f++) { keys(in, 0, false, false, false); L4.update(in); }
+        boolean tailHas = a.tailShell == s1;
+        for (int f = 0; f < 60 && a.carrying == null; f++) { keys(in, 1, false, false, false); L4.update(in); } // walk into the second
+        boolean both = a.tailShell == s1 && a.carrying == s2;
+        L4.render(g.gfx);
+        L4.renderHud(g.gfx);
+        shot.save("tail_two_shells");
+        keys(in, 0, false, false, true);
+        L4.update(in);
+        boolean handKicked = a.carrying == null && s2.state == Uni.Shell.MOVING && a.tailShell == s1;
+        for (int f = 0; f < 20; f++) { keys(in, 0, false, false, false); L4.update(in); }
+        keys(in, 0, false, false, true);
+        L4.update(in);
+        boolean tailThrown = a.tailShell == null && s1.state == Uni.Shell.MOVING;
+        System.out.println("shells: tail took one " + tailHas + ", tail + hands " + both + ", C kicks the hand one first " + handKicked + ", then throws the tail one " + tailThrown);
         // the map: Naso cleared, the fork, down to Trapani, the story, along the special world
         g.save.unlocked = 16;
         g.save.cleared = (1L << 16) - 1;

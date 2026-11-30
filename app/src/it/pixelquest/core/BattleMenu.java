@@ -77,11 +77,11 @@ final class BattleMenu {
 
     // =================================================================== layout
     private int cardW() {
-        return Math.min(92, (g.W - 16) / 5);
+        return Math.min(92, (g.W - 16) / Hero.ALL.length);
     }
 
     private int[] card(int i) {
-        int cw = cardW(), x0 = g.W / 2 - cw * 5 / 2;
+        int cw = cardW(), x0 = g.W / 2 - cw * Hero.ALL.length / 2;
         return new int[]{x0 + i * cw + 2, 38, cw - 4, 120};
     }
 
@@ -185,14 +185,14 @@ final class BattleMenu {
                 }
                 break;
             case S_RIVALS:
-                if (in.leftP) cursor = (cursor + 7) % 8;
-                if (in.rightP) cursor = (cursor + 1) % 8;
+                if (in.leftP) cursor = (cursor + n + 2) % (n + 3); // the heroes, the two options, AVANTI
+                if (in.rightP) cursor = (cursor + 1) % (n + 3);
                 if (in.aP) activate(cursor);
                 if (in.cP || in.sP) next();
                 for (float[] tp : g.touch.taps) {
                     for (int i = 0; i < n; i++) if (in(card(i), tp[0], tp[1])) activate(i);
-                    if (in(optBtn(0), tp[0], tp[1])) activate(5);
-                    if (in(optBtn(1), tp[0], tp[1])) activate(6);
+                    if (in(optBtn(0), tp[0], tp[1])) activate(n);
+                    if (in(optBtn(1), tp[0], tp[1])) activate(n + 1);
                     if (in(nextBtn(), tp[0], tp[1])) next();
                     if (in(backBtn(), tp[0], tp[1])) back();
                 }
@@ -308,8 +308,8 @@ final class BattleMenu {
                 return;
             }
             cfg.rivals[i] = !cfg.rivals[i];
-        } else if (i == 5) cfg.level = (cfg.level + 1) % 3;
-        else if (i == 6) cfg.stocks = cfg.stocks % 5 + 1;
+        } else if (i == n) cfg.level = (cfg.level + 1) % 3;
+        else if (i == n + 1) cfg.stocks = cfg.stocks % 5 + 1;
         else {
             next();
             return;
@@ -438,11 +438,11 @@ final class BattleMenu {
                 else gx.textC(sub, g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
                 for (int i = 0; i < n; i++) heroCard(gx, i);
                 if (step == S_RIVALS) {
-                    button(gx, optBtn(0), "CPU: " + Battle.LEVEL_NAMES[cfg.level], cursor == 5);
-                    button(gx, optBtn(1), "VITE: " + cfg.stocks, cursor == 6);
+                    button(gx, optBtn(0), "CPU: " + Battle.LEVEL_NAMES[cfg.level], cursor == n);
+                    button(gx, optBtn(1), "VITE: " + cfg.stocks, cursor == n + 1);
                 }
                 button(gx, backBtn(), "INDIETRO", false);
-                button(gx, nextBtn(), mode == MODE_JOIN ? "CERCA PARTITE" : "AVANTI", step == S_RIVALS && cursor == 7);
+                button(gx, nextBtn(), mode == MODE_JOIN ? "CERCA PARTITE" : "AVANTI", step == S_RIVALS && cursor == n + 2);
                 break;
             }
             case S_ARENA: {
@@ -522,7 +522,7 @@ final class BattleMenu {
             gx.rect(r[0], r[1], r[2], r[3], sel ? 0xFFFFE070 : 0xFF8A8AA8);
             Hero hh = Hero.ALL[Math.max(0, Math.min(Hero.ALL.length - 1, h.hero))];
             gx.blit(hh.icon, r[0] + 6, r[1] + 5);
-            String nm = hh.name.substring(0, hh.name.indexOf(' '));
+            String nm = hh.first();
             gx.textO("PARTITA DI " + nm + (h.busy ? " (PIENA)" : ""), r[0] + 26, r[1] + 5, 0xFFFFFFFF, 0xFF000000, 1);
             gx.textO(h.ip(), r[0] + 26, r[1] + 15, 0xFFC0C0D8, 0xFF000000, 1);
         }
@@ -581,7 +581,7 @@ final class BattleMenu {
         int bob = lit ? (int) Math.round(StrictMath.sin((g.frame + i * 13) * 0.12) * 2) : 0;
         Sprite s = h.frames[lit ? (step == S_HERO ? HeroArt.RUN0 + (g.frame / 5) % 4 : HeroArt.IDLE0 + (g.frame / 30) % 2) : HeroArt.IDLE0].scaled(2);
         gx.blit(s, r[0] + r[2] / 2 - s.w / 2, r[1] + 6 + bob, i % 2 == 1 && step == S_RIVALS, step == S_RIVALS && !lit && !me ? 110 : 255, 0);
-        String first = h.name.substring(0, h.name.indexOf(' '));
+        String first = h.first();
         gx.textC(first, r[0] + r[2] / 2, r[1] + 68, 0xFFFFFFFF, 0xFF000000, 1);
         String ab = h.ability;
         if (Gfx.textW(ab, 1) > r[2] - 4) ab = ab.substring(0, Math.max(1, (r[2] - 4) / 6));
@@ -704,7 +704,7 @@ final class BattleMenu {
         gx.dim(0xFF000010, 150);
         Player win = last.winner();
         boolean youWon = !last.humanLost && win == last.local();
-        String first = win.hero.name.substring(0, win.hero.name.indexOf(' '));
+        String first = win.hero.first();
         gx.textC(youWon ? "HAI VINTO!" : "HAI PERSO...", g.W / 2, 6, youWon ? 0xFFFFE070 : 0xFFFF8A7A, 0xFF000000, 3);
         gx.textC(youWon ? "" : "VINCE " + first + "!", g.W / 2, 32, 0xFFFFFFFF, 0xFF000000, 1);
         // the winner celebrating
@@ -731,7 +731,7 @@ final class BattleMenu {
             gx.fillA(tx - 4, y - 4, 262, 17, col, p.cpu ? 40 : 80);
             gx.textO(p.place + ".", tx, y, p.place == 1 ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
             gx.blit(p.icon(), tx + 16, y - 4);
-            String nm = p.hero.name.substring(0, p.hero.name.indexOf(' ')) + (p == last.local() ? " (TU)" : p.cpu ? "" : " (AMICO)");
+            String nm = p.hero.first() + (p == last.local() ? " (TU)" : p.cpu ? "" : " (AMICO)");
             gx.textO(nm, tx + 36, y, 0xFFFFFFFF, 0xFF000000, 1);
             gx.textO("" + p.kos, tx + 132, y, 0xFFFFFFFF, 0xFF000000, 1);
             gx.textO("" + p.falls, tx + 170, y, 0xFFFFFFFF, 0xFF000000, 1);

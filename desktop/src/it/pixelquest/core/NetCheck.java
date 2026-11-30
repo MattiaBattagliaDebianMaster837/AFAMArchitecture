@@ -198,7 +198,7 @@ public final class NetCheck {
             for (int i = 0; same && i < hb.fighters.size(); i++) {
                 Player a = hb.fighters.get(i), b = gb.fighters.get(i);
                 same &= a.place == b.place && a.kos == b.kos && a.falls == b.falls && a.dealt == b.dealt && a.hero == b.hero;
-                sb.append(String.format(" %s[pl%d ko%d fall%d %.0f%%]", a.hero.name.substring(0, 3), a.place, a.kos, a.falls, a.dealt));
+                sb.append(String.format(" %s[pl%d ko%d fall%d %.0f%%]", BattleCheck.tag(a.hero), a.place, a.kos, a.falls, a.dealt));
             }
             if (hb != null && gb != null) System.out.println("   arena host " + hb.arena.name + " / friend " + gb.arena.name + ", outfits " + BattleCheck.outfits(hb));
             System.out.println(String.format("match %d (loss %.0f%%): %s in %ds, frames simulated host %d / friend %d, desync %b/%b, "
