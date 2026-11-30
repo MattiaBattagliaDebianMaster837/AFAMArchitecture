@@ -77,6 +77,15 @@ public class Sim {
                 }
             }
         });
+        else if (sc.equals("rpg")) it.pixelquest.core.RpgCheck.run(g, new it.pixelquest.core.RpgCheck.Shot() {
+            public void save(String name) {
+                try {
+                    Png.save(g.gfx, 2, out + "/" + name + ".png");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
         else if (sc.equals("secret")) it.pixelquest.core.SecretCheck.run(g, new it.pixelquest.core.SecretCheck.Shot() {
             public void save(String name) {
                 try {

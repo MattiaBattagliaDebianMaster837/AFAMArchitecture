@@ -16,7 +16,7 @@ import java.util.ArrayList;
  */
 final class BattleMenu {
     static final int MODE_CPU = 0, MODE_HOST = 1, MODE_JOIN = 2;
-    static final int S_MODE = -1, S_HERO = 0, S_RIVALS = 1, S_ARENA = 2, S_LOBBY = 3, S_FIND = 4, S_KEYPAD = 5, S_WAIT = 6;
+    static final int S_MODE = -1, S_HERO = 0, S_RIVALS = 1, S_ARENA = 2, S_LOBBY = 3, S_FIND = 4, S_KEYPAD = 5, S_WAIT = 6, S_TYPE = 7;
     final Game g;
     final Battle.Config cfg = new Battle.Config();
     int step = S_MODE, cursor, mode = MODE_CPU;
@@ -41,7 +41,7 @@ final class BattleMenu {
         step = st;
         if (mode == MODE_CPU && cfg.rivalCount() == 0) cfg.rivals[(cfg.hero + 1) % Hero.ALL.length] = true;
         cursor = st == S_RIVALS ? firstRivalCard() : st == S_MODE ? mode : 0;
-        if (st == S_MODE || st == S_HERO && mode == MODE_CPU) closeNet();
+        if (st == S_TYPE || st == S_MODE || st == S_HERO && mode == MODE_CPU) closeNet();
     }
 
     private int firstRivalCard() {
@@ -155,6 +155,17 @@ final class BattleMenu {
         if (g.screenT < 8) return;
         int n = Hero.ALL.length;
         switch (step) {
+            case S_TYPE:
+                if (in.upP || in.downP) {
+                    cursor = 1 - cursor;
+                    Sfx.play(Sfx.SELECT);
+                }
+                if (in.aP || in.cP) pickType(cursor);
+                for (float[] tp : g.touch.taps) {
+                    for (int k = 0; k < 2; k++) if (in(modeBtn(k), tp[0], tp[1])) pickType(k);
+                    if (in(backBtn(), tp[0], tp[1])) back();
+                }
+                break;
             case S_MODE:
                 if (in.upP) cursor = (cursor + 2) % 3;
                 if (in.downP) cursor = (cursor + 1) % 3;
@@ -253,6 +264,13 @@ final class BattleMenu {
         }
     }
 
+    /** smash (the battle as before) or the turn-based one */
+    private void pickType(int k) {
+        Sfx.play(Sfx.CONFIRM);
+        if (k == 0) enterSetup(S_MODE);
+        else g.go(Game.RSETUP, RpgMenu.S_TEAM);
+    }
+
     private void pickMode(int k) {
         if (k != MODE_CPU && Net.unsupported() != null) { // web version: no Wi-Fi between phones
             Sfx.play(Sfx.EMPTY);
@@ -268,7 +286,8 @@ final class BattleMenu {
 
     private void back() {
         switch (step) {
-            case S_MODE: g.go(Game.TITLE, 0); break;
+            case S_TYPE: g.go(Game.TITLE, 0); break;
+            case S_MODE: enterSetup(S_TYPE); break;
             case S_HERO: enterSetup(S_MODE); break;
             case S_RIVALS: enterSetup(S_HERO); break;
             case S_ARENA: enterSetup(S_RIVALS); break;
@@ -396,7 +415,7 @@ final class BattleMenu {
             int sx = (k * 97 + g.frame / 2) % g.W, sy = (k * 53 + g.frame) % g.H;
             gx.fill(sx, sy, 2, 1, Battle.SLOT_COLORS[k % Battle.SLOT_COLORS.length]);
         }
-        gx.textC(mode == MODE_CPU || step == S_MODE ? "BATTAGLIA" : "BATTAGLIA IN WI-FI", g.W / 2, 4, 0xFFFFE070, 0xFF000000, 2);
+        gx.textC(mode == MODE_CPU || step == S_MODE || step == S_TYPE ? "BATTAGLIA" : "BATTAGLIA IN WI-FI", g.W / 2, 4, 0xFFFFE070, 0xFF000000, 2);
     }
 
     private void button(Gfx gx, int[] r, String label, boolean hot) {
@@ -411,6 +430,21 @@ final class BattleMenu {
         int n = Hero.ALL.length;
         boolean wifi = mode != MODE_CPU;
         switch (step) {
+            case S_TYPE: {
+                gx.textC("CHE COMBATTIMENTO VUOI?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);
+                String[] t = {"COMBATTIMENTO SMASH", "COMBATTIMENTO RPG"};
+                String[] d = {"BUTTA FUORI GLI AVVERSARI DALL'ARENA (ANCHE IN WI-FI)", "A TURNI: ATTACCHI A TEMPO, SCHIVATE E CONTRATTACCHI"};
+                for (int k = 0; k < 2; k++) {
+                    int[] r = modeBtn(k);
+                    boolean sel = cursor == k;
+                    gx.fillA(r[0], r[1], r[2], r[3], sel ? 0xFF8A1A2A : 0xFF1A1A2A, 225);
+                    gx.rect(r[0], r[1], r[2], r[3], sel ? 0xFFFFE070 : 0xFF8A8AA8);
+                    gx.textC(t[k], g.W / 2, r[1] + 9, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 1);
+                    gx.textC(d[k], g.W / 2, r[1] + 26, 0xFFC0C0D8, 0xFF000000, 1);
+                }
+                button(gx, backBtn(), "MENU", false);
+                break;
+            }
             case S_MODE: {
                 if (noteT > 0 && note != null) gx.textC(note, g.W / 2, 24, 0xFFFFE070, 0xFF000000, 1);
                 else gx.textC("COME VUOI GIOCARE?", g.W / 2, 24, 0xFFFFFFFF, 0xFF000000, 1);

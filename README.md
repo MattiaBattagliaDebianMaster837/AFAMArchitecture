@@ -10,6 +10,8 @@ nel **KFC** dove lavora, che si gioca solo con lui e con la sua **coda da scimmi
 La storia si può giocare **da soli o in due**, ognuno dal suo telefono (stessa Wi-Fi o hotspot).
 C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e una delle
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
+E c'è il **combattimento RPG**, a turni come nei giochi di ruolo: uno o due eroi contro uno-quattro avversari, con
+blocchi di comando, attacchi da premere al momento giusto, schivate e contrattacchi.
 I protagonisti sono i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
 **Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Giorgio** (il suo mondo speciale e la battaglia).
 
@@ -264,7 +266,9 @@ trovi dentro) e i **blocchi U** di Unipa.
 | ![Speciali](docs/screenshots/speciali.png) | ![Negozio](docs/screenshots/negozio.png) |
 
 ## Modalità battaglia
-Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia:
+Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia si sceglie che combattimento fare:
+**COMBATTIMENTO SMASH** (quello qui sotto) o **COMBATTIMENTO RPG** (a turni, vedi
+[Combattimento RPG](#combattimento-rpg-a-turni)). Nel combattimento smash:
 1. scegli **il tuo personaggio**;
 2. scegli **gli avversari** (li controlla il telefono, al massimo 5 lottatori in tutto), il **livello della CPU**
    (facile, normale, difficile) e il numero di **vite** (da 1 a 5). Puoi scegliere **anche il tuo stesso
@@ -387,6 +391,60 @@ In una prova con 150 ms di ritardi a ondate e il 10% di pacchetti persi i fotogr
 allo 0,2%. Ogni mezzo secondo i telefoni confrontano un'"impronta" della partita per accorgersi se qualcosa va storto.
 Rete: UDP, porta 47322; la ricerca usa un broadcast sulla rete locale.
 
+## Combattimento RPG (a turni)
+BATTAGLIA, poi **COMBATTIMENTO RPG**. Un combattimento a turni nello stile dei giochi di ruolo: i tuoi eroi a
+sinistra, gli avversari a destra, e in basso i **PV** (punti vita, il cuore) e i **PA** (punti attacco, il fiore,
+servono per le mosse speciali e combinate) di ogni eroe.
+
+| | |
+|---|---|
+| ![I blocchi di comando](docs/screenshots/rpg_blocchi.png) | ![Il martello](docs/screenshots/rpg_martello.png) |
+| ![Contro quattro boss](docs/screenshots/rpg_boss.png) | ![L'Ape calessino](docs/screenshots/rpg_ape.png) |
+| ![Gli avversari](docs/screenshots/rpg_avversari.png) | ![Una carica da saltare](docs/screenshots/rpg_difesa.png) |
+
+**Prima della battaglia**
+1. **la squadra**: uno o due eroi (tocca una carta per metterlo o toglierlo; toccando di nuovo l'unico scelto ne
+   arriva un secondo uguale, con i vestiti di un altro colore). **Il primo eroe usa il tasto A, il secondo il B.**
+   Ogni carta mostra il **livello** dell'eroe nel combattimento RPG e i suoi PV, PA, potenza e velocità;
+2. **gli avversari**: da 1 a 4, scelti tra i **16 nemici della storia** (gelatine, ricci, pipistrelli, golem,
+   distributori, gabbiani...), i **12 boss** (dal Re Cinghialone al Prof. Garbo, Re Tonno e la Gallina Gigante) e i
+   **6 eroi** (anche il tuo stesso). Tocca un avversario per aggiungerlo, tocca la casella sotto per toglierlo.
+   Qui si sceglie anche la **difficoltà**: FACILE (più tempo per reagire, i consigli su come schivare ogni attacco),
+   NORMALE o DIFFICILE (avversari più forti, niente anelli che indicano il momento giusto);
+3. **il posto**: 10 scenari (il lungomare di Capo d'Orlando, le saline, la neve, il vulcano di Naso, Unipa di giorno,
+   un'aula, i tetti di notte, le mura di Trapani, la funivia di Erice, il KFC), con l'anteprima di chi si sfida.
+
+**I turni.** A ogni giro tutti agiscono una volta, dal più veloce (VEL) al più lento. Al turno di un eroe, sopra
+la sua testa compaiono i **blocchi**: si girano con le frecce (o toccandoli) e si sceglie con il tasto dell'eroe
+(A o B), oppure toccando di nuovo il blocco scelto. In alto c'è sempre scritto cosa fa il blocco e cosa premere.
+
+| Blocco | Cosa fa |
+|---|---|
+| **ATTACCO** | La mossa dell'eroe, con un tasto da premere al momento giusto (un anello si stringe e il tasto lampeggia): **Mattia** corre e tira un pugno, e se premi quando il pugno arriva aggiunge un montante (ma **non toccare gli spinosi**: si punge); **Giuseppe** spara quando il mirino si chiude sul bersaglio (perfetto: un secondo colpo); **Francesco** lancia la moneta d'oro, che al momento giusto esplode in banconote anche sugli altri avversari; **Andrea S.** con la mazza totem fa un **fuoricampo** che spedisce il nemico addosso a un altro; **Paolo** calcia il pallone e lo ricalcia ogni volta che gli torna (fino a 4 tiri); **Andrea G.** frusta con la coda e, al momento giusto, afferra il nemico e lo sbatte a terra |
+| **MARTELLO** | L'eroe corre dal nemico e alza il martello, che trema: premi **quando lampeggia** (troppo presto o troppo tardi: un colpo debole). Colpisce forte, ma **non arriva a chi vola** |
+| **OGGETTI** | Specialità siciliane: **arancino** (+20 PV), **cannolo** (+45 PV), **granita al limone** (+8 PA), **caffè** (+20 PA), **cassata** (rimette in piedi un eroe KO con metà PV). Con due eroi si sceglie a chi darli |
+| **SPECIALE** | La mossa speciale dell'eroe, per PA: **Mattia** diventa **Super Saiyan**, 5 pugni a ritmo e poi più forte per 3 turni (6 PA); gli **scagnozzi** di Giuseppe sparano 6 colpi, uno per ogni anello (7 PA); il **tocco di Re Mida** di Francesco fa piovere monete su tutti, 3 volte (6 PA); il **totem di fuoco** di Andrea S.: tieni premuto e lascia quando la barra è nel rosso, più palle di fuoco (7 PA); il **super tiro** di Paolo: premi più volte che puoi e il pallone gigante travolge tutti (6 PA); il **secchiello di pollo** di Andrea G.: 5 cosce piovono sui nemici, premi quando atterrano (6 PA) |
+| **COMBINATO** | Con due eroi, costa PA a tutti e due: l'**arancino gigante** (se lo passano calciandolo contro il nemico: preme chi lo riceve, quando gli arriva, fino a 10 colpi; 4+4 PA), il **lancio dell'amico** (uno lancia l'altro sul nemico, preme chi atterra, a turno; 5+5 PA) e l'**Ape calessino** (salgono sull'Ape: premete **A e B alternati** più veloci che potete, poi l'Ape travolge tutti; 8+8 PA) |
+| **FUGA** | Si scappa dalla battaglia (niente esperienza) |
+
+Una pressione perfetta fa **ECCELLENTE!**, una buona **BENE!**, una sbagliata **MANCATO**.
+
+**Il turno degli avversari: schivare e contrattaccare.** Prima di attaccare l'avversario fa vedere su chi va (il
+tasto dell'eroe compare sopra la sua testa). Ogni eroe **salta con il suo tasto** (A il primo, B il secondo) e il
+tasto **C** fa partire il **martello** dell'eroe attaccato. Cosa fare dipende dall'attacco:
+- **carica** e **carica a sorpresa** (si ferma e riparte): salta; saltandoci sopra lo **schiacci** e gli fai male
+  (ma non sui ricci e sui cactus!). Chi è alto, come il Re Cinghialone, è meglio prenderlo col martello;
+- **colpo** e **raffica**: salta ogni colpo basso (a volte due arrivano vicini e basta un salto);
+- **balzo**, **lancio**, **picchiata** e **pioggia**: quello che arriva dall'alto si ribatte col **martello**, e un
+  colpo ribattuto torna indietro e colpisce chi l'ha tirato;
+- **terremoto**: un'onda corre per terra verso **entrambi** gli eroi, ognuno salta col suo tasto;
+- **boomerang**: salta quando passa e di nuovo quando torna, da dietro.
+Ogni attacco si può evitare del tutto, e ignorarlo fa male (il test `rpg` lo verifica attacco per attacco).
+
+**Livelli.** Vincendo gli eroi prendono **esperienza** (gli eroi KO la metà) e **salgono di livello** (fino al 30):
+più PV, PA, potenza, difesa e velocità. Il livello resta salvato e vale solo per il combattimento RPG; gli
+avversari crescono con il livello della squadra. Il tasto di pausa (o indietro) permette di arrendersi.
+
 ## La storia in due (Wi-Fi)
 Al titolo, **STORIA** chiede come vuoi giocare: **DA SOLO** (tutto come sempre) oppure **IN DUE**, ognuno dal suo
 telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno dei due; non serve internet.
@@ -412,7 +470,8 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.7 non si collega con la 2.6).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.7 non si collega con la 2.6; la 2.8 invece si collega
+  con la 2.7, perché il combattimento RPG si gioca su un telefono solo e il resto non è cambiato).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -430,6 +489,8 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti, per battaglia e storia in due),
     Rewind (salva e rimette lo stato della partita: previsione e rollback del gioco in Wi-Fi), Rng (numeri casuali),
     CoopMenu (schermate della storia in due),
+    Rpg/RpgFoe/RpgArt/RpgMenu (il combattimento RPG a turni: turni, blocchi, attacchi a tempo, schivate,
+    gli avversari, il martello, gli oggetti, l'Ape, le schermate prima della battaglia),
     Trapani/TrapaniArt (il mondo speciale di Andrea Giorgio: ganci e sbarre per la coda, gabbiani, granchi,
     galline, Re Tonno e la Gallina Gigante; gli sfondi di Trapani, di Erice e del KFC),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
@@ -477,6 +538,7 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # Mattia Super S
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots grab      # la presa con la coda in battaglia: pugni, lancio, liberarsi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Giorgio, il bivio sulla mappa, gli sfondi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots secret    # i tesori segreti: Andrea Giorgio ci arriva, gli altri no
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rpg       # combattimento RPG: schermate, ogni attacco evitabile, 216 battaglie del bot
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

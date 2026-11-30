@@ -390,6 +390,23 @@ public final class TouchControls {
         }
     }
 
+    /** Only the three buttons, with a word over each one (the turn-based battle: no walking there). */
+    public void drawButtons(Gfx g, String aLabel, String bLabel, String cLabel) {
+        if (!visible) return;
+        drawBtn(g, btnA(), "A", 0xFF3AB04A, a);
+        drawBtn(g, btnB(), "B", 0xFF3A7AE0, b);
+        drawBtn(g, btnC(), "C", 0xFFE0503A, c);
+        String[] l = {aLabel, bLabel, cLabel};
+        float[][] p = {btnA(), btnB(), btnC()};
+        for (int k = 0; k < 3; k++)
+            if (l[k] != null && !l[k].isEmpty()) g.textC(l[k], (int) p[k][0], (int) (p[k][1] - p[k][2] - 10), 0xFFFFFFFF, 0xFF000000, 1);
+        float[] P = btnPause();
+        g.circle((int) P[0], (int) P[1], (int) P[2], 0xFF101020, pause ? 200 : 110);
+        g.ring((int) P[0], (int) P[1], (int) P[2], 1, 0xFFFFFFFF, 140);
+        g.fill((int) P[0] - 4, (int) P[1] - 4, 3, 9, 0xFFFFFFFF);
+        g.fill((int) P[0] + 1, (int) P[1] - 4, 3, 9, 0xFFFFFFFF);
+    }
+
     private void drawStick(Gfx g) {
         int ring = 0xFFFFFFFF;
         g.circle((int) baseX, (int) baseY, STICK_R + 4, 0xFF101020, 70);
