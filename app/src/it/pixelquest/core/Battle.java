@@ -16,7 +16,9 @@ public final class Battle {
     /** frames of "3, 2, 1, VIA!" */
     public static final int COUNTDOWN = 180;
     // damage (percent) and base knockback of the attacks
-    static final float PUNCH_PCT = 9, PUNCH_KB = 3.2f, BAT_PCT = 9, BAT_KB = 3.2f, SUPER_PCT = 24, SUPER_KB = 6.5f;
+    static final float PUNCH_PCT = 9, PUNCH_KB = 3.2f, BAT_PCT = 9, BAT_KB = 3.2f;
+    /** Mattia's Kamehameha: from far away, after a charge you can see coming */
+    static final float SUPER_PCT = 18, SUPER_KB = 4.6f;
     public static final int[] SLOT_COLORS = {0xFFFF4A4A, 0xFF4A9AFF, 0xFF5AE06A, 0xFFFFD040, 0xFFC07AFF};
 
     // ------------------------------------------------------------------ arenas
@@ -559,6 +561,7 @@ public final class Battle {
         if (f.carrying != null) f.carrying = null;
         f.power = Combat.NONE;
         f.specialT = 0;
+        f.ssjT = 0;
         f.starT = 0;
         f.frozenT = 0;
         f.hurtT = 0;

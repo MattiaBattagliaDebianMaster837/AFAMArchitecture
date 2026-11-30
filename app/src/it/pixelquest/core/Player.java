@@ -42,6 +42,11 @@ public final class Player extends Entity {
     // special
     public float energy;
     public int specialT;
+    /** Mattia: frames of golden hair left after the Kamehameha (only a look), and where he fires */
+    public int ssjT;
+    int kameDir = 1;
+    /** Mattia's special: charge ("KA-ME-HA-ME-HA"), then the beam; 10 more seconds of golden hair afterwards */
+    static final int KAME_CHARGE = 36, KAME_FIRE = Combat.Kamehameha.LIFE, SSJ_AFTER = 600;
 
     int anim;
     int frameIdx = HeroArt.IDLE0;
@@ -150,6 +155,18 @@ public final class Player extends Entity {
         if (comboTimer > 0 && --comboTimer == 0) comboUsed = 0;
         rechargeTick();
         specialTick();
+        if (specialT == 0 && ssjT > 0) ssjT--;
+        if (kamehameha()) { // charging and firing: floating still, facing the shot
+            if (riding != null && !riding.dead) {
+                x += riding.pdx;
+                y += riding.pdy;
+            }
+            vx = vy = 0;
+            facing = kameDir;
+            spinning = flipping = wallSliding = false;
+            animate();
+            return;
+        }
 
         // ride platforms
         if (riding != null) {
@@ -520,10 +537,14 @@ public final class Player extends Entity {
         L.bannerT = 70;
         Sfx.play(Sfx.POWER);
         switch (hero.ability_) {
-            case Hero.PUNCH:
-                actT = 22;
-                specialT = 34;
-                L.spawn(new Combat.SuperPunch(this));
+            case Hero.PUNCH: // Super Saiyan: golden hair, then the Kamehameha
+                actT = 0;
+                specialT = KAME_CHARGE + KAME_FIRE;
+                invuln = Math.max(invuln, specialT);
+                kameDir = facing;
+                vx = vy = 0;
+                carrying = null;
+                for (int k = 0; k < 10; k++) L.spawn(new Ents.Sparkle(x - 4 + (k * 7) % 18, y - 6 + (k * 5) % 26));
                 break;
             case Hero.GUN:
                 specialT = 330;
@@ -546,9 +567,38 @@ public final class Player extends Entity {
         }
     }
 
+    /** Mattia is charging or firing the Kamehameha. */
+    boolean kamehameha() {
+        return hero.ability_ == Hero.PUNCH && specialT > 0;
+    }
+
+    /** Golden hair: during the Kamehameha and for 10 seconds after. */
+    public boolean superSaiyan() {
+        return hero.ability_ == Hero.PUNCH && (specialT > 0 || ssjT > 0);
+    }
+
     private void specialTick() {
         if (specialT <= 0) return;
         specialT--;
+        if (hero.ability_ == Hero.PUNCH) {
+            int done = KAME_CHARGE + KAME_FIRE - specialT;
+            if (done <= KAME_CHARGE && (done - 1) % 7 == 0 && done < 32) {
+                String[] syl = {"KA", "ME", "HA", "ME", "HA!"};
+                int i = (done - 1) / 7;
+                // one syllable after the other, in a row over his head: KA ME HA ME HA!
+                L.spawn(new Ents.FloatText(cx() + (i - 2) * 17, y - 24, syl[i], i == 4 ? 0xFFFFFFFF : 0xFFBFF0FF));
+                Sfx.play(Sfx.SELECT);
+            }
+            if (done < KAME_CHARGE && t % 3 == 0) L.spawn(new Combat.Ember(cx() - kameDir * 7, y + 11, 0xFFBFF0FF));
+            if (done == KAME_CHARGE) { // fire!
+                L.spawn(new Combat.Kamehameha(this, kameDir));
+                L.shake = Math.max(L.shake, 10);
+                Sfx.play(Sfx.CANNON);
+                Sfx.play(Sfx.BOSSHIT);
+            }
+            if (specialT == 0) ssjT = SSJ_AFTER;
+            return;
+        }
         if (hero.ability_ == Hero.COIN) {
             // Re Mida: a golden fountain of coins and banknotes in every direction
             if (specialT % 3 == 0) {
@@ -837,6 +887,10 @@ public final class Player extends Entity {
             frameIdx = HeroArt.DEAD;
             return;
         }
+        if (kamehameha()) { // hands back while charging, pushed forward while firing
+            frameIdx = specialT > KAME_FIRE ? HeroArt.ACT0 : HeroArt.ACT1;
+            return;
+        }
         if (L.state == Level.CLEAR || L.state == Level.BOSSWIN) {
             if (onGround && L.stateT > 60) {
                 frameIdx = HeroArt.VICTORY;
@@ -891,8 +945,11 @@ public final class Player extends Entity {
     public void render(Gfx g, int camX, int camY) {
         if (out || koT > 0) return;
         if (invuln > 0 && (invuln / 3) % 2 == 0 && !dying && specialT == 0) return;
-        Sprite[] f = hero.frames(alt);
+        boolean gold = superSaiyan();
+        Sprite[] f = gold ? hero.ssjFrames(alt) : hero.frames(alt);
         float px = cx() - camX, py = bottom() - camY;
+        float up = gold ? Hero.SSJ_UP / 2f : 0; // the golden sprites are taller (the spikes): same centre
+        if (gold && !dying) aura(g, px, py);
         int flash = tint(), fa = tintAlpha();
         boolean flip = facing < 0;
         if (skidding) flip = vx < 0;
@@ -901,14 +958,14 @@ public final class Player extends Entity {
             int k = (t / 2) % 4;
             Sprite s = k == 0 ? f[HeroArt.FRONT] : k == 2 ? f[HeroArt.BACK] : f[HeroArt.JUMP];
             float sx = k == 1 || k == 3 ? 0.8f : 1f;
-            g.blitEx(s, px, py - s.h / 2f, sx, 1, 0, k == 3, 255, 0);
-            if (flash != 0) g.blitEx(s, px, py - s.h / 2f, sx, 1, 0, k == 3, fa, flash);
+            g.blitEx(s, px, py - s.h / 2f + up, sx, 1, 0, k == 3, 255, 0);
+            if (flash != 0) g.blitEx(s, px, py - s.h / 2f + up, sx, 1, 0, k == 3, fa, flash);
             return;
         }
         Sprite s = f[frameIdx];
         if (frameIdx == HeroArt.TUCK) {
-            g.blitEx(s, px, py - s.h / 2f, 1, 1, flipAngle, flip, 255, 0);
-            if (flash != 0) g.blitEx(s, px, py - s.h / 2f, 1, 1, flipAngle, flip, fa, flash);
+            g.blitEx(s, px, py - s.h / 2f + up, 1, 1, flipAngle, flip, 255, 0);
+            if (flash != 0) g.blitEx(s, px, py - s.h / 2f + up, 1, 1, flipAngle, flip, fa, flash);
             return;
         }
         int sx = Math.round(px - s.w / 2f), sy = Math.round(py) - s.h;
@@ -921,11 +978,32 @@ public final class Player extends Entity {
         g.blit(s, sx, sy, flip, 255, 0);
         if (flash != 0) g.blit(s, sx, sy, flip, fa, flash);
         if (hero.ability_ == Hero.BAT && !batBehind) drawBat(g, px, py);
+        if (kamehameha() && specialT > KAME_FIRE) { // the ball of energy growing in his hands
+            float k = (KAME_CHARGE - (specialT - KAME_FIRE)) / (float) KAME_CHARGE;
+            int bx = Math.round(px - kameDir * 8), by = Math.round(py - 12), r = 2 + Math.round(k * 5);
+            g.circle(bx, by, r + 4, 0xFF3A8AFF, 110);
+            g.circle(bx, by, r + 1, 0xFFBFF0FF, 220);
+            g.circle(bx, by, Math.max(1, r - 1), 0xFFFFFFFF, 255);
+        }
         if (hero.ability_ == Hero.COIN && specialT > 0) g.blit(Art.crown, sx + 6 + (flip ? 0 : 1), sy - 2, flip);
     }
 
     public Sprite icon() {
-        return hero.icon(alt);
+        return superSaiyan() ? hero.ssjIcon(alt) : hero.icon(alt);
+    }
+
+    /** The golden aura of the transformation, flickering, with sparks going up. */
+    private void aura(Gfx g, float px, float py) {
+        boolean big = specialT > 0;
+        int ax = Math.round(px), ay = Math.round(py) - 13, fl = (t / 2) % 3;
+        g.circle(ax, ay, (big ? 18 : 13) + fl, 0xFFFFD22E, big ? 70 : 34);
+        g.circle(ax, ay - 3, (big ? 13 : 9) + fl, 0xFFFFF4B0, big ? 60 : 26);
+        int n = big ? 9 : 4;
+        for (int k = 0; k < n; k++) {
+            int fx = ax - 9 + (k * 7 + t * (k % 2 == 0 ? 1 : 2)) % 19, fy = ay + 12 - (t * 2 + k * 11) % 32;
+            g.psetA(fx, fy, 0xFFFFF4B0, 220);
+            g.psetA(fx, fy - 1, 0xFFFFD22E, 150);
+        }
     }
 
     /** Andrea's black totem bat, rotating around his hands. */

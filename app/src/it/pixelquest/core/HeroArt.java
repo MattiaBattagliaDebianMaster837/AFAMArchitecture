@@ -568,6 +568,71 @@ public final class HeroArt {
         return k == 1 ? (c & 0xFF000000) | b << 16 | r << 8 | g : (c & 0xFF000000) | g << 16 | b << 8 | r;
     }
 
+    /**
+     * Mattia's transformation (his special): the same frames with golden spiky hair standing up, golden brows and
+     * blue eyes. The sprites grow upwards (room for the spikes) and stay centred: they are drawn by their feet.
+     */
+    static Sprite superSaiyan(Sprite s, int up) {
+        int pad = 2, W = s.w + pad * 2, H = s.h + up;
+        Sprite o = new Sprite(W, H);
+        int gold = 0xFFFFD22E, light = 0xFFFFF08A, dark = 0xFFD89A1A;
+        boolean[] hair = new boolean[W * H];
+        for (int y = 0; y < s.h; y++)
+            for (int x = 0; x < s.w; x++) {
+                int c = s.get(x, y);
+                int n = c;
+                if (c == 0xFF2B1A12) n = gold;
+                else if (c == 0xFF573829) n = light;
+                else if (c == 0xFF1C110B) n = dark;
+                else if (c == 0xFF2A170E) n = 0xFF2E8BFF; // eyes
+                else if (c == 0xFF1E110A) n = 0xFFC08A18; // brows
+                o.set(x + pad, y + up, n);
+                if (n == gold || n == light || n == dark) hair[(y + up) * W + x + pad] = true;
+            }
+        // the top of the hair, column by column
+        int top = H, x0 = W, x1 = -1;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+                if (hair[y * W + x]) {
+                    top = Math.min(top, y);
+                    x0 = Math.min(x0, x);
+                    x1 = Math.max(x1, x);
+                }
+        if (x1 < 0) return o;
+        boolean[] spike = new boolean[W * H];
+        int mid = (x0 + x1) / 2, k = 0;
+        for (int cx = x0 + 1; cx <= x1 - 1; cx += 3, k++) {
+            int ht = up - 1 - (k % 3 == 1 ? 0 : k % 3 == 0 ? 2 : 3);
+            if (Math.abs(cx - mid) > (x1 - x0) / 2 - 1) ht -= 2;
+            int lean = cx < mid - 1 ? -1 : cx > mid + 1 ? 1 : 0;
+            int base = top + 2;
+            for (int y = base; y >= base - ht; y--) {
+                float f = (base - y) / (float) Math.max(1, ht);
+                int hw = Math.round(2 * (1 - f));
+                int sx = cx + Math.round(lean * f * 2);
+                for (int x = sx - hw; x <= sx + hw; x++) {
+                    if (x < 0 || x >= W || y < 0) continue;
+                    if (o.get(x, y) != 0 && !hair[y * W + x]) continue; // don't paint over the face
+                    o.set(x, y, x < sx ? light : gold);
+                    spike[y * W + x] = true;
+                }
+            }
+        }
+        // outline the new spikes
+        int out = 0xFF1A0F10;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                if (o.get(x, y) != 0) continue;
+                boolean near = false;
+                for (int d = 0; d < 4 && !near; d++) {
+                    int xx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), yy = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                    if (xx >= 0 && yy >= 0 && xx < W && yy < H && spike[yy * W + xx]) near = true;
+                }
+                if (near) o.set(x, y, out);
+            }
+        return o;
+    }
+
     public static Sprite[] frames(Look l) {
         Sprite[] f = new Sprite[FRAMES];
         f[IDLE0] = side(l, 0, 0, 1, 0, -1, 0, 8, -8, 0);

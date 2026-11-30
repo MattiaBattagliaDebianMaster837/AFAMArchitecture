@@ -49,6 +49,25 @@ public final class Hero {
         return altFrames[alt];
     }
 
+    /** Super Saiyan frames (Mattia's special): extra pixels on top for the spiky hair. */
+    public static final int SSJ_UP = 8;
+    private final Sprite[][] ssjFrames = new Sprite[3][];
+    private final Sprite[] ssjIcon = new Sprite[3];
+
+    public Sprite[] ssjFrames(int alt) {
+        if (ssjFrames[alt] == null) {
+            Sprite[] f = frames(alt), o = new Sprite[f.length];
+            for (int i = 0; i < f.length; i++) o[i] = HeroArt.superSaiyan(f[i], SSJ_UP);
+            ssjFrames[alt] = o;
+        }
+        return ssjFrames[alt];
+    }
+
+    public Sprite ssjIcon(int alt) {
+        if (ssjIcon[alt] == null) ssjIcon[alt] = HeroArt.superSaiyan(icon(alt), 4);
+        return ssjIcon[alt];
+    }
+
     public Sprite icon(int alt) {
         if (alt <= 0) return icon;
         if (altIcon[alt] == null) altIcon[alt] = HeroArt.icon(HeroArt.alt(look, alt));
@@ -62,7 +81,7 @@ public final class Hero {
         ALL = new Hero[]{
                 new Hero(0, "MATTIA BATTAGLIA", PUNCH, "PUGNO",
                         "STENDE I NEMICI, SPACCA I\nMATTONI, RESPINGE I COLPI.",
-                        "SUPER PUGNO", "ONDA D'URTO ENORME:\nDANNO 5 A TUTTI I NEMICI.",
+                        "KAMEHAMEHA", "DIVENTA SUPER SAIYAN E SPARA\nUN'ONDA DI ENERGIA A DISTANZA.",
                         new String[]{"DOPPIO PUGNO", "PUGNO RAPIDO"},
                         new String[]{"DUE PUGNI DI FILA", "RICARICA RAPIDA, PIÙ LUNGO"},
                         1.6f, 3.05f, 5.15f, 5, 3, 4, HeroArt.mattia()),

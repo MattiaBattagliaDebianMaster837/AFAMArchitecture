@@ -445,56 +445,110 @@ public final class Combat {
 
     // ============================================================ specials
     /** Mattia: a huge shockwave punch in front of him. */
-    public static final class SuperPunch extends Ents.Particle {
-        final int dir;
+    /**
+     * Mattia's Kamehameha: a beam of energy from his hands, growing fast to the edge of the screen. It goes through
+     * enemies and their shots (each is hit once), smashes bricks, opens ? blocks and stops at walls.
+     */
+    public static final class Kamehameha extends Entity {
+        static final int GROW = 16, MAX = 400, LIFE = 54, HALF = 10;
         final Player p;
+        final int dir, id;
+        final float ox, oy;
+        float len;
+        boolean blocked;
+        final java.util.ArrayList<Player> hit = new java.util.ArrayList<>();
 
-        SuperPunch(Player p) {
-            super(p.cx(), p.cy(), 34);
+        Kamehameha(Player p, int dir) {
             this.p = p;
-            this.dir = p.facing;
+            this.dir = dir;
+            this.id = ++p.L.punchId;
+            ox = p.cx() + dir * 9;
+            oy = p.y + 11;
+            x = ox;
+            y = oy - HALF;
+            w = 1;
+            h = HALF * 2;
+            solidTiles = false;
+            gravity = false;
+            alwaysActive = true;
         }
 
         @Override
         public void update() {
-            super.update();
-            x = p.cx();
-            y = p.cy();
-            if (t == 6) {
-                float hx = dir > 0 ? x - 8 : x - 128, hy = y - 40;
-                int id = ++p.L.punchId;
-                for (int i = 0; i < p.L.ents.size(); i++) {
-                    Entity e = p.L.ents.get(i);
-                    if (!target(e) || !e.overlaps(hx, hy, 136, 80) || e.hitStamp == id) continue;
-                    e.hitStamp = id;
-                    Combat.hit(p.L, e, 6, 4, p.power, Entity.PUNCH, true, p.cx());
-                    p.L.spawn(new Ents.Impact(e.cx(), e.cy()));
-                }
-                if (p.L.battle != null) p.L.battle.melee(p, hx, hy, 136, 80, id, Battle.SUPER_PCT, Battle.SUPER_KB, p.power);
-                // smash bricks in the area
-                for (int r = (int) (hy / T); r <= (int) ((hy + 80) / T); r++)
-                    for (int c = (int) (hx / T); c <= (int) ((hx + 136) / T); c++) {
-                        byte tl = p.L.tile(c, r);
-                        if (tl == Level.BRICK) p.L.breakBrick(c, r);
-                    }
-                p.L.shake = 16;
-                Sfx.play(Sfx.THUD);
+            if (t >= LIFE) {
+                dead = true;
+                return;
             }
+            Level L = p.L;
+            // grow until a wall; bricks break, ? blocks open
+            if (!blocked && len < MAX) {
+                float next = Math.min(MAX, len + GROW);
+                for (float d = len; d <= next; d += 4) {
+                    float hx = ox + dir * d;
+                    int c = (int) Math.floor(hx / T);
+                    boolean stop = false;
+                    for (int r = (int) Math.floor((oy - HALF + 3) / T); r <= (int) Math.floor((oy + HALF - 3) / T); r++) {
+                        byte tl = L.tile(c, r);
+                        if (tl == Level.BRICK) L.breakBrick(c, r);
+                        else if (tl == Level.QBLOCK) {
+                            L.hitBlock(c, r, false);
+                            stop = true;
+                        } else if (Level.solid(tl)) stop = true;
+                    }
+                    if (stop) {
+                        next = d;
+                        blocked = true;
+                        L.shake = Math.max(L.shake, 4);
+                        break;
+                    }
+                }
+                len = next;
+            }
+            x = dir > 0 ? ox : ox - len;
+            w = Math.max(1, (int) len);
+            if (t % 4 == 0) L.spawn(new Ember(ox + dir * len, oy + (t * 7 % 11) - 5, 0xFFBFF4FF));
+            for (int i = 0; i < L.ents.size(); i++) {
+                Entity e = L.ents.get(i);
+                if (e == this || !target(e) || e.hitStamp == id || !e.overlaps(x, y, w, h)) continue;
+                e.hitStamp = id;
+                Combat.hit(L, e, 6, 5, p.power, Entity.PUNCH, true, p.cx());
+                L.spawn(new Ents.Impact(e.cx(), e.cy()));
+            }
+            if (L.battle != null)
+                for (Player f : L.battle.fighters) {
+                    if (f == p || !Battle.alive(f) || hit.contains(f) || !f.overlaps(x, y, w, h)) continue;
+                    hit.add(f);
+                    f.battleHit(Battle.SUPER_PCT, Battle.SUPER_KB, p.cx(), p, p.power);
+                }
         }
 
         @Override
         public void render(Gfx g, int cx, int cy) {
-            int px = (int) x - cx, py = (int) y - cy;
-            float k = t / 34f;
-            int r = 10 + t * 4;
-            int a = (int) (230 * (1 - k));
-            g.ring(px + dir * (20 + t * 2), py, r, 4, 0xFFFFFFFF, a);
-            g.ring(px + dir * (20 + t * 2), py, Math.max(2, r - 8), 3, 0xFFFFD040, a);
-            // giant fist
-            if (t < 22) {
-                Sprite fist = p.hero.frames[HeroArt.ACT1];
-                g.blitEx(fist, px + dir * (26 + t * 3), py - 4, 2.2f, 2.2f, 0, dir < 0, 200 - t * 8, p.power == ICE ? 0xFF8AE0FF : p.power == FIRE ? 0xFFFF8A2A : 0xFFFFE070);
+            int px = Math.round(ox) - cx, py = Math.round(oy) - cy;
+            float fade = t > LIFE - 12 ? (LIFE - t) / 12f : 1f;
+            int L = Math.round(len);
+            int x0 = dir > 0 ? px : px - L;
+            // layers of the beam, waving a little
+            int[] cols = {0xFF3A8AFF, 0xFF8AD8FF, 0xFFD8F6FF, 0xFFFFFFFF};
+            int[] half = {11, 8, 5, 2};
+            int[] alpha = {110, 170, 230, 255};
+            for (int k = 0; k < 4; k++) {
+                int hh = Math.max(1, Math.round((half[k] + (float) StrictMath.sin(t * 0.9 + k) * (k < 2 ? 1.5f : 0.5f)) * fade));
+                g.fillA(x0, py - hh, L, hh * 2, cols[k], (int) (alpha[k] * Math.min(1f, fade + 0.2f)));
             }
+            // crackles along it
+            for (int k = 0; k < L; k += 9) {
+                int sx = dir > 0 ? px + k : px - k, sy = py + (int) Math.round(StrictMath.sin(k * 0.3 + t * 0.8) * 9 * fade);
+                g.psetA(sx, sy, 0xFFFFFFFF, (int) (200 * fade));
+            }
+            // the head and the hands' glow
+            int hx = dir > 0 ? px + L : px - L;
+            int hr = Math.round((12 + (t % 4)) * fade);
+            g.circle(hx, py, hr + 5, 0xFF3A8AFF, (int) (90 * fade));
+            g.circle(hx, py, hr, 0xFFBFF0FF, (int) (220 * fade));
+            g.circle(hx, py, Math.max(1, hr - 5), 0xFFFFFFFF, (int) (255 * fade));
+            g.circle(px, py, Math.round(9 * fade) + 2, 0xFF8AD8FF, (int) (160 * fade));
+            g.circle(px, py, Math.round(6 * fade), 0xFFFFFFFF, (int) (255 * fade));
         }
     }
 

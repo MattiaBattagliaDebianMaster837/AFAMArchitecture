@@ -155,9 +155,12 @@ final class Cpu {
             } else move = toward * 0.3f; // turn around first
         }
         if (me.carrying != null && tg instanceof Player && toward == me.facing && Math.abs(dx) < 160 && Math.abs(dy) < 20) C = true;
-        if (wantSpecial && me.energy >= Player.ENERGY_MAX && tg instanceof Player && Math.abs(dx) < specialRange() && Math.abs(dy) < 50) {
-            S = true;
-            wantSpecial = false;
+        boolean beam = me.hero.ability_ == Hero.PUNCH; // the Kamehameha goes straight: line up first, face the rival
+        if (wantSpecial && me.energy >= Player.ENERGY_MAX && tg instanceof Player && Math.abs(dx) < specialRange() && Math.abs(dy) < (beam ? 14 : 50)) {
+            if (!beam || toward == me.facing) {
+                S = true;
+                wantSpecial = false;
+            } else move = toward * 0.3f;
         }
         return latch(move, A, B, C, S);
     }
@@ -258,7 +261,7 @@ final class Cpu {
 
     private float specialRange() {
         switch (me.hero.ability_) {
-            case Hero.PUNCH: return 110;
+            case Hero.PUNCH: return 300;
             case Hero.COIN: return 120;
             default: return 220;
         }

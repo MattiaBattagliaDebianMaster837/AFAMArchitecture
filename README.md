@@ -99,7 +99,7 @@ Combinazioni comuni a tutti i personaggi:
 ## Personaggi
 | Personaggio | Abilità (C) | Mossa speciale (★) |
 |---|---|---|
-| **Mattia Battaglia**: ricci scuri, pile ruggine e crema | **Pugno**: stende i nemici, spacca i mattoni, respinge i proiettili | **Super pugno**: onda d'urto enorme davanti a lui (danno 5 a tutti, 4 ai boss) |
+| **Mattia Battaglia**: ricci scuri, pile ruggine e crema | **Pugno**: stende i nemici, spacca i mattoni, respinge i proiettili | **Kamehameha**: diventa Super Saiyan (capelli d'oro a punta, occhi azzurri, aura), carica "KA-ME-HA-ME-HA" sospeso e invulnerabile, poi spara un'onda di energia lunga quasi tutto lo schermo: 6 di danno ai nemici che attraversa, 5 ai boss, spacca i mattoni e apre i blocchi ?. I capelli d'oro restano altri 10 secondi (solo estetica) |
 | **Giuseppe Mandanici**: occhiali verdi, barba, felpa terracotta | **Pistola**: 2 colpi ogni 10 secondi, danno 2 | **Scagnozzi**: due scagnozzi sparano ai nemici per 5,5 secondi |
 | **Francesco Inzerillo**: ricci neri, apparecchio, maglia crema | **Moneta d'oro**: un'esplosione di **banconote taglienti** colpisce tutti i nemici vicini (circa 3 blocchi davanti e 2 dietro, 1 danno, distrugge anche i proiettili), poi una moneta rimbalza 3 volte e colpisce chi incontra (ogni 2,5 s) | **Tocco di Re Mida**: diventa d'oro con la corona e una fontana di monete colpisce tutto per 3 s; ogni nemico colpito dà una moneta |
 | **Andrea Sapienza**: frangia scura, maglia nera | **Mazza totem** (nera, a forma di persona): swing ogni secondo che rispedisce indietro palle di cannone e proiettili e scaglia via i nemici, che diventano proiettili | **Totem di fuoco**: il totem gigante appare sopra di lui e lancia palle di fuoco per 4,5 s |
@@ -113,6 +113,8 @@ all'avvio e si cambia dalla mappa (tasto C "EROE" o dal menu).
 ### Energia e mosse speciali
 La barra ★ in alto si riempie sconfiggendo nemici (+12, golem +25), raccogliendo monete (+1) e gemme (+20) e colpendo
 i boss (+8). Quando è piena il tasto **SPECIALE** lampeggia. Morendo si conserva metà dell'energia.
+
+![La Kamehameha di Mattia](docs/screenshots/kamehameha.png)
 
 ### Power-up
 Nei blocchi ci sono **fiori di fuoco** e **fiori di ghiaccio**. Come i cuori, escono dal blocco e camminano
@@ -226,7 +228,7 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
   risalire lungo il muro e rientrare sopra il bordo.
 - Saltare sulla testa di un avversario lo colpisce (con lo spin di più).
 - La barra della **mossa speciale** si riempie colpendo gli altri, e le speciali colpiscono gli avversari:
-  il super pugno di Mattia, gli scagnozzi di Giuseppe, il Tocco di Re Mida di Francesco, il totem di fuoco di
+  la Kamehameha di Mattia (18%, da lontano: si vede arrivare, si schiva saltando), gli scagnozzi di Giuseppe, il Tocco di Re Mida di Francesco, il totem di fuoco di
   Andrea, il pallone gigante di Paolo.
 
 | Personaggio | Abilità C in battaglia |
@@ -341,7 +343,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (la 2.1 non si collega con la 2.0 o la 1.9).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.2 non si collega con la 2.1).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -400,6 +402,7 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots controls  # test di reatti
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots lan 0.2 3 # due partite complete in Wi-Fi su localhost, 20% di pacchetti persi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots smooth 0.1 150 30 # fluidità in tempo reale su una rete lenta: vecchio vs nuovo
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rewind    # tornare indietro e rigiocare non lascia tracce
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # la Kamehameha di Mattia: battaglia, storia, boss
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

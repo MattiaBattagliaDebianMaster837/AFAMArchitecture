@@ -1081,7 +1081,7 @@ public final class Level {
         for (int i = 0; i < Player.MAX_HP; i++) g.blit(i < p.hp ? Art.hudHeart : Art.hudHeartEmpty, 4 + i * 12, 4);
         if (p.power != Combat.NONE) g.blit(p.power == Combat.FIRE ? Art.fireFlower : Art.iceFlower, 41, 2);
         // lives with hero face, coins
-        Sprite face = p.hero.icon;
+        Sprite face = p.icon();
         g.blit(face, 4, 17);
         g.textO("x" + game.save.lives, 21, 22, 0xFFFFFFFF, 0xFF000000, 1);
         g.blit(Art.hudCoin, 44, 18);
