@@ -92,7 +92,7 @@ public final class RewindCheck {
             }
             compare("battle on " + Battle.ARENAS[arena].name, r[0], r[1]);
         }
-        for (int lv : new int[]{0, 3, 18, 33}) {
+        for (int lv : new int[]{0, 3, 18, 33, 34, 36, 38, 39}) {
             int[][] r = new int[2][];
             for (int pass = 0; pass < 2; pass++) {
                 final Level L = new Level(g, Levels.get(lv), false);

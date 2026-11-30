@@ -77,6 +77,15 @@ public class Sim {
                 }
             }
         });
+        else if (sc.equals("tail")) it.pixelquest.core.TailCheck.run(g, new it.pixelquest.core.TailCheck.Shot() {
+            public void save(String name) {
+                try {
+                    Png.save(g.gfx, 2, out + "/" + name + ".png");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
         else if (sc.equals("rewind")) it.pixelquest.core.RewindCheck.run(g);
         else if (sc.equals("kame")) it.pixelquest.core.KameCheck.run(g, new it.pixelquest.core.KameCheck.Shot() {
             public void save(String name) {
@@ -236,7 +245,7 @@ public class Sim {
     /** Simple autoplay: run right, jump at walls/gaps; screenshot periodically. */
     static void play(int idx, int hero) throws Exception {
         g.save.hero = hero;
-        g.save.unlocked = Save.LEVELS - 1;
+        g.save.unlocked = Save.MAIN_LEVELS - 1;
         Level l = new Level(g, Levels.get(idx), false);
         g.level = l;
         java.lang.reflect.Field f = Game.class.getDeclaredField("screen");
@@ -397,7 +406,7 @@ public class Sim {
                 g = new Game(r.nextBoolean() ? 498 : 400, 224, mem());
                 g.save.upgrades[hero] = r.nextInt(3);
                 g.save.hero = hero;
-                g.save.unlocked = Save.LEVELS - 1;
+                g.save.unlocked = Save.MAIN_LEVELS - 1;
                 g.save.lastNode = lv;
                 // title -> select -> map -> level using real menu flow
                 keys(0, true, false, false); step(3); keys(0, false, false, false); step(30);
@@ -473,7 +482,7 @@ public class Sim {
     }
 
     static void startLevel(int idx) throws Exception {
-        g.save.unlocked = Save.LEVELS - 1;
+        g.save.unlocked = Save.MAIN_LEVELS - 1;
         Level l = new Level(g, Levels.get(idx), false);
         g.level = l;
         java.lang.reflect.Field f = Game.class.getDeclaredField("screen");
@@ -750,12 +759,12 @@ public class Sim {
         java.lang.reflect.Method go = Game.class.getDeclaredMethod("go", int.class, int.class);
         go.setAccessible(true);
         TouchControls tc = g.touch;
-        g.save.unlocked = Save.LEVELS - 1;
+        g.save.unlocked = Save.MAIN_LEVELS - 1;
         g.save.seenIntro = true;
         int fails = 0, total = 0;
         for (int mode = 0; mode < 2; mode++) {
             tc.mode = mode;
-            for (int n = 0; n < Save.LEVELS - 1; n++) {
+            for (int n = 0; n < Save.MAIN_LEVELS - 1; n++) {
                 g.save.lastNode = n;
                 go.invoke(g, Game.MAP, 0);
                 for (int i = 0; i < 200; i++) g.tick();
@@ -833,7 +842,7 @@ public class Sim {
     static void mapshots() throws Exception {
         java.lang.reflect.Method go = Game.class.getDeclaredMethod("go", int.class, int.class);
         go.setAccessible(true);
-        g.save.unlocked = Save.LEVELS - 1;
+        g.save.unlocked = Save.MAIN_LEVELS - 1;
         for (int n : new int[]{1, 5, 9, 13}) {
             g.save.lastNode = n;
             go.invoke(g, Game.MAP, 0);

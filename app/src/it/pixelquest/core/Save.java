@@ -8,13 +8,16 @@ public final class Save {
         void put(String key, String value);
     }
 
-    public static final int LEVELS = 34;
+    /** every level: the 34 of the story, then the 6 of the special world (Trapani and the KFC) */
+    public static final int LEVELS = 40, MAIN_LEVELS = 34, SPECIAL_FIRST = 34;
     private final Storage st;
     public int unlocked;          // highest playable level index
     public long cleared;          // bitmask
     public final int[] gems = new int[LEVELS];
     public int lives = 5, totalCoins, hero, lastNode;
     public boolean music = true, sfx = true, seenIntro;
+    /** the story of the special world has been told; the fork after Naso has been pointed out */
+    public boolean seenSpecial, seenFork;
     /** TouchControls.STICK or TouchControls.ARROWS */
     public int controls = TouchControls.STICK;
     public boolean vibration = true;
@@ -50,6 +53,13 @@ public final class Save {
         return (cleared & (1L << level)) != 0;
     }
 
+    /** Can this level be played? The story goes in order; the special world opens once Naso is free. */
+    public boolean open(int level) {
+        if (level < 0 || level >= LEVELS) return false;
+        if (level < MAIN_LEVELS) return level <= unlocked;
+        return isCleared(level == SPECIAL_FIRST ? LevelDef.PROLOGUE_LEVELS - 1 : level - 1);
+    }
+
     public void load() {
         if (st == null) return;
         String s = st.get("save");
@@ -78,6 +88,8 @@ public final class Save {
                 for (int i = 0; i < LEVELS && i < gr.length; i++) grades[i] = Math.max(0, Math.min(5, Integer.parseInt(gr[i])));
             }
             if (p.length > 15) coinLife = Integer.parseInt(p[15]);
+            if (p.length > 16) seenSpecial = p[16].equals("1");
+            if (p.length > 17) seenFork = p[17].equals("1");
             if (hero >= 5 || hero < 0) hero = 0;
         } catch (Exception e) {
             // corrupted save: start fresh
@@ -102,6 +114,7 @@ public final class Save {
         }
         st.put("save", "v1;" + unlocked + ";" + cleared + ";" + g + ";" + lives + ";" + totalCoins + ";" + hero + ";"
                 + (music ? 1 : 0) + ";" + (sfx ? 1 : 0) + ";" + lastNode + ";" + (seenIntro ? 1 : 0) + ";" + controls
-                + ";" + (vibration ? 1 : 0) + ";" + join(upgrades) + ";" + join(grades) + ";" + coinLife);
+                + ";" + (vibration ? 1 : 0) + ";" + join(upgrades) + ";" + join(grades) + ";" + coinLife
+                + ";" + (seenSpecial ? 1 : 0) + ";" + (seenFork ? 1 : 0));
     }
 }

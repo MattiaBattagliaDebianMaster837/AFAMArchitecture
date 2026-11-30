@@ -139,7 +139,7 @@ public final class Game {
             case STORY:
                 storyPage = 0;
                 storyChapter = Math.max(0, Math.min(STORIES.length - 1, param));
-                audio.music(storyChapter == 0 ? Music.W1 : Music.W5);
+                audio.music(storyChapter == 0 ? Music.W1 : storyChapter >= 2 ? Music.W8 : Music.W5);
                 break;
             case MAP:
                 if (!save.seenIntro) { // the very first time: the story of the journey before the map
@@ -252,23 +252,28 @@ public final class Game {
         if (l.grade > save.grades[idx]) save.grades[idx] = l.grade;
         carryPower = l.player.power;
         carryEnergy = l.player.energy;
+        boolean wasCleared = save.isCleared(idx);
         save.cleared |= 1L << idx;
         save.gems[idx] |= l.gems;
-        boolean first = save.unlocked <= idx;
-        if (save.unlocked < idx + 1 && idx + 1 < Save.LEVELS) save.unlocked = idx + 1;
+        boolean first = idx < Save.MAIN_LEVELS ? save.unlocked <= idx : !wasCleared;
+        if (idx < Save.MAIN_LEVELS && save.unlocked < idx + 1 && idx + 1 < Save.MAIN_LEVELS) save.unlocked = idx + 1;
         checkpointLevel = -1;
         save.store();
         if (l.coopHeroes != null && coop.net != null && !coop.net.host) { // the friend's phone waits for the host's next level
-            go(idx == Save.LEVELS - 1 ? ENDING : COOP, CoopMenu.S_WAIT);
+            go(idx == Save.MAIN_LEVELS - 1 ? ENDING : COOP, CoopMenu.S_WAIT);
             return;
         }
-        if (idx == Save.LEVELS - 1) {
+        if (idx == Save.MAIN_LEVELS - 1) {
             go(ENDING, 0);
             return;
         }
         if (idx == LevelDef.PROLOGUE_LEVELS - 1 && first) {
             map.pendingAdvance = true;
             go(STORY, 1);
+            return;
+        }
+        if (idx == Save.LEVELS - 1 && first) { // the special world is done: back towards Palermo
+            go(STORY, 3);
             return;
         }
         map.pendingAdvance = first;
@@ -1020,7 +1025,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V2.3", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.4", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {
@@ -1222,11 +1227,26 @@ public final class Game {
                     {"SI PARTE PER PALERMO", "ORA INIZIA IL VERO GIOCO:", "L'UNIVERSIT\u00c0 DI PALERMO.", "",
                             "PRIMO ANNO, SECONDO ANNO, ULTIMO ANNO."},
                     {"IL PROF. GIOVANNI GARBO", "TI ASPETTA: HA BLOCCATO L'USCITA DI UNIPA", "CON I SUOI SEGNALI ALEATORI."},
-                    {"SUPERA GLI ESAMI...", "E CONQUISTA LA LAUREA!", "", "IN BOCCA AL LUPO!"}}};
+                    {"SUPERA GLI ESAMI...", "E CONQUISTA LA LAUREA!", "", "IN BOCCA AL LUPO!"}},
+            // chapter 2: down the road after Naso, the special world of Andrea Di Giorgio
+            {
+                    {"INTANTO, A TRAPANI...", "I SEGNALI ALEATORI DEL PROF. GARBO", "SONO ARRIVATI FINO A TRAPANI."},
+                    {"ANDREA DI GIORGIO", "VIVE A TRAPANI E LAVORA AL KFC.", "UN SEGNALE LO HA COLPITO IN PIENO...",
+                            "E GLI \u00c8 SPUNTATA UNA CODA DA SCIMMIA!"},
+                    {"TRAPANI \u00c8 IN SUBBUGLIO", "IL RE TONNO \u00c8 USCITO DAL MARE ALLA TORRE DI LIGNY",
+                            "E NELLA CELLA FRIGORIFERA DEL KFC", "UNA GALLINA \u00c8 DIVENTATA GIGANTE!"},
+                    {"LA CODA DA SCIMMIA", "FRUSTA I NEMICI E SI AGGANCIA A GANCI E SBARRE.", "IN QUESTO MONDO SI GIOCA SOLO CON ANDREA:",
+                            "CERTI PASSAGGI LI SUPERA SOLO LA SUA CODA.", "", "FORZA, ANDREA!"}},
+            // chapter 3: the special world is free
+            {
+                    {"LA GALLINA GIGANTE \u00c8 SCONFITTA!", "IL KFC PU\u00d2 RIAPRIRE", "E TRAPANI \u00c8 DI NUOVO TRANQUILLA."},
+                    {"ANDREA DI GIORGIO", "SALUTA TRAPANI E RAGGIUNGE GLI ALTRI:", "LA STRADA PER UNIPA TI ASPETTA!"}}};
     /** Background of every page: {theme, stage, show Garbo}. */
     private static final int[][][] STORY_BG = {
             {{0, 0, 0}, {6, 4, 1}, {2, 1, 0}, {3, 0, 0}},
-            {{3, 3, 0}, {4, 1, 0}, {6, 4, 1}, {4, 3, 0}}};
+            {{3, 3, 0}, {4, 1, 0}, {6, 4, 1}, {4, 3, 0}},
+            {{Theme.TRAPANI, 0, 1}, {Theme.TRAPANI, 1, 2}, {Theme.TRAPANI, 2, 0}, {Theme.KFC, 4, 2}},
+            {{Theme.KFC, 3, 2}, {Theme.TRAPANI, 2, 2}}};
 
     private void renderStory(Gfx g) {
         String[][] pages = STORIES[storyChapter];
@@ -1240,9 +1260,12 @@ public final class Game {
         int y0 = H / 2 - lines.length * 9 - 4;
         for (int i = 0; i < lines.length; i++)
             g.textC(lines[i], W / 2, y0 + i * 16 + (i > 0 ? 10 : 0), i == 0 ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, i == 0 ? 2 : 1);
-        if (bg[2] != 0) {
+        if (bg[2] == 1) {
             Sprite gb = UniArt.garbo[(frame / 30) % 2];
             g.blit(gb, W - 70, H - 80, false);
+        } else if (bg[2] == 2) { // Andrea Di Giorgio, with his tail
+            Sprite s = Hero.DIGIORGIO.frames[(frame / 30) % 2 == 0 ? HeroArt.IDLE0 : HeroArt.IDLE1].scaled(2);
+            g.blit(s, W - 64, H - 74 - s.h / 2, true);
         }
         if (screenT > 40 && (frame / 25) % 2 == 0) g.textC("TOCCA PER CONTINUARE", W / 2, H - 14, 0xFFC0C0D8, 0xFF000000, 1);
     }
@@ -1253,9 +1276,11 @@ public final class Game {
         th.drawBackground(g, frame * 0.3f, 0, H, frame);
         g.dim(0xFF000000, 90);
         g.textC("CONGRATULAZIONI, DOTTORE!", W / 2, 10, 0xFFFFD040, 0xFF3A1A08, 2);
-        int n = Hero.ALL.length;
+        // the five, and Andrea Di Giorgio too if his world was played
+        int n = Hero.ALL.length + (save.isCleared(Save.LEVELS - 1) ? 1 : 0);
         for (int i = 0; i < n; i++) {
-            Sprite s = Hero.ALL[i].frames[(frame / 20 + i) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(2);
+            Hero hh = i < Hero.ALL.length ? Hero.ALL[i] : Hero.DIGIORGIO;
+            Sprite s = hh.frames[(frame / 20 + i) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT].scaled(2);
             int hx = W / 2 - n * 30 + i * 60 + 6, hy = 40 + (int) Math.abs(StrictMath.sin((frame + i * 20) * 0.08) * 6);
             g.blit(s, hx, hy);
             // graduation cap

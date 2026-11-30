@@ -1,0 +1,145 @@
+package it.pixelquest.core;
+
+/** Andrea Di Giorgio's tail: swinging across a gap from hook to hook, hanging along a bar, the whip and the special. */
+public final class TailCheck {
+    public interface Shot {
+        void save(String name);
+    }
+
+    static final String[] ROWS = {
+            "..................................................................",
+            "..................................................................",
+            "..................................................................",
+            "..................................................................",
+            "..................................................................",
+            "..................................................................",
+            "..................@......@......@..........___________...........",
+            "..................................................................",
+            "..................................................................",
+            "..................................................................",
+            ".P...s......................................................G....",
+            "##############~~~~~~~~~~~~~~~~~~~~~~~~#######^^^^^^^^^^^^##########",
+            "##############%%%%%%%%%%%%%%%%%%%%%%%%############################",
+            "##################################################################",
+    };
+
+    static void keys(Input in, float ax, boolean a, boolean b, boolean c) {
+        in.keyAx = ax;
+        in.keyA = a;
+        in.keyB = b;
+        in.keyC = c;
+        in.latch(null);
+    }
+
+    public static void run(Game g, Shot shot) {
+        LevelDef def = new LevelDef(34, "PROVA DELLA CODA", false, ROWS);
+        Level L = new Level(g, def, false);
+        g.level = L;
+        g.screen = Game.PLAY;
+        Player p = L.player;
+        System.out.println("hero: " + p.hero.name + ", theme " + L.theme.name);
+        Input in = new Input();
+        int shots = 0, maxHang = 0, swings = 0;
+        String log = "";
+        for (int f = 0; f < 900; f++) {
+            // run right, jump at the edge of the water, let the tail catch the hooks, pump, let go on the upswing
+            float ax = 0;
+            boolean a = false, b = false, c = false;
+            if (p.hang == 0) {
+                ax = 1f;
+                if (p.onGround && p.x > 12 * 16 && p.x < 13.5f * 16) a = true;
+                if (!p.onGround && p.vy < 0) a = true;
+                if (!p.onGround && f % 6 == 0) c = true; // throw the tail at whatever is near
+            } else if (p.hang == 2) {
+                ax = p.swW >= 0 ? 1 : -1; // pump with the swing
+                if (p.swA > 0.55f && p.swW > 0.06f) a = true; // let go going up forward
+            } else ax = 1;
+            if (f == 700) c = true;
+            keys(in, ax, a, b, c);
+            int before = p.hang;
+            L.update(in);
+            if (p.hang == 2 && before != 2) swings++;
+            if (p.hang != 0) maxHang = Math.max(maxHang, p.hang);
+            if (f % 30 == 0) log += String.format("%d:x%.0f y%.0f h%d %s ", f, p.x, p.y, p.hang, p.dying ? "DEAD" : "");
+            if ((f % 45 == 0 && shots < 14) || (p.hang == 2 && shots < 14 && f % 9 == 0)) {
+                L.render(g.gfx);
+                L.renderHud(g.gfx);
+                shot.save("tail_" + (shots < 10 ? "0" : "") + shots);
+                shots++;
+            }
+            if (p.dying || L.state != Level.PLAY) break;
+        }
+        System.out.println(log);
+        System.out.println("hooks caught " + swings + ", reached x=" + p.x + " (water ends at " + 38 * 16 + ", spikes end at " + 57 * 16 + "), dead " + p.dying + ", state " + L.state);
+        // the special: the bucket of fried chicken
+        Level L2 = new Level(g, def, false);
+        g.level = L2;
+        Player q = L2.player;
+        q.energy = Player.ENERGY_MAX;
+        keys(in, 0, false, false, false);
+        in.keyS = true;
+        in.latch(null);
+        L2.update(in);
+        in.keyS = false;
+        int sticks = 0;
+        for (int f = 0; f < 60; f++) {
+            keys(in, 0, false, false, false);
+            L2.update(in);
+            if (f == 40) {
+                for (Entity e : L2.ents) if (e instanceof Combat.PShot && !e.dead) sticks++;
+                L2.render(g.gfx);
+                L2.renderHud(g.gfx);
+                shot.save("tail_special");
+            }
+        }
+        System.out.println("special: " + q.hero.special + ", drumsticks in the air " + sticks);
+        // the map: Naso cleared, the fork, down to Trapani, the story, along the special world
+        g.save.unlocked = 16;
+        g.save.cleared = (1L << 16) - 1;
+        g.save.lastNode = 15;
+        g.save.seenSpecial = false;
+        g.level = null;
+        g.go(Game.MAP, 0);
+        Input none = new Input();
+        for (int i = 0; i < 40; i++) {
+            g.input.keyAx = 0;
+            g.tick();
+        }
+        g.render();
+        shot.save("special_map_0");
+        g.input.keyAy = 1; // down at the fork
+        g.tick();
+        g.input.keyAy = 0;
+        for (int i = 0; i < 30; i++) g.tick();
+        g.render();
+        shot.save("special_map_1");
+        for (int i = 0; i < 60; i++) g.tick();
+        System.out.println("after the road down: screen " + g.screen + " (story = " + Game.STORY + ")");
+        g.render();
+        shot.save("special_map_story");
+        for (int p2 = 0; p2 < 4; p2++) { // through the story pages
+            for (int i = 0; i < 45; i++) g.tick();
+            g.input.keyA = true;
+            g.tick();
+            g.input.keyA = false;
+            g.tick();
+            if (p2 == 1) {
+                g.render();
+                shot.save("special_map_story2");
+            }
+        }
+        for (int i = 0; i < 60; i++) g.tick();
+        g.render();
+        shot.save("special_map_2");
+        System.out.println("map: screen " + g.screen + ", node " + g.save.lastNode + ", open S-1 " + g.save.open(34) + ", S-2 " + g.save.open(35));
+        // the six backgrounds of the special world
+        for (int i = 0; i < 6; i++) {
+            Level L3 = new Level(g, new LevelDef(34 + i, "SFONDO", false, ROWS), false);
+            g.level = L3;
+            L3.update(new Input());
+            L3.bannerT = 0;
+            L3.render(g.gfx);
+            shot.save("special_bg_" + i);
+        }
+    }
+}

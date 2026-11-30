@@ -43,7 +43,7 @@ public final class Combat {
     // ============================================================ projectiles
     public static final class PShot extends Entity {
         public static final int BULLET = 0, COIN = 1, BALL = 2, ORB = 3, HENCH = 4, FOUNTAIN = 5, GIANT = 6, REFLECT = 7,
-                BATTED = 8, TOTEM = 9, CASH = 10;
+                BATTED = 8, TOTEM = 9, CASH = 10, DRUMSTICK = 11;
         final int kind;
         int element, dmg, bossDmg, bounces, life, pierce = 99;
         float grv, spin;
@@ -197,6 +197,18 @@ public final class Combat {
             return s;
         }
 
+        /** Andrea Di Giorgio's special: a piece of fried chicken thrown out of the bucket. */
+        public static PShot drumstick(float cx, float cy, float vx, float vy) {
+            PShot s = new PShot(DRUMSTICK, cx, cy, vx, vy, Trapani.drumstick, 10, 8);
+            s.dmg = 2;
+            s.bossDmg = 1;
+            s.grv = 0.2f;
+            s.life = 150;
+            s.pierce = 1;
+            s.spin = 0.3f * (vx < 0 ? -1 : 1);
+            return s;
+        }
+
         public static PShot batted(Ents.Enemy e, int dir) {
             PShot s = new PShot(BATTED, e.cx(), e.cy(), 6f * dir, -2.2f, e.frame(), e.w, e.h);
             s.dmg = 2;
@@ -332,7 +344,7 @@ public final class Combat {
             dead = true;
             if (kind == CASH) L.spawn(new Banknote(x, y, vx * 0.5f, vy * 0.5f - 0.4f)); // flutters away harmlessly
             else if (kind == COIN || kind == FOUNTAIN) L.spawn(new Ents.Sparkle(cx(), cy()));
-            else if (kind == BATTED || kind == GIANT || kind == BALL) L.spawn(new Ents.Puff(cx(), cy()));
+            else if (kind == BATTED || kind == GIANT || kind == BALL || kind == DRUMSTICK) L.spawn(new Ents.Puff(cx(), cy()));
         }
 
         @Override
@@ -355,7 +367,8 @@ public final class Combat {
                 case BALL:
                 case GIANT:
                 case BATTED:
-                    g.blitEx(spr, px, py, 1, 1, kind == BATTED ? t * spin : t * 0.25f * facing, false, 255,
+                case DRUMSTICK:
+                    g.blitEx(spr, px, py, 1, 1, kind == BATTED || kind == DRUMSTICK ? t * spin : t * 0.25f * facing, false, 255,
                             element == FIRE && t % 4 < 2 ? 0xFFFFA040 : element == ICE && t % 4 < 2 ? 0xFFBFF0FF : 0);
                     break;
                 case BULLET:

@@ -8,7 +8,9 @@ public final class Level {
     // tiles
     public static final byte EMPTY = 0, GROUND = 1, STONE = 2, BRICK = 3, QBLOCK = 4, USED = 5, SEMI = 6, SPIKE = 7,
             LAVA = 8, LAVA_BODY = 9, COIN = 10, ICE = 11, CANNON = 12, GATE = 13, CONV_L = 14, CONV_R = 15,
-            TIMED_A = 16, TIMED_B = 17, UBLOCK = 18;
+            TIMED_A = 16, TIMED_B = 17, UBLOCK = 18,
+    /** special world: a hook and a bar that Andrea Di Giorgio's tail can hold (nobody can stand on them) */
+    HOOK = 19, BAR = 20;
     // q-block contents
     public static final byte C_COIN = 1, C_MULTI = 2, C_HEART = 3, C_STAR = 4, C_LIFE = 5, C_FIRE = 6, C_ICE = 7;
 
@@ -71,7 +73,7 @@ public final class Level {
     public Level(Game game, LevelDef def, boolean fromCheckpoint) {
         this.game = game;
         this.def = def;
-        this.theme = Theme.get(def.world);
+        this.theme = Theme.get(def.themeId());
         // two extra rows copied from the bottom so the touch controls sit over solid ground, not over the hero
         String[] rows = new String[def.rows.length + 2];
         System.arraycopy(def.rows, 0, rows, 0, def.rows.length);
@@ -121,6 +123,11 @@ public final class Level {
                     case 'q': add(new Ents.Cactus(ex, ey)); break;
                     case 'l': add(new Ents.Lizard(ex, ey)); break;
                     case '-': tiles[i] = SEMI; break;
+                    case '@': tiles[i] = HOOK; break;
+                    case 'D': add(new Trapani.Gull(ex, ey)); break;
+                    case 'R': add(new Trapani.Crab(ex, ey)); break;
+                    case 'N': add(new Trapani.Hen(ex, ey)); break;
+                    case '_': tiles[i] = BAR; break;
                     case '^': tiles[i] = SPIKE; break;
                     case '~': tiles[i] = LAVA; break;
                     case '%': tiles[i] = LAVA_BODY; break;
@@ -177,7 +184,7 @@ public final class Level {
             checkpoint = true;
             for (Entity e : ents) if (e instanceof Ents.Checkpoint && Math.abs(e.x - spawnX) < 40) ((Ents.Checkpoint) e).on = true;
         }
-        player = new Player(this, game.hero(), spawnX, spawnY);
+        player = new Player(this, def.special() ? Hero.DIGIORGIO : game.hero(), spawnX, spawnY);
         camX = Math.max(0, Math.min(tw * T - game.W, player.cx() - game.W / 2f));
         if (tw * T < game.W) camX = (tw * T - game.W) / 2f;
         if (def.autoscroll > 0) camX = Math.max(0, Math.min(tw * T - game.W, player.x - 40));
@@ -666,9 +673,10 @@ public final class Level {
         for (int i = 0; i < 2; i++) {
             float sx = spawnX + i * 12;
             if (solidAt(sx + 5, spawnY + 10)) sx = spawnX;
-            players[i] = new Player(this, Hero.ALL[heroes[i]], sx, spawnY, upgs[i]);
+            // the special world is played by Andrea Di Giorgio (both of them: the friend in other clothes)
+            players[i] = new Player(this, def.special() ? Hero.DIGIORGIO : Hero.get(heroes[i]), sx, spawnY, def.special() ? 0 : upgs[i]);
         }
-        if (heroes[0] == heroes[1]) players[1].alt = 1;
+        if (heroes[0] == heroes[1] || def.special()) players[1].alt = 1;
         player = players[local];
         for (Entity e : ents) toughen(e);
         if (bossEnt != null) bossEnt.hp = bossEnt.maxHp = Math.round(bossEnt.maxHp * 1.7f);
@@ -920,7 +928,19 @@ public final class Level {
         shake = 30;
         game.audio.music(-1);
         Sfx.play(Sfx.BOSSDIE);
-        spawn(new Ents.Trophy(simX + simW / 2f - 7, simY - 20));
+        // the trophy falls in the middle of the screen, or over the nearest solid floor (not into a sea or a fryer)
+        float tx = simX + simW / 2f;
+        int c0 = (int) Math.floor(tx / T);
+        search:
+        for (int d = 0; d < 40; d++)
+            for (int sg = -1; sg <= 1; sg += 2) {
+                int c = c0 + d * sg;
+                if (solid(tile(c, floorRow))) {
+                    tx = c * T + T / 2f;
+                    break search;
+                }
+            }
+        spawn(new Ents.Trophy(tx - 7, simY - 20));
         banner = "BOSS SCONFITTO!";
         bannerT = 180;
     }
@@ -1002,6 +1022,12 @@ public final class Level {
                     case CONV_L: s = theme.conv[(frame / 6) % 2]; break;
                     case CONV_R: s = theme.conv[1 - (frame / 6) % 2]; break;
                     case UBLOCK: s = theme.ublock; break;
+                    case HOOK: s = Trapani.hook; break;
+                    case BAR: {
+                        boolean l = c > 0 && tiles[i - 1] == BAR, rr = c < tw - 1 && tiles[i + 1] == BAR;
+                        s = Trapani.bar[(l ? 0 : 1) + (rr ? 0 : 2)];
+                        break;
+                    }
                     case TIMED_A:
                     case TIMED_B: {
                         boolean on = (t == TIMED_A) == phaseA;

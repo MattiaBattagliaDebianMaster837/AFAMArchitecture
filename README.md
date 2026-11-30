@@ -1,10 +1,12 @@
 # Uniparty
 
-**Uniparty** è un platform 2D in **pixel art** per **Android**, con mappa del mondo, **7 mondi, 34 livelli e 10 boss**.
+**Uniparty** è un platform 2D in **pixel art** per **Android**, con mappa del mondo, **7 mondi più un mondo speciale, 40 livelli e 12 boss**.
 È arrivata la lettera di ammissione all'Università di Palermo, ma prima c'è un **viaggio in quattro città siciliane**:
 **Capo d'Orlando**, **Paceco**, **Barcellona Pozzo di Gotto** (finita sotto il ghiaccio) e **Naso**. Poi comincia il
 **vero gioco**: 3 mondi all'**Università di Palermo (Unipa)**, dove ad aspettarti all'uscita c'è il **Prof. Giovanni Garbo**
 di Teoria dei Segnali, che con i suoi segnali aleatori ha messo sottosopra la Sicilia.
+Dopo Naso la strada si divide: andando verso il basso si entra nel **mondo speciale di Andrea Di Giorgio**, a **Trapani** e
+nel **KFC** dove lavora, che si gioca solo con lui e con la sua **coda da scimmia**.
 La storia si può giocare **da soli o in due**, ognuno dal suo telefono (stessa Wi-Fi o hotspot).
 C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo personaggio, i tuoi avversari e una delle
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
@@ -104,9 +106,10 @@ Combinazioni comuni a tutti i personaggi:
 | **Francesco Inzerillo**: ricci neri, apparecchio, maglia crema | **Moneta d'oro**: un'esplosione di **banconote taglienti** colpisce tutti i nemici vicini (circa 3 blocchi davanti e 2 dietro, 1 danno, distrugge anche i proiettili), poi una moneta rimbalza 3 volte e colpisce chi incontra (ogni 2,5 s) | **Tocco di Re Mida**: diventa d'oro con la corona e una fontana di monete colpisce tutto per 3 s; ogni nemico colpito dà una moneta |
 | **Andrea Sapienza**: frangia scura, maglia nera | **Mazza totem** (nera, a forma di persona): swing ogni secondo che rispedisce indietro palle di cannone e proiettili e scaglia via i nemici, che diventano proiettili | **Totem di fuoco**: il totem gigante appare sopra di lui e lancia palle di fuoco per 4,5 s |
 | **Paolo Zingales**: ciuffo, barba folta, maglia grigia | **Pallone**: calcio con 3 grandi rimbalzi, danno 2 (si ricarica in 2,5 s) | **Super tiro**: un pallone gigante va dritto e travolge nemici e mattoni (5 ai boss) |
+| **Andrea Di Giorgio** (solo nel mondo speciale): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia) | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
 
 Tutti hanno in comune corsa, salto variabile, spin, wall jump e triplo salto con capriola, e con l'abilità **C**
-tutti possono rompere i mattoni davanti a sé (pugno, colpi di pistola, moneta, mazza, pallone): alcune gemme sono
+tutti possono rompere i mattoni davanti a sé (pugno, colpi di pistola, moneta, mazza, pallone, coda): alcune gemme sono
 murate dentro i mattoni. Il personaggio si sceglie
 all'avvio e si cambia dalla mappa (tasto C "EROE" o dal menu).
 
@@ -143,7 +146,7 @@ Alla fine di ogni livello compare il riepilogo: tempo, danni subiti, cadute, nem
 - **A / B / C / D**: si perdono punti per il tempo in più, per ogni danno (−12) e per ogni caduta (−20); ogni gemma vale +3.
 
 ## Mondi e livelli
-Ogni livello normale nasconde **3 gemme** (72 in totale). Il miglior grado di ogni livello appare sulla mappa.
+Ogni livello normale nasconde **3 gemme** (84 in totale, 12 nel mondo speciale). Il miglior grado di ogni livello appare sulla mappa.
 
 ### La storia
 - **All'inizio** (la prima volta che si apre la mappa): la lettera di ammissione a Unipa, il Prof. Garbo che non vuole
@@ -180,7 +183,41 @@ castello del boss di fine mondo**. Sono molto più difficili del prologo.
 | 6 – **Secondo anno** (dentro le aule) | Aula Magna, Laboratorio di Fisica, La Biblioteca (verticale), Sala Server | **Principato**, il vecchio professore di fisica scorbutico (Aula di Fisica): *vettori*, *pendolo semplice*, *gravità raddoppiata* con mele che cadono, schianti | **Lily, il blob degli algoritmi** (Aula di Informatica): *ricerca binaria*, *ordinamento* (colonne che spuntano dal pavimento), *ciclo infinito*, *ricorsione* (si divide in gelatine) |
 | 7 – **Ultimo anno** (la fuga da Unipa, di notte) | Corridoi di Notte, Segreteria, I Tetti di Unipa, **La Grande Fuga** (lo schermo scorre da solo!) | **Luca Cruciata** (Terrazza di Unipa): *scatti*, *frisbee* a boomerang, onde del *megafono* | **Prof. Giovanni Garbo** (L'Uscita di Unipa): *segnali aleatori*, *sinusoidi*, *impulsi di Dirac*, *onda quadra*, fantasmi della *trasformata di Fourier*, teletrasporto |
 
-Battendo Garbo si esce da Unipa... **con la laurea**, con tanto di tocco in testa nel finale.
+Battendo Garbo si esce da Unipa... **con la laurea**, con tanto di tocco in testa nel finale (e, se hai finito il mondo
+speciale, a festeggiare c'è anche Andrea Di Giorgio).
+
+### Il mondo speciale: Trapani e il KFC (dopo Naso)
+Battuto Lord Magmus, sulla mappa la strada **si divide**: andando dritti si va a Unipa come prima, andando **verso il
+basso** (giù sulla levetta, oppure tocca il cartello **TRAPANI ↓** accanto al Castello di Naso) la mappa scende al
+mondo speciale. Il cartello **NASO ↑** (o sinistra dal primo livello) riporta su. La prima volta una breve storia
+racconta cosa è successo: i segnali aleatori del Prof. Garbo sono arrivati fino a **Trapani**, dove vive **Andrea Di
+Giorgio**, che lavora al **KFC**; un segnale lo ha colpito in pieno e gli è spuntata una **coda da scimmia**.
+
+In questo mondo **si gioca solo con Andrea Di Giorgio** (anche nella storia in due: l'amico è un secondo Andrea con i
+vestiti di un altro colore), perché certi passaggi si superano **solo con la coda**: tratti di mare, di olio bollente o
+di vuoto troppo lunghi per qualunque salto, da attraversare di gancio in gancio o appesi alle sbarre.
+
+| Livello | Cosa c'è |
+|---|---|
+| S-1 **Le Mura di Trapani** | Il tutorial della coda, sulle mura sul mare: il centro storico con le cupole di maiolica e i campanili, le Egadi all'orizzonte. Gabbiani, granchi, ricci di mare e pepite di pollo; il mare si passa solo dondolando dai ganci |
+| S-2 **La Funivia di Erice** | Nel pomeriggio dorato, con Monte Erice, il castello e le cabine rosse della funivia che salgono: precipizi, cabine mobili, una lunga sbarra sotto i gabbiani in picchiata e una scalata di ganci fino alla roccia |
+| S-3 **La Torre di Ligny** | Boss: **Re Tonno** (con la corona). Nuota nel mare in mezzo all'arena (si vede solo la pinna), sputa archi d'acqua e salta fuori verso la riva dove sei tu: quando atterra si dimena ed è il momento di colpirlo. Per cambiare riva si dondola dai ganci sopra il mare |
+| S-4 **La Sala del KFC** | La sala del ristorante, con i tavoli, le sedie rosse e i menù: galline scappate dalla cucina, pepite, distributori di bibite, un nastro dei vassoi e una grande pozza di olio bollente da passare appesi alle sbarre delle lampade |
+| S-5 **La Cucina del KFC** | Friggitrici piene d'olio (con fiamme che saltano fuori), presse, nastri trasportatori: la coda è l'unico modo per passare |
+| S-6 **La Cella Frigorifera** | Boss: **la Gallina Gigante**. Carica a testa bassa (contro il muro resta stordita), depone uova che rotolano e si schiudono in pulcini, salta e sbatte a terra mandando onde di ghiaccio lungo il pavimento: saltale o resta appeso alle sbarre |
+
+Nemici nuovi: **gabbiani** (planano verso di te e si tuffano in picchiata), **granchi** (corrono di lato a scatti e
+si fermano a chiudere le chele), **galline** (corrono e ti saltano addosso sbattendo le ali); nel mondo speciale le
+gelatine diventano **pepite di pollo fritto** e i ricci spinosi **ricci di mare**.
+Finito il mondo speciale si torna al bivio e si prosegue per Unipa.
+
+| Il bivio | Il mondo speciale sulla mappa |
+|---|---|
+| ![Bivio](docs/screenshots/mappa_bivio.png) | ![Trapani sulla mappa](docs/screenshots/mappa_trapani.png) |
+| ![La coda a Trapani](docs/screenshots/trapani_coda.png) | ![Re Tonno](docs/screenshots/re_tonno.png) |
+| ![La sala del KFC](docs/screenshots/kfc_sala.png) | ![La cucina del KFC](docs/screenshots/kfc_cucina.png) |
+
+![La Gallina Gigante](docs/screenshots/gallina_gigante.png)
 
 **Tartarughe e gusci**: salta su una tartaruga e si ritira nel guscio. Toccalo camminando per **raccoglierlo**,
 poi premi **C** per **calciarlo**: scivola veloce, rimbalza contro i muri, rompe i mattoni e travolge nemici e
@@ -343,7 +380,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.3 non si collega con la 2.2).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.4 non si collega con la 2.3).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -361,6 +398,8 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti, per battaglia e storia in due),
     Rewind (salva e rimette lo stato della partita: previsione e rollback del gioco in Wi-Fi), Rng (numeri casuali),
     CoopMenu (schermate della storia in due),
+    Trapani/TrapaniArt (il mondo speciale di Andrea Di Giorgio: ganci e sbarre per la coda, gabbiani, granchi,
+    galline, Re Tonno e la Gallina Gigante; gli sfondi di Trapani, di Erice e del KFC),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
 app/src/it/pixelquest/game/   parte Android: MainActivity, GameView (SurfaceView, touch, AudioTrack)
 web/                          versione web: WebMain (TeaVM), la pagina index.html, Net finto senza rete
@@ -403,6 +442,7 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots lan 0.2 3 # due partite co
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots smooth 0.1 150 30 # fluidità in tempo reale su una rete lenta: vecchio vs nuovo
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rewind    # tornare indietro e rigiocare non lascia tracce
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # la Kamehameha di Mattia: battaglia, storia, boss
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Di Giorgio, il bivio sulla mappa, gli sfondi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

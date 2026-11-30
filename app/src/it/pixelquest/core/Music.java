@@ -3,7 +3,7 @@ package it.pixelquest.core;
 /** Original chiptune soundtrack, written in a tiny tracker notation and rendered to PCM. */
 public final class Music {
     public static final int TITLE = 0, MAP = 1, W1 = 2, W2 = 3, W3 = 4, W4 = 5, BOSS = 6, STAR = 7, CLEAR = 8,
-            GAMEOVER = 9, ENDING = 10, W5 = 11, W6 = 12, W7 = 13, FINAL = 14, N = 15;
+            GAMEOVER = 9, ENDING = 10, W5 = 11, W6 = 12, W7 = 13, FINAL = 14, W8 = 15, N = 16;
 
     private static final short[][] cache = new short[N][];
 
@@ -27,7 +27,7 @@ public final class Music {
     }
 
     /** most likely first: title, map, world 1, boss, star, clear */
-    private static final int[] ORDER = {TITLE, MAP, W1, BOSS, STAR, CLEAR, W2, W3, W4, W5, W6, W7, FINAL, GAMEOVER, ENDING};
+    private static final int[] ORDER = {TITLE, MAP, W1, BOSS, STAR, CLEAR, W2, W3, W4, W5, W6, W7, FINAL, W8, GAMEOVER, ENDING};
     /** false where there are no threads (the web version): the platform calls {@link #prewarmNext()} instead */
     public static boolean threads = true;
 
@@ -167,6 +167,14 @@ public final class Music {
                             + "A#1:1 A#1:1 A#2:1 A#1:1 A#1:1 A#1:1 A#2:1 A#1:1 G1:1 G1:1 G2:1 G1:1 G1:1 G1:1 G2:1 G1:1 | D2:1 D2:1 D3:1 D2:1 D2:1 D2:1 D3:1 D2:1 A1:1 A1:1 A2:1 A1:1 A1:1 A1:1 A2:1 A1:1 |"
                             + "D2:1 D2:1 D3:1 D2:1 D2:1 D2:1 D3:1 D2:1 A1:1 A1:1 A2:1 A1:1 A1:1 A1:1 A2:1 A1:1 | D2:4 A1:4 D2:8",
                     "k.h.s.h.k.k.s.hh k.h.s.h.k.k.s.hh k.h.s.h.k.k.s.hh kkkks.s.k.kss.ss k.h.s.h.k.k.s.hh k.h.s.h.k.k.s.hh k.h.s.h.k.k.s.hh kkkks.s.k.kss.ss"};
+            case W8: return new Object[]{150, // the special world: Trapani and the KFC, a tarantella
+                    "A5:3 G#5:1 A5:2 B5:2 C6:3 B5:1 A5:4 | E5:3 F5:1 E5:2 D5:2 C5:2 B4:2 A4:4 | D5:3 E5:1 F5:2 E5:2 D5:2 C5:2 B4:4 | E5:2 G#5:2 B5:2 E6:2 D6:2 B5:2 G#5:4 |"
+                            + "A5:3 G#5:1 A5:2 B5:2 C6:3 D6:1 E6:4 | F6:2 E6:2 D6:2 C6:2 B5:2 A5:2 G#5:4 | A5:2 F5:2 D5:2 F5:2 E5:2 C5:2 B4:2 G#4:2 | A4:8 -:4 E5:2 G#5:2",
+                    "A4:2 C5:2 E5:2 C5:2 A4:2 C5:2 E5:2 C5:2 | A4:2 C5:2 E5:2 C5:2 G#4:2 B4:2 E5:2 B4:2 | A4:2 D5:2 F5:2 D5:2 A4:2 D5:2 F5:2 D5:2 | G#4:2 B4:2 E5:2 B4:2 G#4:2 B4:2 E5:2 B4:2 |"
+                            + "A4:2 C5:2 E5:2 C5:2 A4:2 C5:2 E5:2 C5:2 | A4:2 D5:2 F5:2 D5:2 G#4:2 B4:2 E5:2 B4:2 | A4:2 D5:2 F5:2 D5:2 G#4:2 B4:2 E5:2 B4:2 | A4:2 C5:2 E5:2 C5:2 A4:4 -:4",
+                    "A2:2 E3:2 A2:2 E3:2 A2:2 E3:2 A2:2 E3:2 | A2:2 E3:2 A2:2 E3:2 E2:2 B2:2 E2:2 B2:2 | D2:2 A2:2 D2:2 A2:2 D2:2 A2:2 D2:2 A2:2 | E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 E2:2 G#2:2 |"
+                            + "A2:2 E3:2 A2:2 E3:2 A2:2 E3:2 A2:2 E3:2 | D2:2 A2:2 D2:2 A2:2 E2:2 B2:2 E2:2 B2:2 | D2:2 A2:2 D2:2 A2:2 E2:2 B2:2 E2:2 B2:2 | A2:2 E3:2 A2:2 E3:2 A2:8",
+                    "k.hhs.hhk.hhs.hh k.hhs.hhk.hhs.hh k.hhs.hhk.hhs.hh k.hhs.hhk.k.s.ss"};
             default: // ENDING: the title theme played warmly
                 Object[] t = data(TITLE);
                 t[0] = 116;

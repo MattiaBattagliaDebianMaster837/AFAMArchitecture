@@ -2,7 +2,9 @@ package it.pixelquest.core;
 
 /** A playable character: shared platforming moves + a unique ability (C) + a special move (S). */
 public final class Hero {
-    public static final int PUNCH = 0, GUN = 1, COIN = 2, BAT = 3, BALL = 4;
+    public static final int PUNCH = 0, GUN = 1, COIN = 2, BAT = 3, BALL = 4, TAIL = 5;
+    /** id of Andrea Di Giorgio, the hero of the special world (not in {@link #ALL}: he can't be picked elsewhere) */
+    public static final int DIGIORGIO_ID = 5;
     /** Upgrade prices in coins (level 1, level 2). */
     public static final int[] UPGRADE_COST = {120, 280};
 
@@ -85,7 +87,15 @@ public final class Hero {
         return altIcon[alt];
     }
 
+    /** the five heroes of the story and of the battles */
     public static Hero[] ALL;
+    /** Andrea Di Giorgio: only in the special world (Trapani and the KFC), where everyone plays as him */
+    public static Hero DIGIORGIO;
+
+    /** A hero by id: the five of {@link #ALL}, or Andrea Di Giorgio. */
+    public static Hero get(int id) {
+        return id == DIGIORGIO_ID ? DIGIORGIO : ALL[Math.max(0, Math.min(ALL.length - 1, id))];
+    }
 
     public static void init() {
         if (ALL != null) return;
@@ -121,6 +131,11 @@ public final class Hero {
                         new String[]{"2 PALLONI PRONTI", "5 RIMBALZI, PIÙ VELOCE"},
                         1.65f, 3.1f, 5.25f, 5, 4, 3, HeroArt.paolo()),
         };
+        DIGIORGIO = new Hero(DIGIORGIO_ID, "ANDREA DI GIORGIO", TAIL, "CODA DA SCIMMIA",
+                "FRUSTA I NEMICI E SI APPENDE\nA GANCI E SBARRE.",
+                "SECCHIELLO DI POLLO", "UNA PIOGGIA DI POLLO FRITTO\nCOLPISCE TUTTI I NEMICI.",
+                new String[]{"", ""}, new String[]{"", ""},
+                1.6f, 3.0f, 5.25f, 4, 4, 4, HeroArt.digiorgio());
     }
 
     public boolean punch() {
@@ -138,6 +153,7 @@ public final class Hero {
             case GUN: return "SPARO";
             case COIN: return "MONETA";
             case BAT: return "MAZZA";
+            case TAIL: return "CODA";
             default: return "CALCIO";
         }
     }

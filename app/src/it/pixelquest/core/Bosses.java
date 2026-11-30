@@ -5,6 +5,7 @@ public final class Bosses {
     static final int T = Level.T;
 
     public static Boss create(int bossId, float x, float y) {
+        if (bossId >= 10) return Trapani.createBoss(bossId, x, y);
         if (bossId >= 4) return UniBosses.create(bossId, x, y);
         switch (bossId) {
             case 1: return new Scarab(x, y);

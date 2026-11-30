@@ -348,6 +348,61 @@ public final class HeroArt {
         return l;
     }
 
+    // --------------------------------------------------------- Andrea Di Giorgio
+    /** The hero of the special world (Trapani and the KFC): short brown hair, full beard, white t-shirt, a monkey's tail. */
+    public static Look digiorgio() {
+        Look l = tee(0xFFEBB89C, 0xFFCB927C, 0xFFF0F0EC, 0xFFC6C8CE, 0xFFFFFFFF, 0xFF2E3A58, 0xFF222A40, 0xFF2C2C32, 0xFFE4E4E4, 5);
+        HashMap<Character, Integer> p = pal(
+                'H', 0xFF4C3222, 'h', 0xFF76523A, 'S', l.skin, 's', l.skinSh, 'E', 0xFF2A170E, 'W', 0xFFF6EEE8,
+                'B', 0xFF2E1C12, 'D', 0xFF3C2A1C, 'd', 0xFF5E4232, 'm', 0xFFC0746A, 'r', 0xFFE39E8E, 'e', 0xFFD8A08A);
+        l.headSide = Sprite.parse(new String[]{
+                "....hHh.hh....",
+                "..hHHHHHHHHh..",
+                ".HHHHhHHHHHHh.",
+                "dHHHHHHHHHHHH.",
+                "dHHHHHHHHHHHHh",
+                "ddHHHHhSSSSSSS",
+                "ddddSSSSSSSSSS",
+                "dddeSSBBBSSBBS",
+                ".ddeSSWESSSWES",
+                ".DddSSSSSSSsSS",
+                ".DDDSrSSSDDDDS",
+                "..DDDDDDDmmmD.",
+                "...DDDDDDDDD..",
+        }, p);
+        l.headFront = Sprite.parse(new String[]{
+                "...h.HhH.hh...",
+                "..hHHHHHHHHh..",
+                ".hHHHHhHHHHHH.",
+                ".HHHHHHHHHHHH.",
+                "dHHHHHHHHHHHHd",
+                "dHSSSSSSSSSSHd",
+                "dSSSSSSSSSSSSd",
+                "eSBBBSSSSBBBSe",
+                "eSSWESSSSEWSSe",
+                "edSSSSSssSSSde",
+                ".DdrSDDDDSrdD.",
+                ".DDDDDmmDDDDD.",
+                "..DDDDDDDDDD..",
+        }, p);
+        l.headBack = Sprite.parse(new String[]{
+                "...hHhHHh.h...",
+                "..HHHHHHHHHH..",
+                ".HHHHHHHhHHHH.",
+                "HHHHHHHHHHHHHH",
+                "dHhHHHHHHHHHHd",
+                "dHHHHHHHHHHhHd",
+                "ddHHHHHHHHHHdd",
+                "eddHHHHHHHHdde",
+                "edddddddddddde",
+                "edddddddddddde",
+                ".DssSSSSSSssD.",
+                "..DSSSSSSSSD..",
+                "...sSSSSSSs...",
+        }, p);
+        return l;
+    }
+
     // ------------------------------------------------------------- composition
     private static final int CW = 18, CH = 26;
 
@@ -872,6 +927,10 @@ public final class HeroArt {
             case 3: // bat: both hands up behind, then swung forward (bat drawn by the player)
                 f[ACT0] = side(l, 0, -1, 2, 0, -3, 0, -140, -120, 0);
                 f[ACT1] = side(l, 0, 1, 4, 0, -4, 0, 80, 70, 0);
+                break;
+            case 5: // tail whip: leaning in with the arms back, then the tail lashes forward (drawn by the player)
+                f[ACT0] = side(l, 1, 0, 3, 0, -3, 0, -60, -45, 0);
+                f[ACT1] = side(l, 0, 1, 4, 0, -4, 1, 35, -70, 0);
                 break;
             default: // kick: leg back, then high kick forward
                 f[ACT0] = side(l, 0, 0, -4, 3, 1, 0, 50, -50, 0);

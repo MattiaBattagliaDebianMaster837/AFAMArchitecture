@@ -48,6 +48,20 @@ public final class Player extends Entity {
     /** Mattia's special: charge ("KA-ME-HA-ME-HA"), then the beam; 10 more seconds of golden hair afterwards */
     static final int KAME_CHARGE = 36, KAME_FIRE = Combat.Kamehameha.LIFE, SSJ_AFTER = 600;
 
+    // ---- Andrea Di Giorgio's monkey tail
+    /** hanging by the tail: 0 = no, 1 = from a bar (moves along it), 2 = from a hook (swings) */
+    public int hang;
+    /** where the tail holds on; swing angle (0 = straight down, positive = to the right) and its speed */
+    float ancX, ancY, swA, swW;
+    /** frames before the tail can hold on again (after letting go), and before it can take the same one again */
+    int hangCool, sameCool;
+    /** the hook or bar just let go of (tile index) */
+    int lastHold = -1;
+    /** from the hook to the middle of the body, and the reach of the whip */
+    static final float SWING_R = 22, WHIP = 28;
+    /** Andrea Di Giorgio's special: the bucket of fried chicken (frames) */
+    static final int BUCKET_T = 240;
+
     int anim;
     int frameIdx = HeroArt.IDLE0;
 
@@ -108,6 +122,10 @@ public final class Player extends Entity {
                 cdTime = upg >= 2 ? 36 : 60;
                 bigBat = upg >= 1;
                 break;
+            case Hero.TAIL:
+                cdTime = 22;
+                reach = WHIP;
+                break;
             default:
                 maxCharges = upg >= 1 ? 2 : 1;
                 rechargeTime = 150;
@@ -159,6 +177,21 @@ public final class Player extends Entity {
         // charging and firing the Kamehameha he walks and jumps (no running, no spins, no punches): while charging he
         // can still turn round to aim, while firing he keeps facing the beam, which follows his hands
         boolean kame = kamehameha();
+        if (hero.ability_ == Hero.TAIL) {
+            if (hangCool > 0) hangCool--;
+            if (sameCool > 0) sameCool--;
+            if (onGround) sameCool = 0;
+            if (hang != 0) { // hanging by the tail: its own moves
+                hangTick(in);
+                if (in.sP && !autoWalk) {
+                    if (energy >= ENERGY_MAX && specialT == 0) startSpecial();
+                    else Sfx.play(Sfx.EMPTY);
+                }
+                if (y > L.th * Level.T + 24) die();
+                animate();
+                return;
+            }
+        }
 
         // ride platforms
         if (riding != null) {
@@ -312,10 +345,18 @@ public final class Player extends Entity {
 
         if (flipping) flipAngle += 0.24f * facing;
 
+        // the tail catches a hook or a bar it passes close to (not while pressing down)
+        if (hero.ability_ == Hero.TAIL && !onGround && hangCool == 0 && !in.down() && hurtT == 0 && !dying) grab(false);
+        if (hang != 0) {
+            animate();
+            return;
+        }
+
         // ------------------------------------------------------- ability (C)
         if (in.cP && !autoWalk && !kame) useAbility();
         if (hero.ability_ == Hero.PUNCH && actT >= 5 && actT <= 14) punchHits();
         if (hero.ability_ == Hero.BAT && actT >= 6 && actT <= 14) batHits();
+        if (hero.ability_ == Hero.TAIL && actT >= 4 && actT <= 11) whipHits();
 
         // ---------------------------------------------------------- special (S)
         if (in.sP && !autoWalk) {
@@ -411,6 +452,12 @@ public final class Player extends Entity {
                 curPunch = ++L.punchId;
                 Sfx.play(Sfx.SPIN);
                 if (power != Combat.NONE) shoot(Combat.PShot.orb(cx() + facing * 12, y + 8, facing, power));
+                break;
+            case Hero.TAIL:
+                // in the air, near a hook or a bar: C throws the tail at it
+                if (!onGround && grab(true)) return;
+                if (cd > 0) return;
+                whip();
                 break;
             default: // BALL
                 if (cd > 0) return;
@@ -541,6 +588,9 @@ public final class Player extends Entity {
                 carrying = null;
                 for (int k = 0; k < 10; k++) L.spawn(new Ents.Sparkle(x - 4 + (k * 7) % 18, y - 6 + (k * 5) % 26));
                 break;
+            case Hero.TAIL: // the bucket of fried chicken
+                specialT = BUCKET_T;
+                break;
             case Hero.GUN:
                 specialT = 330;
                 L.spawn(new Combat.Henchman(this, -1));
@@ -592,6 +642,16 @@ public final class Player extends Entity {
                 Sfx.play(Sfx.BOSSHIT);
             }
             if (specialT == 0) ssjT = SSJ_AFTER;
+            return;
+        }
+        if (hero.ability_ == Hero.TAIL) {
+            // pieces of fried chicken fly out of the bucket over his head and rain down all around
+            if (specialT % 4 == 0) {
+                int k = specialT / 4;
+                float a = ((k * 37) % 17) / 16f, b = ((k * 13) % 7) / 6f;
+                shoot(Combat.PShot.drumstick(cx(), y - 16, (a * 2 - 1) * 4.4f + facing * 0.8f, -4.4f - b * 2.2f));
+            }
+            if (specialT % 16 == 0) Sfx.play(Sfx.COIN);
             return;
         }
         if (hero.ability_ == Hero.COIN) {
@@ -677,6 +737,171 @@ public final class Player extends Entity {
         L.spawn(new Ents.Puff(cx(), bottom()));
     }
 
+    // ================================================================ the tail
+    /** Lash the tail forward: it hits enemies and breaks bricks a little farther than a punch. */
+    private void whip() {
+        actT = 16;
+        cd = cdTime;
+        curPunch = ++L.punchId;
+        Sfx.play(Sfx.SPIN);
+        if (power != Combat.NONE) shoot(Combat.PShot.orb(cx() + facing * 12, y + 10, facing, power));
+    }
+
+    private void whipHits() {
+        float hy = hang != 0 ? y + 12 : y + 6, hh = 10;
+        float hx = facing > 0 ? cx() : cx() - WHIP;
+        for (int i = 0; i < L.ents.size(); i++) {
+            Entity e = L.ents.get(i);
+            if (e.dead || e.hitStamp == curPunch || !Combat.target(e)) continue;
+            if (!e.overlaps(hx, hy, WHIP, hh)) continue;
+            e.hitStamp = curPunch;
+            if (Combat.hit(L, e, 2, 1, power, PUNCH, false, cx())) {
+                L.spawn(new Ents.Impact(e.cx(), e.cy()));
+                L.shake = Math.max(L.shake, 4);
+                Sfx.play(Sfx.HIT);
+            }
+        }
+        // the first brick along the tail
+        int c0 = (int) Math.floor(cx() / Level.T), c1 = (int) Math.floor((facing > 0 ? hx + WHIP : hx) / Level.T);
+        int r = (int) Math.floor((hy + hh / 2) / Level.T);
+        for (int c = c0; facing > 0 ? c <= c1 : c >= c1; c += facing > 0 ? 1 : -1) {
+            byte tl = L.tile(c, r);
+            if (tl == Level.BRICK || tl == Level.QBLOCK) {
+                L.hitBlock(c, r, false);
+                L.spawn(new Ents.Impact(c * Level.T + 8, r * Level.T + 8));
+                break;
+            }
+            if (Level.solid(tl)) break;
+        }
+    }
+
+    /**
+     * Catch the nearest hook or bar with the tail. {@code thrown}: C was pressed, so it reaches farther; otherwise
+     * only something he is passing right by.
+     */
+    private boolean grab(boolean thrown) {
+        float bestD = Float.MAX_VALUE;
+        int bc = -1, br = -1;
+        byte bt = 0;
+        int c0 = (int) Math.floor((cx() - 48) / Level.T), c1 = (int) Math.floor((cx() + 48) / Level.T);
+        int r0 = (int) Math.floor((y - 48) / Level.T), r1 = (int) Math.floor((bottom() + 8) / Level.T);
+        for (int r = r0; r <= r1; r++)
+            for (int c = c0; c <= c1; c++) {
+                byte tl = L.tile(c, r);
+                float d;
+                if (sameCool > 0 && r * L.tw + c == lastHold) continue; // not the one just let go of
+                if (tl == Level.HOOK) {
+                    float dx = c * Level.T + 8 - cx(), dy = r * Level.T + 8 - y;
+                    d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (d > (thrown ? 46 : 20)) continue;
+                } else if (tl == Level.BAR) {
+                    float by = r * Level.T + 5;
+                    if (cx() < c * Level.T - 2 || cx() > c * Level.T + Level.T + 2) continue;
+                    float dy = y - by; // the bar above the head
+                    if (dy < -6 || dy > (thrown ? 30 : 9)) continue;
+                    d = Math.abs(dy);
+                } else continue;
+                if (d < bestD) {
+                    bestD = d;
+                    bc = c;
+                    br = r;
+                    bt = tl;
+                }
+            }
+        if (bc < 0) return false;
+        lastHold = br * L.tw + bc;
+        spinning = flipping = wallSliding = false;
+        jumpHoldMin = 0;
+        riding = null;
+        actT = 0;
+        if (bt == Level.BAR) {
+            hang = 1;
+            ancY = br * Level.T + 5;
+            x = Math.max(bc * Level.T - w / 2f + 1, Math.min(bc * Level.T + Level.T - w / 2f - 1, x));
+            ancX = cx();
+            y = ancY + 6;
+            vx = vy = 0;
+        } else {
+            hang = 2;
+            ancX = bc * Level.T + 8;
+            ancY = br * Level.T + 8;
+            float dx = cx() - ancX, dy = cy() - ancY;
+            swA = (float) StrictMath.atan2(dx, Math.max(1f, dy));
+            swA = Math.max(-1.3f, Math.min(1.3f, swA));
+            // keep the speed he arrived with, along the swing
+            swW = ((float) StrictMath.cos(swA) * vx - (float) StrictMath.sin(swA) * vy) / SWING_R;
+            swW = Math.max(-0.2f, Math.min(0.2f, swW));
+            x = ancX + SWING_R * (float) StrictMath.sin(swA) - w / 2f;
+            y = ancY + SWING_R * (float) StrictMath.cos(swA) - h / 2f;
+        }
+        Sfx.play(Sfx.SELECT);
+        L.spawn(new Ents.Sparkle(bt == Level.BAR ? ancX : ancX, ancY));
+        return true;
+    }
+
+    /** One frame hanging by the tail: along the bar, or swinging from the hook (left / right push the swing). */
+    private void hangTick(Input in) {
+        onGround = false;
+        spinning = flipping = wallSliding = running = skidding = false;
+        int dir = autoWalk ? 0 : in.dir();
+        if (hang == 1) {
+            vy = 0;
+            vx = dir * 1.3f;
+            if (dir != 0) {
+                facing = dir;
+                float ox = x;
+                L.move(this, vx, 0);
+                int c = (int) Math.floor(cx() / Level.T), r = (int) Math.floor(ancY / Level.T);
+                if (L.tile(c, r) != Level.BAR) x = ox; // the end of the bar
+            }
+            ancX = cx();
+            y = ancY + 6;
+        } else {
+            swW += -(GRAV / SWING_R) * (float) StrictMath.sin(swA);
+            if (dir != 0) swW += dir * 0.0026f * (float) StrictMath.cos(swA);
+            swW *= 0.997f;
+            float na = swA + swW;
+            if (na > 1.45f || na < -1.45f) {
+                na = Math.max(-1.45f, Math.min(1.45f, na));
+                swW = 0;
+            }
+            float tx = ancX + SWING_R * (float) StrictMath.sin(na) - w / 2f, ty = ancY + SWING_R * (float) StrictMath.cos(na) - h / 2f;
+            L.move(this, tx - x, ty - y);
+            if (hitL || hitR || hitCeil || onGround) swW = -swW * 0.3f; // bumped into a wall: back
+            onGround = false;
+            swA = (float) StrictMath.atan2(cx() - ancX, cy() - ancY);
+            if (Math.abs(swW) > 0.01f) facing = swW > 0 ? 1 : -1;
+            vx = SWING_R * swW * (float) StrictMath.cos(swA);
+            vy = -SWING_R * swW * (float) StrictMath.sin(swA);
+        }
+        if (in.aP && !autoWalk) letGo(true);
+        else if ((in.downP || in.bP) && !autoWalk) letGo(false);
+        else if (in.cP && !autoWalk && cd == 0) whip();
+        if (hang != 0 && actT >= 4 && actT <= 11) whipHits();
+    }
+
+    /** Let go of the hook or the bar; {@code jump}: with a jump (from a swing it keeps the speed of the swing). */
+    void letGo(boolean jump) {
+        if (hang == 2) {
+            vx = Math.max(-5f, Math.min(5f, vx));
+            vy = Math.max(-4f, Math.min(4f, vy));
+        } else {
+            vx = 0;
+            vy = 0;
+        }
+        if (jump) {
+            vy = Math.min(vy, 0) - (hang == 1 ? 5.0f : 3.4f);
+            jumpHoldMin = 4;
+            Sfx.play(Sfx.JUMP);
+        }
+        if (Math.abs(vx) > 0.3f) facing = vx > 0 ? 1 : -1;
+        hang = 0;
+        hangCool = 14;
+        sameCool = 45;
+        chain = 0;
+        jumpBuf = spinBuf = 0;
+    }
+
     private void land() {
         chainWindow = chain == 2 ? 0 : 9;
         if (chain == 2) chain = 0;
@@ -759,6 +984,7 @@ public final class Player extends Entity {
         if (L.state != Level.PLAY) return;
         if (!Rewind.predicting) L.game.attemptHits++;
         carrying = null;
+        if (hang != 0) letGo(false);
         if (power != Combat.NONE) {
             // the flower power absorbs the hit
             power = Combat.NONE;
@@ -826,6 +1052,7 @@ public final class Player extends Entity {
         hp = 0;
         power = Combat.NONE;
         carrying = null;
+        hang = 0;
         vy = -6.5f;
         deathT = 0;
         if (L.coop) L.heroDown(this);
@@ -872,6 +1099,7 @@ public final class Player extends Entity {
             case Hero.GUN: return actT > 10 ? HeroArt.ACT1 : HeroArt.ACT0;
             case Hero.COIN: return actT > 11 ? HeroArt.ACT0 : HeroArt.ACT1;
             case Hero.BAT: return actT > 14 ? HeroArt.ACT0 : HeroArt.ACT1;
+            case Hero.TAIL: return actT > 12 ? HeroArt.ACT0 : HeroArt.ACT1;
             default: return actT > 12 ? HeroArt.ACT0 : HeroArt.ACT1;
         }
     }
@@ -880,6 +1108,10 @@ public final class Player extends Entity {
         anim++;
         if (dying) {
             frameIdx = HeroArt.DEAD;
+            return;
+        }
+        if (hang != 0) { // upside down, by the tail
+            frameIdx = actT > 0 ? HeroArt.ACT1 : HeroArt.JUMP;
             return;
         }
         if (kamehameha()) { // hands back while charging (walking legs on the ground), pushed forward while firing
@@ -960,6 +1192,25 @@ public final class Player extends Entity {
             return;
         }
         Sprite s = f[frameIdx];
+        if (hero.ability_ == Hero.TAIL && specialT > 0 && !dying) { // the bucket floating over his head
+            float bob = (float) StrictMath.sin(t * 0.2) * 1.5f;
+            g.blitEx(Trapani.bucket, px, py - 34 + bob, 1, 1, (float) StrictMath.sin(t * 0.3) * 0.25f, false, 255, 0);
+        }
+        if (hang != 0 && !dying) { // upside down, hanging by the tail
+            float ang = hang == 2 ? -swA : 0;
+            float bcx, bcy;
+            if (hang == 2) {
+                bcx = ancX + (SWING_R + 3) * (float) StrictMath.sin(swA) - camX;
+                bcy = ancY + (SWING_R + 3) * (float) StrictMath.cos(swA) - camY;
+            } else {
+                bcx = cx() - camX;
+                bcy = y + 14 - camY;
+            }
+            drawTail(g, camX, camY, bcx, bcy, ang, flip);
+            g.blitEx(s, bcx, bcy, 1, -1, ang, flip, 255, 0);
+            if (flash != 0) g.blitEx(s, bcx, bcy, 1, -1, ang, flip, fa, flash);
+            return;
+        }
         if (frameIdx == HeroArt.TUCK) {
             g.blitEx(s, px, py - s.h / 2f + up, 1, 1, flipAngle, flip, 255, 0);
             if (flash != 0) g.blitEx(s, px, py - s.h / 2f + up, 1, 1, flipAngle, flip, fa, flash);
@@ -972,8 +1223,11 @@ public final class Player extends Entity {
         }
         boolean batBehind = hero.ability_ == Hero.BAT && actT == 0;
         if (batBehind) drawBat(g, px, py);
+        boolean tailFront = hero.ability_ == Hero.TAIL && actT > 3 && actT <= 12;
+        if (hero.ability_ == Hero.TAIL && !tailFront) drawTail(g, px, py, flip ? -1 : 1);
         g.blit(s, sx, sy, flip, 255, 0);
         if (flash != 0) g.blit(s, sx, sy, flip, fa, flash);
+        if (tailFront) drawTail(g, px, py, flip ? -1 : 1);
         if (hero.ability_ == Hero.BAT && !batBehind) drawBat(g, px, py);
         if (kamehameha() && specialT > KAME_FIRE) { // the ball of energy growing in his hands
             float k = (KAME_CHARGE - (specialT - KAME_FIRE)) / (float) KAME_CHARGE;
@@ -1008,6 +1262,65 @@ public final class Player extends Entity {
             g.psetA(fx, fy, 0xFFFFFBD0, 230);
             g.psetA(fx, fy - 1, 0xFFFFD22E, 160);
         }
+    }
+
+    // ---------------------------------------------------------------- tail
+    static final int TAIL_FUR = 0xFF5E4030, TAIL_TIP = 0xFF8A6448, TAIL_OUT = 0xFF1A0F10;
+    private static final float[] TX = new float[24], TY = new float[24];
+
+    /** Points of a cubic curve into TX / TY. */
+    private static int curve(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3) {
+        int n = TX.length;
+        for (int i = 0; i < n; i++) {
+            float u = i / (float) (n - 1), v = 1 - u;
+            TX[i] = v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3;
+            TY[i] = v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3;
+        }
+        return n;
+    }
+
+    /** A furry tail along TX / TY: dark edge, brown fur, a lighter tip. */
+    private static void strokeTail(Gfx g, int n) {
+        for (int i = 0; i < n; i++) g.fill(Math.round(TX[i]) - 1, Math.round(TY[i]) - 1, 3, 3, TAIL_OUT);
+        for (int i = 0; i < n; i++) {
+            int c = i > n - 4 ? TAIL_TIP : TAIL_FUR;
+            g.fill(Math.round(TX[i]) - (i < n / 3 ? 1 : 0), Math.round(TY[i]), i < n / 3 ? 2 : 1, 1, c);
+            g.pset(Math.round(TX[i]), Math.round(TY[i]) - 1 + (i < n / 3 ? 0 : 1), c);
+        }
+    }
+
+    /** The tail of the standing / running / jumping hero (screen position of his feet), or lashing forward. */
+    private void drawTail(Gfx g, float px, float py, int f) {
+        if (dying) return;
+        float bx = px - f * 4, by = py - 9;
+        float sway = (float) StrictMath.sin(t * 0.12) * 2;
+        int n;
+        if (actT > 12) // wound up behind him
+            n = curve(bx, by, bx - f * 6, by - 2, bx - f * 10, by - 12, bx - f * 4, by - 17);
+        else if (actT > 3) { // lashing forward at his chest
+            float k = Math.min(1f, (12 - actT) / 5f), len = 10 + k * (WHIP - 4);
+            n = curve(bx, by, bx + f * 2, by - 8, px + f * len * 0.6f, by - 9, px + f * len, by - 6 + (1 - k) * 4);
+        } else if (!onGround) // trailing
+            n = curve(bx, by, bx - f * 6, by + 3, bx - f * 11, by + 4 + Math.min(4, vy), bx - f * 15, by + 1 + Math.min(6, vy * 1.5f));
+        else // curled up behind
+            n = curve(bx, by, bx - f * 8, by + 3, bx - f * 13 + sway, by - 7, bx - f * 7 + sway, by - 13);
+        strokeTail(g, n);
+    }
+
+    /** The tail of the hero hanging upside down (body centre and tilt on screen) up to the hook or the bar. */
+    private void drawTail(Gfx g, float camX, float camY, float bcx, float bcy, float ang, boolean flip) {
+        float cs = (float) StrictMath.cos(ang), sn = (float) StrictMath.sin(ang);
+        // the hips, in the body's frame (upside down: towards the hook), on his back
+        float lx = flip ? 4 : -4, ly = -5;
+        float hx = bcx + lx * cs - ly * sn, hy = bcy + lx * sn + ly * cs;
+        float ax = ancX - camX, ay = ancY - camY + (hang == 1 ? 1 : 0);
+        float mx = (hx + ax) / 2, my = (hy + ay) / 2;
+        float side = flip ? 1 : -1;
+        int n = curve(hx, hy, mx + side * 5, my + 3, mx + side * 4, my - 3, ax, ay);
+        strokeTail(g, n);
+        // a curl around the hook / the bar
+        g.fill(Math.round(ax) - 2, Math.round(ay) - 2, 4, 1, TAIL_OUT);
+        g.fill(Math.round(ax) - 1, Math.round(ay) - 3, 2, 1, TAIL_FUR);
     }
 
     /** Andrea's black totem bat, rotating around his hands. */

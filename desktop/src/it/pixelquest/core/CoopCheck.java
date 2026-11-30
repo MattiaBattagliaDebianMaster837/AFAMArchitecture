@@ -48,7 +48,7 @@ public final class CoopCheck {
         Game hg = new Game(498, 224, NetCheck.mem()), gg = new Game(400, 224, NetCheck.mem());
         for (Game g : new Game[]{hg, gg}) {
             g.save.seenIntro = true;
-            g.save.unlocked = Save.LEVELS - 1;
+            g.save.unlocked = Save.MAIN_LEVELS - 1;
             g.save.lives = 50;
         }
         hg.save.hero = 0;
@@ -215,7 +215,7 @@ public final class CoopCheck {
         Game hg = new Game(498, 224, NetCheck.mem()), gg = new Game(498, 224, NetCheck.mem());
         for (Game g : new Game[]{hg, gg}) {
             g.save.seenIntro = true;
-            g.save.unlocked = Save.LEVELS - 1;
+            g.save.unlocked = Save.MAIN_LEVELS - 1;
         }
         hg.save.hero = 1;
         gg.save.hero = 3;

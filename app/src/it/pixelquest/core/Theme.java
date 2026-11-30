@@ -31,6 +31,9 @@ public final class Theme {
     /** set by the level just before drawing: the battle being played (arena backgrounds react to it), or null */
     Battle battle;
 
+    /** the special world: Trapani (its streets, the cable car to Erice, the Torre di Ligny) and the KFC */
+    static final int TRAPANI = 12, KFC = 13;
+
     public static Theme get(int id) {
         if (cache[id] == null) cache[id] = new Theme(id);
         return cache[id];
@@ -99,6 +102,20 @@ public final class Theme {
                 brickC = 0xFF6C5A6E; stoneC = 0xFF787888;
                 skyTop = 0xFF060818; skyBot = 0xFF2A1A48; fogColor = 0xFF1A1030;
                 break;
+            case TRAPANI: // tufa and the grey stone slabs of the old town
+                name = "TRAPANI";
+                dirt = 0xFFD8B888; dirtD = 0xFFAE8E60; dirtL = 0xFFEED6AA;
+                cap = 0xFFC8C2B4; capD = 0xFF8E887C; capL = 0xFFEAE6DC;
+                brickC = 0xFFC89A60; stoneC = 0xFFB8AC98;
+                skyTop = 0xFF2E86DC; skyBot = 0xFFC8EAFF; fogColor = 0xFF9FD0F0;
+                break;
+            case KFC: // the kitchen: white tiles, a red stripe, stainless steel
+                name = "KFC";
+                dirt = 0xFFECECE8; dirtD = 0xFFBDBEC4; dirtL = 0xFFFFFFFF;
+                cap = 0xFFCC2A2E; capD = 0xFF8E1A1E; capL = 0xFFEC6458;
+                brickC = 0xFFB83A30; stoneC = 0xFFA8AEB8;
+                skyTop = 0xFF3A2020; skyBot = 0xFF7A3A2E; fogColor = 0xFF5A2A24;
+                break;
             case ArenaArt.ETNA: // black basalt with glowing cracks
                 name = "ETNA";
                 dirt = 0xFF2C2328; dirtD = 0xFF1A1418; dirtL = 0xFF40343A;
@@ -136,7 +153,7 @@ public final class Theme {
                 break;
         }
         shortName = id == 2 ? "BARCELLONA" : name;
-        arena = id >= ArenaArt.ETNA;
+        arena = id >= ArenaArt.ETNA && id <= ArenaArt.FESTINO;
         for (int m = 0; m < 16; m++) ground[m] = makeGround(m, dirt, dirtD, dirtL, cap, capD, capL);
         stone = makeStone(stoneC);
         brick = makeBrick(brickC);
@@ -152,7 +169,7 @@ public final class Theme {
         makeBackground();
         makeDecor();
         makeUnipaTiles();
-        if (id >= 4 && !arena) {
+        if (id >= 4 && id <= 6) {
             building = makeBuilding(false);
             buildingNight = makeBuilding(true);
         }
@@ -219,6 +236,16 @@ public final class Theme {
         } else if (id == 6) { // concrete with bolts
             s.set(3, 11, 0xFF9A9AA6);
             s.set(12, 11, 0xFF9A9AA6);
+        } else if (id == TRAPANI) { // blocks of tufa, porous
+            for (int x = 0; x < T; x++) s.set(x, 10, dirtD);
+            for (int y = 0; y < T; y++) s.set(y < 10 ? 5 : 12, y, dirtD);
+            for (int i = 0; i < 4; i++) s.set(hash(i, mask, 51) & 15, hash(i, mask, 53) & 15, dirtD);
+        } else if (id == KFC) { // white wall tiles with grey grout
+            for (int y = 0; y < T; y++)
+                for (int x = 0; x < T; x++) {
+                    int c = x % 8 == 7 || y % 8 == 7 ? dirtD : (x % 8 == 0 || y % 8 == 0) ? dirtL : dirt;
+                    s.set(x, y, c);
+                }
         }
         if (!left) for (int y = 0; y < T; y++) s.set(0, y, dirtD);
         if (!right) for (int y = 0; y < T; y++) s.set(15, y, dirtD);
@@ -230,6 +257,8 @@ public final class Theme {
                 if (id >= 4) depth = 4;
                 for (int y = 0; y < depth; y++) s.set(x, y, y == 0 ? capL : y == depth - 1 ? capD : cap);
                 if (id == 6 && ((x + mask) / 3) % 2 == 0) for (int y = 1; y < 3; y++) s.set(x, y, 0xFF2A2A30); // hazard stripes
+                if (id == TRAPANI && x % 8 == 7) for (int y = 1; y < depth - 1; y++) s.set(x, y, capD); // paving slabs
+                if (id == KFC && (x / 4) % 2 == 0) for (int y = 1; y < depth - 1; y++) s.set(x, y, 0xFFF4F0EA); // red and white
                 if (id == 5 && x % 8 == 0) for (int y = 0; y < 3; y++) s.set(x, y, capD); // floor tiles
                 if (id == 0 && x % 3 == 1) s.set(x, depth, capD); // grass blades hang
                 if (id == 2 && x % 4 == 2) { // icicle drip
@@ -279,7 +308,7 @@ public final class Theme {
     }
 
     private Sprite makeQ(int f) {
-        if (id >= 4) return makeUQ(f);
+        if (id >= 4 && id != TRAPANI && id != KFC) return makeUQ(f);
         Sprite s = new Sprite(T, T);
         int base = 0xFFF2B630, hi = 0xFFFFE07A, lo = 0xFFB0700E;
         for (int y = 0; y < T; y++)
@@ -368,6 +397,8 @@ public final class Theme {
             case 3: top = 0xFF8A8A9E; topD = 0xFF4A4A5E; sup = 0xFF3A3A4A; break;
             case 5: top = 0xFFD8A868; topD = 0xFF9A6A38; sup = 0xFF5A5A66; break; // desk
             case 6: top = 0xFF9A9AAE; topD = 0xFF54546A; sup = 0xFF3A3A4A; break; // metal catwalk
+            case TRAPANI: top = 0xFFB07A44; topD = 0xFF7A4E26; sup = 0xFF5A3A1E; break; // planks of the pier
+            case KFC: top = 0xFFD2D8E0; topD = 0xFF7A808A; sup = 0xFF5A5E68; break; // stainless steel counter
             case ArenaArt.ETNA: top = 0xFF5A4A4E; topD = 0xFF2E2428; sup = 0xFF241C20; break; // basalt slab
             case ArenaArt.TURCHI: top = 0xFFFFF4E6; topD = 0xFFD8C4AE; sup = 0xFFC8B49E; break; // marl ledge
             case ArenaArt.TEMPLI: top = 0xFFE8D2A8; topD = 0xFFB0905E; sup = 0xFF8A6A3E; break; // marble lintel
@@ -398,16 +429,24 @@ public final class Theme {
 
     private Sprite makeLava(int f, boolean top) {
         Sprite s = new Sprite(T, T);
+        // the lava of the volcano; in the special world the sea of Trapani and the boiling oil of the fryers
+        int base = 0xFFE0401A, hiC = 0xFFFF7A2A, loC = 0xFFB02010, crest = 0xFFFFD050, under = 0xFFFF9A30;
+        if (id == TRAPANI) {
+            base = 0xFF2A72C0; hiC = 0xFF4A92DA; loC = 0xFF1A5298; crest = 0xFFF2FAFF; under = 0xFF8ACCF2;
+        } else if (id == KFC) {
+            base = 0xFFD8962A; hiC = 0xFFF2BE48; loC = 0xFFA6661A; crest = 0xFFFFF0A0; under = 0xFFFFD060;
+        }
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++) {
-                int col = 0xFFE0401A;
-                if (rnd(x, y + f, 9) < 0.15f) col = 0xFFFF7A2A;
-                if (rnd(x, y, 13) < 0.05f) col = 0xFFB02010;
+                int col = base;
+                if (rnd(x, y + f, 9) < 0.15f) col = hiC;
+                if (rnd(x, y, 13) < 0.05f) col = loC;
+                if (id == KFC && rnd(x + f * 3, y, 17) < 0.04f) col = 0xFFFFF6C8; // bubbles
                 if (top) {
                     int wave = (int) (StrictMath.sin((x + f * 4) * 0.8) * 1.5 + 2);
                     if (y < wave) col = 0;
-                    else if (y < wave + 2) col = 0xFFFFD050;
-                    else if (y < wave + 4) col = 0xFFFF9A30;
+                    else if (y < wave + 2) col = crest;
+                    else if (y < wave + 4) col = under;
                 }
                 s.set(x, y, col);
             }
@@ -553,6 +592,16 @@ public final class Theme {
                 decor[1] = Art.raw(new String[]{"..WWWW..", ".WWWWWWW", "WWWWWWWW"}, 'W', 0xFFF4FAFF);
                 decor[2] = Art.raw(new String[]{"C.C", ".C.", "C.C"}, 'C', 0xFFBCE8FF);
                 break;
+            case TRAPANI:
+                decor[0] = Art.raw(new String[]{".R.R.", "RRGRR", ".RGR.", "..g..", ".ttt.", ".ttt."}, 'R', 0xFFE8384A, 'G', 0xFFFFD040, 'g', 0xFF3E8A4A, 't', 0xFFB8603A); // geraniums
+                decor[1] = Art.raw(new String[]{".kk.", "kkkk", ".kk.", ".kk.", "kkkk"}, 'k', 0xFF4A4E58); // bollard
+                decor[2] = Art.raw(new String[]{"n.n.n.", ".n.n.n", "n.n.n.", "bbbbbb"}, 'n', 0xFF8AA0A8, 'b', 0xFF8A6A40); // fishing net
+                break;
+            case KFC:
+                decor[0] = Art.raw(new String[]{"kkkkk", "kRRRk", "kRWRk", "kRRRk", "kkkkk"}, 'k', 0xFF5A5E68, 'R', 0xFFCC2A2E, 'W', 0xFFF4F0EA); // bin
+                decor[1] = Art.raw(new String[]{"..w..", "..w..", "..w..", "YYYYY", ".bbb."}, 'w', 0xFFB08A60, 'Y', 0xFFF0D060, 'b', 0xFF3A6AC0); // mop
+                decor[2] = Art.raw(new String[]{"WWWWW", "WkkkW", "WWWWW"}, 'W', 0xFFF4F4F0, 'k', 0xFFCC2A2E); // stacked trays
+                break;
             case ArenaArt.ETNA:
                 decor[0] = Art.raw(new String[]{".kk..", "kOkk.", "kkkOk"}, 'k', 0xFF2A2024, 'O', 0xFFFF7A2A); // smouldering rocks
                 decor[1] = Art.raw(new String[]{"..Y.Y", ".YgY.", "Y.g.Y", "..g..", ".gg.."}, 'Y', 0xFFF0C820, 'g', 0xFF3A5A2A); // broom in bloom
@@ -600,6 +649,10 @@ public final class Theme {
         }
         if (id <= 3) {
             town().draw(g, camX, camY, levelH, frame, stage);
+            return;
+        }
+        if (id == TRAPANI || id == KFC) {
+            TrapaniArt.draw(this, g, camX, camY, levelH, frame, stage);
             return;
         }
         if (id == 5 || (id == 6 && stage <= 1)) {

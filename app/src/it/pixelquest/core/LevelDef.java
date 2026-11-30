@@ -8,6 +8,8 @@ package it.pixelquest.core;
  */
 public final class LevelDef {
     public static final int WORLDS = 7, PROLOGUE_LEVELS = 16;
+    /** the special world (index 7): Trapani and the fried chicken restaurant, after Naso, only with Andrea Di Giorgio */
+    public static final int SPECIAL = 7;
 
     public final int index, world, pos, music, bossId;
     public final String code, name;
@@ -29,14 +31,25 @@ public final class LevelDef {
         this.index = index;
         this.world = worldOf(index);
         this.pos = posOf(index);
-        this.code = (world + 1) + "-" + (pos + 1);
+        this.code = world == SPECIAL ? "S-" + (pos + 1) : (world + 1) + "-" + (pos + 1);
         this.name = name;
         this.boss = boss;
         this.rows = rows;
         if (!boss) bossId = -1;
         else if (world < 4) bossId = world;
         else bossId = 4 + (world - 4) * 2 + (pos == 2 ? 0 : 1);
-        this.music = world < 4 ? Music.W1 + world : Music.W5 + (world - 4);
+        this.music = world < 4 ? Music.W1 + world : world == SPECIAL ? Music.W8 : Music.W5 + (world - 4);
+    }
+
+    /** A level of the special world (Trapani and the KFC), played by Andrea Di Giorgio. */
+    public boolean special() {
+        return index >= 0 && world == SPECIAL;
+    }
+
+    /** The tile set and backgrounds: the world's, Trapani or the KFC in the special world, the arena's in a battle. */
+    public int themeId() {
+        if (special()) return pos < 3 ? Theme.TRAPANI : Theme.KFC;
+        return world;
     }
 
     /** A battle arena: tiles from {@code rows}, drawn with the theme of {@code world} at level position {@code pos}. */
