@@ -855,9 +855,9 @@ public final class Battle {
             if (!alive(f)) continue;
             f.render(g, cx, cy);
             int col = SLOT_COLORS[f.slot % SLOT_COLORS.length];
-            int mx = Math.round(f.cx()) - cx, my = Math.round(f.y) - cy - 12;
+            int mx = Math.round(f.cx()) - cx, my = Math.round(f.y) - cy - 12 - (f.superSaiyan() ? 13 : 0); // above the golden hair
             String tag = f.cpu ? "CPU" : i == localIdx ? "TU" : "AMICO";
-            g.textC(tag, mx, my - 8, col, 0xFF000000, 1);
+            if (!f.kamehameha()) g.textC(tag, mx, my - 8, col, 0xFF000000, 1); // while charging: KA ME HA ME HA instead
             g.fill(mx - 2, my, 5, 1, col);
             g.fill(mx - 1, my + 1, 3, 1, col);
             g.pset(mx, my + 2, col);

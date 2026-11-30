@@ -586,7 +586,7 @@ public final class Player extends Entity {
                 String[] syl = {"KA", "ME", "HA", "ME", "HA!"};
                 int i = (done - 1) / 7;
                 // one syllable after the other, in a row over his head: KA ME HA ME HA!
-                L.spawn(new Ents.FloatText(cx() + (i - 2) * 17, y - 24, syl[i], i == 4 ? 0xFFFFFFFF : 0xFFBFF0FF));
+                L.spawn(new Ents.FloatText(cx() + (i - 2) * 17, y - 38, syl[i], i == 4 ? 0xFFFFFFFF : 0xFFBFF0FF));
                 Sfx.play(Sfx.SELECT);
             }
             if (done < KAME_CHARGE && t % 3 == 0) L.spawn(new Combat.Ember(cx() - kameDir * 7, y + 11, 0xFFBFF0FF));
@@ -992,17 +992,19 @@ public final class Player extends Entity {
         return superSaiyan() ? hero.ssjIcon(alt) : hero.icon(alt);
     }
 
-    /** The golden aura of the transformation, flickering, with sparks going up. */
+    /** The aura of the transformation: tall flames behind him (big while charging and firing), sparks going up. */
     private void aura(Gfx g, float px, float py) {
         boolean big = specialT > 0;
-        int ax = Math.round(px), ay = Math.round(py) - 13, fl = (t / 2) % 3;
-        g.circle(ax, ay, (big ? 18 : 13) + fl, 0xFFFFD22E, big ? 70 : 34);
-        g.circle(ax, ay - 3, (big ? 13 : 9) + fl, 0xFFFFF4B0, big ? 60 : 26);
-        int n = big ? 9 : 4;
+        Sprite[] fr = Hero.aura(big);
+        Sprite a = fr[(t / 3) % fr.length];
+        int ax = Math.round(px - a.w / 2f), ay = Math.round(py) - a.h + 4;
+        g.circle(Math.round(px), Math.round(py), big ? 16 : 11, 0xFFFFE070, big ? 70 : 40); // light on the ground
+        g.blit(a, ax, ay, (t / 6) % 2 == 0, big ? 255 : 190, 0);
+        int n = big ? 8 : 4, cx = Math.round(px), cy = Math.round(py) - 14;
         for (int k = 0; k < n; k++) {
-            int fx = ax - 9 + (k * 7 + t * (k % 2 == 0 ? 1 : 2)) % 19, fy = ay + 12 - (t * 2 + k * 11) % 32;
-            g.psetA(fx, fy, 0xFFFFF4B0, 220);
-            g.psetA(fx, fy - 1, 0xFFFFD22E, 150);
+            int fx = cx - 12 + (k * 7 + t * (k % 2 == 0 ? 1 : 2)) % 25, fy = cy + 12 - (t * 2 + k * 11) % (big ? 50 : 34);
+            g.psetA(fx, fy, 0xFFFFFBD0, 230);
+            g.psetA(fx, fy - 1, 0xFFFFD22E, 160);
         }
     }
 

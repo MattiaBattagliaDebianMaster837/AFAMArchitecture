@@ -568,72 +568,265 @@ public final class HeroArt {
         return k == 1 ? (c & 0xFF000000) | b << 16 | r << 8 | g : (c & 0xFF000000) | g << 16 | b << 8 | r;
     }
 
+    // ------------------------------------------------------------------ Super Saiyan (Mattia's special)
+    /** space added above (and on both sides of) the golden frames for the big hair */
+    static final int SSJ_TOP = 16, SSJ_SIDE = 11;
+    static final int HAIR_OUT = 0xFF2A1A08;
+    // golden hair: shine, bright, body, shade, strands; the hair at the back is darker
+    static final int G_SHINE = 0xFFFFFBC0, G_BRIGHT = 0xFFFFEE4A, G_BODY = 0xFFF8D22E, G_SHADE = 0xFFD8A424, G_STRAND = 0xFF8A6416,
+            G_DEEP = 0xFF5A3E10;
+    static final int SSJ_EYES = 0xFF24B4A8, SSJ_BROWS = 0xFFB88A1A;
+
     /**
-     * Mattia's transformation (his special): the same frames with golden spiky hair standing up, golden brows and
-     * blue eyes. The sprites grow upwards (room for the spikes) and stay centred: they are drawn by their feet.
+     * The spikes (head coordinates: column 0 = back of the head, row 0 = top of the old hair; the face is on the right):
+     * {apex x, apex y, base x, base y, base x, base y, dark}. Long spikes sweep back, tall ones stand up leaning back,
+     * one points forward; dark = the shaded hair at the back.
      */
-    static Sprite superSaiyan(Sprite s, int up) {
-        int pad = 2, W = s.w + pad * 2, H = s.h + up;
-        Sprite o = new Sprite(W, H);
-        int gold = 0xFFFFD22E, light = 0xFFFFF08A, dark = 0xFFD89A1A;
-        boolean[] hair = new boolean[W * H];
-        for (int y = 0; y < s.h; y++)
-            for (int x = 0; x < s.w; x++) {
-                int c = s.get(x, y);
-                int n = c;
-                if (c == 0xFF2B1A12) n = gold;
-                else if (c == 0xFF573829) n = light;
-                else if (c == 0xFF1C110B) n = dark;
-                else if (c == 0xFF2A170E) n = 0xFF2E8BFF; // eyes
-                else if (c == 0xFF1E110A) n = 0xFFC08A18; // brows
-                o.set(x + pad, y + up, n);
-                if (n == gold || n == light || n == dark) hair[(y + up) * W + x + pad] = true;
+    private static final int[][] SPIKES_SIDE = {
+            {-11, 12, -1, 6, 1, 12, 1},
+            {-13, 4, -2, 0, 0, 8, 1},
+            {-11, -5, -2, -3, 2, 3, 0},
+            {-5, -13, -1, -3, 5, -2, 0},
+            {1, -16, 2, -3, 8, -3, 0},
+            {7, -13, 5, -3, 11, -2, 0},
+            {13, -9, 8, -2, 13, 1, 0},
+            {18, -2, 11, 0, 14, 4, 0},
+    };
+    private static final int[][] BANGS_SIDE = {{16, 5, 12, 1, 15, 2, 0}, {13, 7, 9, 2, 14, 3, 0}, {9, 7, 6, 2, 11, 2, 0}};
+    private static final int[][] SPIKES_FRONT = {
+            {-10, 7, -1, 2, 1, 8, 1},
+            {-11, -2, -2, -2, 1, 4, 0},
+            {-6, -12, -1, -3, 4, -2, 0},
+            {1, -16, 2, -3, 7, -3, 0},
+            {8, -17, 6, -3, 11, -3, 0},
+            {14, -12, 9, -2, 14, -3, 0},
+            {19, -4, 12, -2, 15, 3, 0},
+            {24, 6, 13, 2, 15, 8, 1},
+    };
+    private static final int[][] BANGS_FRONT = {{3, 7, 1, 2, 5, 2, 0}, {6, 8, 4, 2, 8, 2, 0}, {9, 8, 7, 2, 11, 2, 0}, {12, 7, 10, 2, 13, 2, 0},
+            {-1, 10, -1, 4, 2, 4, 1}, {14, 10, 12, 4, 15, 4, 1}};
+
+    private static boolean isHair(int c) {
+        return c == 0xFF2B1A12 || c == 0xFF573829 || c == 0xFF1C110B;
+    }
+
+    private static boolean golden(int c) {
+        return c == G_SHINE || c == G_BRIGHT || c == G_BODY || c == G_SHADE || c == G_STRAND || c == G_DEEP;
+    }
+
+    private static boolean inTri(float px, float py, int[] t) {
+        float d1 = (px - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (py - t[3]);
+        float d2 = (px - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (py - t[5]);
+        float d3 = (px - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (py - t[1]);
+        boolean neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(neg && pos);
+    }
+
+    /** Paint hair at (X, Y): over nothing, over hair, or (bangs) over the forehead; never over the eyes or clothes. */
+    private static void hair(Sprite o, int X, int Y, int c, boolean forehead) {
+        int old = o.get(X, Y);
+        if (old == 0 || golden(old) || forehead) o.set(X, Y, c);
+    }
+
+    /**
+     * One spike in the style of the reference: bright yellow, a lighter shine near the tip on the side the light comes
+     * from (upper right), a shaded half and a brown strand along its shaded edge that separates it from the next one.
+     */
+    private static void spike(Sprite o, int ox, int oy, int[] t, boolean forehead) {
+        boolean dark = t[6] == 1;
+        float bx = (t[2] + t[4]) / 2f, by = (t[3] + t[5]) / 2f, dx = t[0] - bx, dy = t[1] - by;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        dx /= len;
+        dy /= len;
+        float halfBase = (float) Math.hypot(t[2] - t[4], t[3] - t[5]) / 2f;
+        // which side of the axis faces the light (upper right)?
+        float nx = -dy, ny = dx, litSign = Math.signum(nx * 0.6f - ny * 0.8f + 0.0001f);
+        int minX = Math.min(t[0], Math.min(t[2], t[4])), maxX = Math.max(t[0], Math.max(t[2], t[4]));
+        int minY = Math.min(t[1], Math.min(t[3], t[5])), maxY = Math.max(t[1], Math.max(t[3], t[5]));
+        for (int y = minY; y <= maxY; y++)
+            for (int x = minX; x <= maxX; x++) {
+                if (!inTri(x + 0.5f, y + 0.5f, t)) continue;
+                int X = ox + x, Y = oy + y;
+                if (forehead && y > 7) continue;
+                float px = x + 0.5f - bx, py = y + 0.5f - by;
+                float along = (px * dx + py * dy) / len; // 0 base .. 1 tip
+                float side = (px * nx + py * ny) * litSign; // + toward the light
+                float width = Math.max(0.6f, halfBase * (1 - along));
+                float k = side / width; // -1 shaded edge .. +1 lit edge
+                int c;
+                if (k < -0.6f) c = G_DEEP; // a dark line along the shaded edge: spikes stand apart, as in the drawing
+                else if (k < -0.2f) c = G_STRAND;
+                else if (k < 0.15f) c = dark ? G_STRAND : G_SHADE;
+                else if (k > 0.45f && along > 0.35f) c = dark ? G_SHADE : G_SHINE;
+                else c = dark ? G_SHADE : along > 0.6f ? G_BRIGHT : G_BODY;
+                hair(o, X, Y, c, forehead);
             }
-        // the top of the hair, column by column
-        int top = H, x0 = W, x1 = -1;
-        for (int y = 0; y < H; y++)
-            for (int x = 0; x < W; x++)
-                if (hair[y * W + x]) {
-                    top = Math.min(top, y);
-                    x0 = Math.min(x0, x);
-                    x1 = Math.max(x1, x);
-                }
-        if (x1 < 0) return o;
-        boolean[] spike = new boolean[W * H];
-        int mid = (x0 + x1) / 2, k = 0;
-        for (int cx = x0 + 1; cx <= x1 - 1; cx += 3, k++) {
-            int ht = up - 1 - (k % 3 == 1 ? 0 : k % 3 == 0 ? 2 : 3);
-            if (Math.abs(cx - mid) > (x1 - x0) / 2 - 1) ht -= 2;
-            int lean = cx < mid - 1 ? -1 : cx > mid + 1 ? 1 : 0;
-            int base = top + 2;
-            for (int y = base; y >= base - ht; y--) {
-                float f = (base - y) / (float) Math.max(1, ht);
-                int hw = Math.round(2 * (1 - f));
-                int sx = cx + Math.round(lean * f * 2);
-                for (int x = sx - hw; x <= sx + hw; x++) {
-                    if (x < 0 || x >= W || y < 0) continue;
-                    if (o.get(x, y) != 0 && !hair[y * W + x]) continue; // don't paint over the face
-                    o.set(x, y, x < sx ? light : gold);
-                    spike[y * W + x] = true;
-                }
-            }
-        }
-        // outline the new spikes
-        int out = 0xFF1A0F10;
-        for (int y = 0; y < H; y++)
-            for (int x = 0; x < W; x++) {
-                if (o.get(x, y) != 0) continue;
-                boolean near = false;
-                for (int d = 0; d < 4 && !near; d++) {
-                    int xx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), yy = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
-                    if (xx >= 0 && yy >= 0 && xx < W && yy < H && spike[yy * W + xx]) near = true;
-                }
-                if (near) o.set(x, y, out);
+    }
+
+    /** Mattia's look with the hair taken away (a golden base under the new hair), golden brows, green-blue eyes. */
+    static Look superSaiyanLook(Look l) {
+        Look a = new Look();
+        a.skin = l.skin;
+        a.skinSh = l.skinSh;
+        a.shoe = l.shoe;
+        a.sole = l.sole;
+        a.outline = l.outline;
+        a.trim = l.trim;
+        a.style = l.style;
+        a.jacket = l.jacket;
+        a.jacketSh = l.jacketSh;
+        a.jacketLt = l.jacketLt;
+        a.yoke = l.yoke;
+        a.yokeSh = l.yokeSh;
+        a.pants = l.pants;
+        a.pantsSh = l.pantsSh;
+        a.headSide = goldHead(l.headSide);
+        a.headFront = goldHead(l.headFront);
+        a.headBack = goldHead(l.headBack);
+        return a;
+    }
+
+    private static Sprite goldHead(Sprite h) {
+        Sprite o = new Sprite(h.w, h.h);
+        for (int y = 0; y < h.h; y++)
+            for (int x = 0; x < h.w; x++) {
+                int c = h.get(x, y);
+                if (isHair(c)) c = G_SHADE;
+                else if (c == 0xFF2A170E) c = SSJ_EYES;
+                else if (c == 0xFF1E110A) c = SSJ_BROWS;
+                o.set(x, y, c);
             }
         return o;
     }
 
+    /**
+     * Mattia's transformation: a frame of the golden look (without its outline) on a bigger canvas, the new hair
+     * painted over the whole old hairdo, then one outline around everything (no black lines left inside the hair).
+     * {@code front}: seen from the front; {@code back}: from behind (all hair, no bangs).
+     */
+    static Sprite superSaiyan(Sprite raw, boolean front, boolean back, int outline) {
+        int W = raw.w + SSJ_SIDE * 2, H = raw.h + SSJ_TOP;
+        Sprite o = new Sprite(W, H);
+        int hx = Integer.MAX_VALUE, hy = Integer.MAX_VALUE;
+        for (int y = 0; y < raw.h; y++)
+            for (int x = 0; x < raw.w; x++) {
+                int c = raw.get(x, y);
+                if (c == G_SHADE) {
+                    hx = Math.min(hx, x);
+                    hy = Math.min(hy, y);
+                }
+                o.set(x + SSJ_SIDE, y + SSJ_TOP, c);
+            }
+        if (hx != Integer.MAX_VALUE) {
+            int ox = hx + SSJ_SIDE, oy = hy + SSJ_TOP;
+            boolean fr = front || back;
+            // the mass of hair over the head (and, from the side, down the back of the head to the neck)
+            float mcx = fr ? 6.5f : 5.5f;
+            for (int y = -5; y <= 12; y++)
+                for (int x = -6; x <= 19; x++) {
+                    float ex = (x + 0.5f - mcx) / (fr ? 9.5f : 9f), ey = (y + 0.5f - 1.5f) / 5.5f;
+                    boolean in = ex * ex + ey * ey <= 1;
+                    float bx = (x + 0.5f - (fr ? 6.5f : 1.5f)) / (fr ? (back ? 8f : 0.1f) : 4.5f), byy = (y + 0.5f - 5.5f) / 7f;
+                    boolean backIn = (!fr || back) && bx * bx + byy * byy <= 1;
+                    if (!in && !backIn) continue;
+                    float lit = ((x - mcx) * 0.6f - (y - 1.5f) * 0.8f) / 8f;
+                    int c = backIn && !in ? (x < 0 ? G_STRAND : G_SHADE) : lit > 0.35f ? G_BRIGHT : lit > -0.15f ? G_BODY : lit > -0.55f ? G_SHADE : G_STRAND;
+                    hair(o, ox + x, oy + y, c, false);
+                }
+            for (int[] t : fr ? SPIKES_FRONT : SPIKES_SIDE) spike(o, ox, oy, t, false);
+            if (!back) for (int[] t : front ? BANGS_FRONT : BANGS_SIDE) spike(o, ox, oy, t, true);
+        }
+        return o.outlined(outline);
+    }
+
+    /** The small face for the HUD, golden (the hair recoloured, a few short spikes). */
+    static Sprite superSaiyanIcon(Sprite s) {
+        int up = 4, pad = 2, W = s.w + pad * 2, H = s.h + up;
+        Sprite o = new Sprite(W, H);
+        int top = H;
+        for (int y = 0; y < s.h; y++)
+            for (int x = 0; x < s.w; x++) {
+                int c = s.get(x, y), n = c;
+                if (c == 0xFF2B1A12) n = G_BODY;
+                else if (c == 0xFF573829) n = G_BRIGHT;
+                else if (c == 0xFF1C110B) n = G_SHADE;
+                else if (c == 0xFF2A170E) n = SSJ_EYES;
+                else if (c == 0xFF1E110A) n = SSJ_BROWS;
+                o.set(x + pad, y + up, n);
+                if (n != c && n != SSJ_EYES && n != SSJ_BROWS) top = Math.min(top, y + up);
+            }
+        for (int k = 0; k < 5; k++) { // short spikes on top
+            int cx = pad + 2 + k * 3;
+            for (int y = 0; y < up + 1; y++) {
+                int hw = y / 2;
+                for (int x = -hw; x <= hw; x++) if (o.get(cx + x, top - up + y) == 0) o.set(cx + x, top - up + y, y < 2 ? G_BRIGHT : G_BODY);
+            }
+        }
+        return o.outlined(HAIR_OUT);
+    }
+
+    /** Flames of the aura: frames of a tall fire around the hero, white in the middle, orange at the edges. */
+    static Sprite[] aura(int w, int h, int frames) {
+        Sprite[] out = new Sprite[frames];
+        for (int f = 0; f < frames; f++) {
+            boolean[] m = new boolean[w * h];
+            for (int x = 0; x < w; x++) {
+                float dx = (x - w / 2f + 0.5f) / (w / 2f - 2);
+                if (Math.abs(dx) >= 1) continue;
+                float dome = (float) Math.sqrt(1 - dx * dx);
+                float bodyTop = h - 5 - h * 0.5f * dome;
+                int period = 7;
+                float ph = ((x + f * 2 + (Math.abs(dx) < 0.5f ? 0 : f)) % period) / (float) period;
+                float tri = 1 - Math.abs(2 * ph - 1);
+                int tooth = (x + f * 2) / period;
+                float jitter = 0.55f + 0.45f * Theme.rnd(tooth, f, 77);
+                float amp = (7 + 16 * (1 - dx * dx)) * jitter;
+                int top = (int) (bodyTop - tri * amp);
+                int bottom = h - 3 - (int) (5 * dx * dx);
+                for (int y = Math.max(0, top); y <= bottom && y < h; y++) m[y * w + x] = true;
+            }
+            // distance from the edge (to colour the layers of fire)
+            int[] d = new int[w * h];
+            for (int i = 0; i < w * h; i++) d[i] = m[i] ? 99 : 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < w * h; k++) {
+                    int i = pass == 0 ? k : w * h - 1 - k, x = i % w, y = i / w;
+                    if (d[i] == 0) continue;
+                    int best = d[i];
+                    int[][] nb = pass == 0 ? new int[][]{{-1, 0}, {0, -1}} : new int[][]{{1, 0}, {0, 1}};
+                    for (int[] n : nb) {
+                        int xx = x + n[0], yy = y + n[1];
+                        int v = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : d[yy * w + xx];
+                        best = Math.min(best, v + 1);
+                    }
+                    d[i] = best;
+                }
+            Sprite s = new Sprite(w, h);
+            for (int i = 0; i < w * h; i++) {
+                if (!m[i]) continue;
+                int x = i % w, y = i / w, k = d[i];
+                float cx = (x - w / 2f) / (w / 2f), cy = (y - (h - 14)) / (h * 0.45f);
+                boolean core = cx * cx + cy * cy < 0.18f;
+                int c, a;
+                if (k <= 1) { c = 0xFFFF7A0A; a = 235; }
+                else if (k <= 3) { c = 0xFFFFB21A; a = 225; }
+                else if (k <= 6) { c = 0xFFFFE04A; a = 230; }
+                else { c = core ? 0xFFFFFFFF : 0xFFFFF8DC; a = core ? 245 : 235; }
+                s.set(x, y, (a << 24) | (c & 0xFFFFFF));
+            }
+            out[f] = s;
+        }
+        return out;
+    }
+
     public static Sprite[] frames(Look l) {
+        Sprite[] f = framesRaw(l);
+        for (int i = 0; i < FRAMES; i++) f[i] = f[i].outlined(l.outline);
+        return f;
+    }
+
+    /** The frames before the outline is drawn around them. */
+    static Sprite[] framesRaw(Look l) {
         Sprite[] f = new Sprite[FRAMES];
         f[IDLE0] = side(l, 0, 0, 1, 0, -1, 0, 8, -8, 0);
         f[IDLE1] = side(l, 1, 0, 1, 0, -1, 0, 8, -8, 0);
@@ -678,7 +871,6 @@ public final class HeroArt {
         f[DEAD] = front(l, false, 140, 140, 1, true);
         f[TUCK] = side(l, 1, 0, 3, 4, 0, 4, 110, 70, 0);
         f[CROUCH] = side(l, 3, 0, 3, 0, -2, 0, 40, -20, 0);
-        for (int i = 0; i < FRAMES; i++) f[i] = f[i].outlined(l.outline);
         return f;
     }
 

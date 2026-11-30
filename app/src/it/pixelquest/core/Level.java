@@ -1032,7 +1032,7 @@ public final class Level {
         me.render(g, cx, cy);
         if (fr.dying) return;
         int col = 0xFF4A9AFF;
-        int mx = Math.round(fr.cx()) - cx, my = Math.round(fr.y) - cy - 6;
+        int mx = Math.round(fr.cx()) - cx, my = Math.round(fr.y) - cy - 6 - (fr.superSaiyan() ? 13 : 0);
         g.textC("AMICO", mx, my - 8, col, 0xFF000000, 1);
         // the friend out of sight: a bubble with the face on the edge of the screen
         boolean offL = fr.right() < cx, offR = fr.x > cx + g.w, offU = fr.bottom() < cy, offD = fr.y > cy + g.h;

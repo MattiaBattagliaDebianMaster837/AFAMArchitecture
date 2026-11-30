@@ -49,23 +49,37 @@ public final class Hero {
         return altFrames[alt];
     }
 
-    /** Super Saiyan frames (Mattia's special): extra pixels on top for the spiky hair. */
-    public static final int SSJ_UP = 8;
+    /** Super Saiyan frames (Mattia's special): extra pixels on top and at the sides for the big hair. */
+    public static final int SSJ_UP = HeroArt.SSJ_TOP;
     private final Sprite[][] ssjFrames = new Sprite[3][];
     private final Sprite[] ssjIcon = new Sprite[3];
+    private static Sprite[] auraBig, auraSmall;
 
     public Sprite[] ssjFrames(int alt) {
         if (ssjFrames[alt] == null) {
-            Sprite[] f = frames(alt), o = new Sprite[f.length];
-            for (int i = 0; i < f.length; i++) o[i] = HeroArt.superSaiyan(f[i], SSJ_UP);
+            HeroArt.Look gl = HeroArt.superSaiyanLook(alt > 0 ? HeroArt.alt(look, alt) : look);
+            Sprite[] f = HeroArt.framesRaw(gl), o = new Sprite[f.length];
+            for (int i = 0; i < f.length; i++) {
+                boolean front = i == HeroArt.FRONT || i == HeroArt.VICTORY || i == HeroArt.DEAD;
+                o[i] = HeroArt.superSaiyan(f[i], front, i == HeroArt.BACK, gl.outline);
+            }
             ssjFrames[alt] = o;
         }
         return ssjFrames[alt];
     }
 
     public Sprite ssjIcon(int alt) {
-        if (ssjIcon[alt] == null) ssjIcon[alt] = HeroArt.superSaiyan(icon(alt), 4);
+        if (ssjIcon[alt] == null) ssjIcon[alt] = HeroArt.superSaiyanIcon(icon(alt));
         return ssjIcon[alt];
+    }
+
+    /** The flaming aura of the transformation: big while charging and firing, smaller afterwards. */
+    public static Sprite[] aura(boolean big) {
+        if (auraBig == null) {
+            auraBig = HeroArt.aura(60, 84, 4);
+            auraSmall = HeroArt.aura(42, 52, 4);
+        }
+        return big ? auraBig : auraSmall;
     }
 
     public Sprite icon(int alt) {
