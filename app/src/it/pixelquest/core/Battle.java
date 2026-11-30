@@ -17,8 +17,8 @@ public final class Battle {
     public static final int COUNTDOWN = 180;
     // damage (percent) and base knockback of the attacks
     static final float PUNCH_PCT = 9, PUNCH_KB = 3.2f, BAT_PCT = 9, BAT_KB = 3.2f;
-    /** Mattia's Kamehameha: from far away, after a charge you can see coming */
-    static final float SUPER_PCT = 18, SUPER_KB = 4.6f;
+    /** Mattia as a Super Saiyan: his punch (instead of 9%) */
+    static final float SSJ_PCT = 16, SSJ_KB = 4.2f;
     /**
      * Andrea Di Giorgio's tail: a whip that can't grab hits like a light attack; a grab holds the rival for a
      * while: punches (C) and a throw (B) at the end. The held rival gets free sooner by pressing buttons.
@@ -458,7 +458,8 @@ public final class Battle {
         }
         boolean fromAbove = a.vy > 0 && a.prevBottom <= b.y + 6;
         if (fromAbove && b.invuln == 0) {
-            b.battleHit(a.spinning ? 7 : 5, 1.6f, a.cx(), a, Combat.NONE);
+            float k = a.superSaiyan() ? 2 : 1; // the Super Saiyan stomps twice as hard
+            b.battleHit((a.spinning ? 7 : 5) * k, 1.6f * (a.superSaiyan() ? 1.4f : 1), a.cx(), a, Combat.NONE);
             Input in = inputs[ai] != null ? inputs[ai] : Player.NO_INPUT;
             a.y = b.y - a.h;
             a.bounce(in.a || in.b);
@@ -567,11 +568,11 @@ public final class Battle {
         Sfx.play(Sfx.BOSSDIE);
         if (f.carrying != null) f.carrying = null;
         f.tailShell = null;
+        f.tailHeld = null;
         if (f.holding != null) f.releaseHold();
         if (f.heldBy != null) f.heldBy.releaseHold();
         f.power = Combat.NONE;
         f.specialT = 0;
-        f.ssjT = 0;
         f.starT = 0;
         f.frozenT = 0;
         f.hurtT = 0;
@@ -867,7 +868,7 @@ public final class Battle {
             int col = SLOT_COLORS[f.slot % SLOT_COLORS.length];
             int mx = Math.round(f.cx()) - cx, my = Math.round(f.y) - cy - 12 - (f.superSaiyan() ? Hero.SSJ_UP : 0); // above the golden hair
             String tag = f.cpu ? "CPU" : i == localIdx ? "TU" : "AMICO";
-            if (!f.kamehameha()) g.textC(tag, mx, my - 8, col, 0xFF000000, 1); // while charging: KA ME HA ME HA instead
+            g.textC(tag, mx, my - 8, col, 0xFF000000, 1);
             g.fill(mx - 2, my, 5, 1, col);
             g.fill(mx - 1, my + 1, 3, 1, col);
             g.pset(mx, my + 2, col);
@@ -881,6 +882,28 @@ public final class Battle {
                 Sprite ic = f.icon();
                 g.blit(ic, bx - ic.w / 2, by - ic.h / 2);
             }
+        }
+    }
+
+    private static Sprite[] chargeOff = new Sprite[3];
+
+    /**
+     * Under this phone's slot, as in the story: the shots ready (Giuseppe's bullets, Francesco's coins, Paolo's balls)
+     * and the bar of the reload (also for Andrea's bat and the other cooldowns): when it is gone, C is ready again.
+     */
+    private void abilityBar(Gfx g, Player f, int bx, int by) {
+        if (f.maxCharges > 0) {
+            int k = f.hero.ability_ == Hero.GUN ? 0 : f.hero.ability_ == Hero.COIN ? 1 : 2;
+            Sprite on = k == 0 ? Art.hudBullet : k == 1 ? Art.coinShot : Art.soccer;
+            if (chargeOff[k] == null) chargeOff[k] = on.silhouette(0xFF4A4A5A);
+            for (int i = 0; i < f.maxCharges; i++) g.blit(i < f.charges ? on : chargeOff[k], bx + i * 11, by);
+            bx += f.maxCharges * 11 + 2;
+        }
+        float rf = f.reloadFrac();
+        if (rf > 0) {
+            g.fill(bx, by + 2, 32, 6, 0xFF000000);
+            g.fill(bx + 1, by + 3, 30, 4, 0xFF303048);
+            g.fill(bx + 1, by + 3, (int) (30 * (1 - rf)), 4, 0xFFFFD040);
         }
     }
 
@@ -910,6 +933,7 @@ public final class Battle {
                 int bw = sw - 6, fw = (int) (bw * Math.min(1f, f.energy / Player.ENERGY_MAX));
                 g.fill(sx + 3, 33, bw, 2, 0xFF2A2440);
                 g.fill(sx + 3, 33, fw, 2, f.energy >= Player.ENERGY_MAX && (t / 6) % 2 == 0 ? 0xFFFFFFFF : 0xFFFFC030);
+                if (!f.out) abilityBar(g, f, sx + 3, 38);
             }
         }
         if (countdown()) {

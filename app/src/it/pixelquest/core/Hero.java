@@ -77,7 +77,7 @@ public final class Hero {
         return ssjIcon[alt];
     }
 
-    /** The flaming aura around Mattia while he charges and fires the Kamehameha. */
+    /** The flaming aura around Mattia as he becomes a Super Saiyan. */
     public static Sprite[] aura() {
         if (aura == null) aura = HeroArt.aura(60, 84, 4);
         return aura;
@@ -104,7 +104,7 @@ public final class Hero {
         ALL = new Hero[]{
                 new Hero(0, "MATTIA BATTAGLIA", PUNCH, "PUGNO",
                         "STENDE I NEMICI, SPACCA I\nMATTONI, RESPINGE I COLPI.",
-                        "KAMEHAMEHA", "DIVENTA SUPER SAIYAN E SPARA\nUN'ONDA DI ENERGIA A DISTANZA.",
+                        "SUPER SAIYAN", "8 SECONDI PI\u00d9 FORTE E VELOCE:\nSALTA PI\u00d9 IN ALTO E DUE VOLTE.",
                         new String[]{"DOPPIO PUGNO", "PUGNO RAPIDO"},
                         new String[]{"DUE PUGNI DI FILA", "RICARICA RAPIDA, PIÙ LUNGO"},
                         1.6f, 3.05f, 5.15f, 5, 3, 4, HeroArt.mattia()),

@@ -308,13 +308,9 @@ public final class Uni {
                         drop();
                         break;
                     }
-                    if (p.hang != 0) {
-                        x = p.cx() - w / 2f;
-                        y = p.y - 4;
-                    } else {
-                        x = p.cx() - p.facing * 12 - w / 2f;
-                        y = p.bottom() - 27;
-                    }
+                    float[] at = p.tailSpot(w, h);
+                    x = at[0];
+                    y = at[1];
                     break;
                 }
                 default: { // MOVING

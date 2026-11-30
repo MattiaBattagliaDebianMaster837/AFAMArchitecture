@@ -1,18 +1,24 @@
 package it.pixelquest.core;
 
-/** Mattia's special: Super Saiyan + Kamehameha, in battle and in the story (screenshots and what it hits). */
+/**
+ * Mattia's special: Super Saiyan for 8 seconds. Measures the punch in battle (normal and golden), the height of a jump,
+ * the running speed, the double jump, how long it lasts, and the punches in the story (a stone golem, a boss).
+ */
 public final class KameCheck {
     public interface Shot {
         void save(String name);
     }
 
-    static void press(Input in, boolean s) {
+    static void keys(Input in, float ax, boolean a, boolean b, boolean c, boolean s) {
+        in.keyAx = ax;
+        in.keyA = a;
+        in.keyB = b;
+        in.keyC = c;
         in.keyS = s;
         in.latch(null);
     }
 
-    public static void run(Game g, Shot shot) {
-        // ---- battle: Mattia vs Giuseppe, the rival far away on the same floor
+    static Battle battle(Game g) {
         Battle.Config c = new Battle.Config();
         c.hero = 0;
         c.rivals[1] = true;
@@ -20,104 +26,124 @@ public final class KameCheck {
         c.seed = 3;
         Battle b = new Battle(g, c);
         g.level = b.level;
-        Player me = b.fighters.get(0), foe = b.fighters.get(1);
+        Input none = new Input();
+        for (int i = 0; i < Battle.COUNTDOWN + 30; i++) b.update(new Input[]{none});
+        return b;
+    }
+
+    /** Damage of one punch on a still rival right in front. */
+    static float punch(Battle b, Player me, Player foe) {
         Input in = new Input();
-        for (int i = 0; i < Battle.COUNTDOWN + 30; i++) b.update(in);
-        foe.frozenT = 9999;
-        me.x = 120;
+        me.x = 200;
         me.facing = 1;
-        foe.x = 320;
+        foe.x = 214;
         foe.y = me.y;
-        me.energy = Player.ENERGY_MAX;
-        float before = foe.dmg;
-        press(in, true);
-        b.update(in);
-        press(in, false);
-        int[] at = {18, 44, 60, 130, 400};
-        int k = 0;
-        float hitPct = 0, flew = 0, x0 = me.x, walkedCharging = 0, walkedFiring = 0, handGap = 99;
-        boolean facedBeam = true, goldAfter = false;
-        for (int f = 1; f <= 400; f++) {
-            foe.frozenT = f < 40 ? 9999 : 0; // still while Mattia charges, then free to fight back
-            // he walks forward while charging, then backs off while firing (still facing the beam)
-            in.keyAx = f < 25 ? 1 : f >= 45 && f < 80 ? -1 : 0;
-            in.latch(null);
-            float bx = me.x;
-            b.update(in);
-            if (f < 36) walkedCharging += me.x - bx;
-            else if (f < 90) walkedFiring += me.x - bx;
-            if (f >= 45 && f < 80) {
-                facedBeam &= me.facing == 1;
-                for (Entity e : b.level.ents)
-                    if (e instanceof Combat.Kamehameha && !e.dead) handGap = Math.min(handGap, Math.abs(((Combat.Kamehameha) e).ox - (me.cx() + 9)));
-            }
-            if (f == 95) goldAfter = me.superSaiyan();
-            if (System.getenv("KDBG") != null && f % 20 == 0) System.out.println(f + " me spT=" + me.specialT + " ssj=" + me.ssjT + " x=" + me.x + " facing=" + me.facing + " foe x=" + foe.x + " dmg=" + foe.dmg);
-            if (foe.koT == 0 && !foe.out) {
-                hitPct = Math.max(hitPct, foe.dmg - before);
-                flew = Math.max(flew, foe.x - 320);
-            }
-            if (k < at.length && f == at[k]) {
-                b.level.render(g.gfx);
-                b.level.renderHud(g.gfx);
-                shot.save("kame_battle_" + k);
-                k++;
-            }
+        foe.invuln = 0;
+        foe.frozenT = 999;
+        float d0 = foe.dmg;
+        keys(in, 0, false, false, true, false);
+        b.update(new Input[]{in});
+        for (int i = 0; i < 20; i++) {
+            keys(in, 0, false, false, false, false);
+            b.update(new Input[]{in});
         }
-        System.out.println(String.format("battle: rival hit for %.0f%%, pushed %.0f px, KO: %b; walked %.0f px charging, %.0f px firing (facing the beam: %b, beam %s his hands); golden after the beam: %b",
-                hitPct, flew, foe.falls > 0, walkedCharging, walkedFiring, facedBeam, handGap < 0.5f ? "in" : "NOT in (" + handGap + ")", goldAfter));
-        in.keyAx = 0;
-        in.latch(null);
-        me.x = x0;
-        me.vx = 0;
-        System.out.println("golden 10 s later: " + afterTen(b, me, in));
-        // ---- story: level 1-1, Mattia facing a row of enemies and bricks
+        return foe.dmg - d0;
+    }
+
+    /** Highest jump (pixels above the floor) holding A, and running speed. */
+    static float[] moves(Battle b, Player me, boolean doubleJump) {
+        Input in = new Input();
+        me.x = 120;
+        float floor = me.bottom(), top = floor, speed = 0;
+        for (int i = 0; i < 90; i++) {
+            boolean a = i < 30 || (doubleJump && i >= 34 && i < 60);
+            if (doubleJump && i == 32) a = false; // let go, then A again in mid air
+            keys(in, 0, a, false, false, false);
+            b.update(new Input[]{in});
+            top = Math.min(top, me.bottom());
+        }
+        for (int i = 0; i < 40; i++) {
+            keys(in, 1, false, false, false, false);
+            b.update(new Input[]{in});
+            speed = Math.max(speed, Math.abs(me.vx));
+        }
+        return new float[]{floor - top, speed};
+    }
+
+    public static void run(Game g, Shot shot) {
+        // ---- battle
+        Battle b = battle(g);
+        Player me = b.fighters.get(0), foe = b.fighters.get(1);
+        float pNormal = punch(b, me, foe);
+        float[] mNormal = moves(b, me, false);
+        Input in = new Input();
+        me.energy = Player.ENERGY_MAX;
+        keys(in, 0, false, false, false, true);
+        b.update(new Input[]{in});
+        boolean gold = me.superSaiyan();
+        b.level.render(g.gfx);
+        b.level.renderHud(g.gfx);
+        shot.save("ssj_battle");
+        float pGold = punch(b, me, foe);
+        float[] mGold = moves(b, me, false);
+        float[] mDouble = moves(b, me, true);
+        int left = me.specialT;
+        for (int i = 0; i < left + 5; i++) {
+            keys(in, 0, false, false, false, false);
+            b.update(new Input[]{in});
+        }
+        System.out.println(String.format("battle punch: %.0f%% normal, %.0f%% Super Saiyan", pNormal, pGold));
+        System.out.println(String.format("jump: %.0f px normal, %.0f px Super Saiyan, %.0f px with the double jump; run %.2f -> %.2f px/frame",
+                mNormal[0], mGold[0], mDouble[0], mNormal[1], mGold[1]));
+        System.out.println("golden at once: " + gold + ", still golden after 8 s: " + me.superSaiyan());
+        // ---- story: a stone golem (3 hits) and a boss
         g.save.hero = 0;
         Level L = new Level(g, Levels.get(0), false);
         g.level = L;
-        g.screen = Game.PLAY;
         Player p = L.player;
         Input none = new Input();
-        for (int i = 0; i < 30; i++) L.update(none);
-        int enemies0 = 0;
-        for (Entity e : L.ents) if (e instanceof Ents.Enemy && !e.dead) enemies0++;
-        // stand at the start, enemies of the first screen ahead
-        p.energy = Player.ENERGY_MAX;
+        for (int i = 0; i < 20; i++) L.update(none);
+        Ents.Golem gol = new Ents.Golem(p.x + 18, p.y + 6);
+        L.spawn(gol);
         p.facing = 1;
-        press(none, true);
+        p.energy = Player.ENERGY_MAX;
+        keys(none, 0, false, false, false, true);
         L.update(none);
-        press(none, false);
-        int kills = 0;
-        for (int f = 0; f < 120; f++) {
+        for (int i = 0; i < 5; i++) {
+            keys(none, 0, false, false, false, false);
             L.update(none);
-            if (f == 50) {
-                L.render(g.gfx);
-                L.renderHud(g.gfx);
-                shot.save("kame_story");
-            }
         }
-        int enemies1 = 0;
-        for (Entity e : L.ents) if (e instanceof Ents.Enemy && !e.dead) enemies1++;
-        System.out.println("story: enemies on the level before " + enemies0 + ", after the Kamehameha " + enemies1);
-        // ---- boss: damage
+        keys(none, 0, false, false, true, false);
+        L.update(none);
+        for (int i = 0; i < 20; i++) {
+            keys(none, 0, false, false, false, false);
+            L.update(none);
+        }
+        System.out.println("story: a stone golem after one golden punch: " + (gol.dead || gol.hp <= 0 ? "defeated" : "hp " + gol.hp));
         Level B = new Level(g, Levels.get(3), false);
         g.level = B;
         Player q = B.player;
         q.x = (B.arenaCol + 4) * Level.T;
         for (int i = 0; i < 200; i++) B.update(none);
-        q.facing = B.bossEnt.cx() > q.cx() ? 1 : -1;
-        q.y = B.bossEnt.y + B.bossEnt.h - q.h;
-        int hp0 = B.bossEnt.hp;
+        Bosses.Boss boss = B.bossEnt;
         q.energy = Player.ENERGY_MAX;
-        press(none, true);
+        keys(none, 0, false, false, false, true);
         B.update(none);
-        press(none, false);
-        for (int i = 0; i < 100; i++) B.update(none);
-        System.out.println("boss " + B.bossEnt.name + ": hp " + hp0 + " -> " + B.bossEnt.hp);
-    }
-
-    static boolean afterTen(Battle b, Player me, Input in) {
-        for (int f = 0; f < 600; f++) b.update(in);
-        return me.superSaiyan();
+        keys(none, 0, false, false, false, false);
+        q.x = boss.x - q.w - 4;
+        q.y = boss.bottom() - q.h;
+        q.facing = 1;
+        boss.inv = 0;
+        int hp0 = boss.hp;
+        keys(none, 0, false, false, true, false);
+        B.update(none);
+        for (int i = 0; i < 20; i++) { // stay right next to it while the punch lands
+            q.x = boss.facing > 0 ? boss.right() + 2 : boss.x - q.w - 2;
+            q.facing = boss.facing > 0 ? -1 : 1;
+            q.y = boss.bottom() - q.h;
+            keys(none, 0, false, false, false, false);
+            B.update(none);
+        }
+        System.out.println("boss " + boss.name + ": one golden punch " + hp0 + " -> " + boss.hp);
     }
 }

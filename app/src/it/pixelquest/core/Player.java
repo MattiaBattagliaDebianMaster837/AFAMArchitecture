@@ -41,14 +41,20 @@ public final class Player extends Entity {
     public Uni.Shell carrying;
     /** Andrea Di Giorgio: a second shell, held by his tail (thrown with C when his hands are free) */
     public Uni.Shell tailShell;
+    /** Andrea Di Giorgio: an enemy or an enemy shot caught by the tail (out of the level until he throws it with C) */
+    public Entity tailHeld;
     // special
     public float energy;
     public int specialT;
-    /** Mattia: frames of golden hair left after the Kamehameha (only a look), and where he fires */
-    public int ssjT;
-    int kameDir = 1;
+    /** Mattia's special: the jumps left in mid air (the Super Saiyan has a double jump) */
+    int airJumps;
     /** Mattia's special: charge ("KA-ME-HA-ME-HA"), then the beam; 10 more seconds of golden hair afterwards */
-    static final int KAME_CHARGE = 36, KAME_FIRE = Combat.Kamehameha.LIFE, SSJ_AFTER = 600;
+    /**
+     * Mattia's special: Super Saiyan for 8 seconds. Punches 3 times as strong (twice on bosses), stomps twice, higher
+     * jumps, faster, a double jump (a triple one in battle, with the spin of B). A burst of flames as he transforms.
+     */
+    static final int SSJ_T = 480, SSJ_AURA = 40;
+    static final float SSJ_RUN = 1.25f, SSJ_JUMP = 1.15f;
 
     // ---- Andrea Di Giorgio's monkey tail
     /** hanging by the tail: 0 = no, 1 = from a bar (moves along it), 2 = from a hook (swings) */
@@ -183,10 +189,7 @@ public final class Player extends Entity {
         if (comboTimer > 0 && --comboTimer == 0) comboUsed = 0;
         rechargeTick();
         specialTick();
-        if (specialT == 0 && ssjT > 0) ssjT--;
-        // charging and firing the Kamehameha he walks and jumps (no running, no spins, no punches): while charging he
-        // can still turn round to aim, while firing he keeps facing the beam, which follows his hands
-        boolean kame = kamehameha();
+        boolean ssj = superSaiyan();
         if (heldBy != null && heldTick(in)) { // held in a tail: only struggling
             animate();
             return;
@@ -223,7 +226,7 @@ public final class Player extends Entity {
         }
 
         int dir = in.dir();
-        boolean runHeld = in.runHeld() && !kame;
+        boolean runHeld = in.runHeld();
         if (autoWalk) { // the walk after the level is won: it stops at an edge (a sea, a fryer, a pit)
             float fx = right() + 2;
             dir = !onGround || L.solidAt(fx, bottom() + 2) ? 1 : 0;
@@ -234,7 +237,7 @@ public final class Player extends Entity {
 
         boolean onIce = onGround && groundT == Level.ICE;
         // ---------------------------------------------------------- horizontal
-        float max = runHeld ? hero.run : hero.walk;
+        float max = (runHeld ? hero.run : hero.walk) * (ssj ? SSJ_RUN : 1);
         running = runHeld && dir != 0;
         skidding = false;
         float acc;
@@ -277,11 +280,14 @@ public final class Player extends Entity {
         } else if (coyote > 0) coyote--;
         boolean canGroundJump = onGround || coyote > 0;
         if (onGround) airSpins = 1;
+        if (onGround || wallSliding) airJumps = 1;
         if (jumpBuf > 0 && canGroundJump) doJump(false);
-        else if (spinBuf > 0 && canGroundJump) doJump(!kame);
+        else if (spinBuf > 0 && canGroundJump) doJump(true);
+        // Super Saiyan: A in mid air is a second jump
+        else if (ssj && in.aP && !onGround && wallDir == 0 && airJumps > 0) airJump();
         // battle: B in mid air (also sliding down the side of the arena) is the recovery spin, up along the wall
         else if (L.battle != null && spinBuf > 0 && jumpBuf == 0 && !onGround && airSpins > 0) airSpin(dir);
-        else if ((jumpBuf > 0 || spinBuf > 0) && !onGround && wallDir != 0) wallJump(spinBuf > 0 && jumpBuf == 0 && !kame);
+        else if ((jumpBuf > 0 || spinBuf > 0) && !onGround && wallDir != 0) wallJump(spinBuf > 0 && jumpBuf == 0);
         if (jumpBuf > 0) jumpBuf--;
         if (spinBuf > 0) spinBuf--;
 
@@ -377,7 +383,7 @@ public final class Player extends Entity {
         }
 
         // ------------------------------------------------------- ability (C)
-        if (in.cP && !autoWalk && !kame) useAbility();
+        if (in.cP && !autoWalk) useAbility();
         if (hero.ability_ == Hero.PUNCH && actT >= 5 && actT <= 14) punchHits();
         if (hero.ability_ == Hero.BAT && actT >= 6 && actT <= 14) batHits();
         if (hero.ability_ == Hero.TAIL && actT >= 4 && actT <= 11) whipHits();
@@ -389,11 +395,6 @@ public final class Player extends Entity {
         }
 
         if (y > L.th * Level.T + 24) die();
-        if (kame && kamehameha()) {
-            if (specialT > KAME_FIRE) kameDir = facing; // aiming
-            else facing = kameDir; // firing
-            spinning = flipping = false;
-        }
 
         animate();
     }
@@ -486,6 +487,10 @@ public final class Player extends Entity {
                     cd = 10;
                     return;
                 }
+                if (tailHeld != null) { // what the tail caught: thrown at the others
+                    throwHeld();
+                    return;
+                }
                 if (cd > 0) return;
                 whip();
                 break;
@@ -518,13 +523,15 @@ public final class Player extends Entity {
             if (e.dead || e.hitStamp == curPunch || !Combat.target(e)) continue;
             if (!e.overlaps(hx, hy, hw, hh)) continue;
             e.hitStamp = curPunch;
-            if (Combat.hit(L, e, 2, 1, power, PUNCH, false, cx())) {
+            boolean ssj = superSaiyan(); // Super Saiyan: 3 times as strong (twice on a boss)
+            if (Combat.hit(L, e, ssj ? 6 : 2, ssj ? 2 : 1, power, PUNCH, false, cx())) {
                 L.spawn(new Ents.Impact(facing > 0 ? hx + hw - 4 : hx + 4, hy + 6));
                 L.shake = Math.max(L.shake, 4);
                 Sfx.play(Sfx.HIT);
             }
         }
-        if (L.battle != null) L.battle.melee(this, hx, hy, hw, hh, curPunch, Battle.PUNCH_PCT, Battle.PUNCH_KB, power);
+        if (L.battle != null) L.battle.melee(this, hx, hy, hw, hh, curPunch, superSaiyan() ? Battle.SSJ_PCT : Battle.PUNCH_PCT,
+                superSaiyan() ? Battle.SSJ_KB : Battle.PUNCH_KB, power);
         int c = (int) Math.floor((facing > 0 ? hx + hw : hx) / Level.T);
         int r = (int) Math.floor((hy + hh / 2) / Level.T);
         byte tl = L.tile(c, r);
@@ -611,12 +618,10 @@ public final class Player extends Entity {
         L.bannerT = 70;
         Sfx.play(Sfx.POWER);
         switch (hero.ability_) {
-            case Hero.PUNCH: // Super Saiyan: golden hair, then the Kamehameha
-                actT = 0;
-                specialT = KAME_CHARGE + KAME_FIRE;
-                kameDir = facing;
-                carrying = null;
-                for (int k = 0; k < 10; k++) L.spawn(new Ents.Sparkle(x - 4 + (k * 7) % 18, y - 6 + (k * 5) % 26));
+            case Hero.PUNCH: // Super Saiyan: stronger, faster, higher jumps and a double jump for a while
+                specialT = SSJ_T;
+                airJumps = 1;
+                for (int k = 0; k < 12; k++) L.spawn(new Ents.Sparkle(x - 4 + (k * 7) % 18, y - 6 + (k * 5) % 26));
                 break;
             case Hero.TAIL: // the bucket of fried chicken
                 specialT = BUCKET_T;
@@ -642,36 +647,29 @@ public final class Player extends Entity {
         }
     }
 
-    /** Mattia is charging or firing the Kamehameha. */
-    boolean kamehameha() {
+    /** Mattia is a Super Saiyan (his special). */
+    public boolean superSaiyan() {
         return hero.ability_ == Hero.PUNCH && specialT > 0;
     }
 
-    /** Golden hair: during the Kamehameha and for 10 seconds after. */
-    public boolean superSaiyan() {
-        return hero.ability_ == Hero.PUNCH && (specialT > 0 || ssjT > 0);
+    /** Super Saiyan: a second jump in mid air, with a golden flash. */
+    private void airJump() {
+        airJumps--;
+        vy = -hero.jump * SSJ_JUMP * 0.95f;
+        jumpHoldMin = 5;
+        spinning = flipping = false;
+        chain = 0;
+        jumpBuf = 0;
+        for (int k = 0; k < 5; k++) L.spawn(new Combat.Ember(cx() - 6 + k * 3, bottom(), 0xFFFFE070));
+        Sfx.play(Sfx.JUMP2);
     }
 
     private void specialTick() {
         if (specialT <= 0) return;
         specialT--;
-        if (hero.ability_ == Hero.PUNCH) {
-            int done = KAME_CHARGE + KAME_FIRE - specialT;
-            if (done <= KAME_CHARGE && (done - 1) % 7 == 0 && done < 32) {
-                String[] syl = {"KA", "ME", "HA", "ME", "HA!"};
-                int i = (done - 1) / 7;
-                // one syllable after the other, in a row over his head: KA ME HA ME HA!
-                L.spawn(new Ents.FloatText(cx() + (i - 2) * 17, y - 38, syl[i], i == 4 ? 0xFFFFFFFF : 0xFFBFF0FF));
-                Sfx.play(Sfx.SELECT);
-            }
-            if (done < KAME_CHARGE && t % 3 == 0) L.spawn(new Combat.Ember(cx() - kameDir * 7, y + 11, 0xFFBFF0FF));
-            if (done == KAME_CHARGE) { // fire!
-                L.spawn(new Combat.Kamehameha(this, kameDir));
-                L.shake = Math.max(L.shake, 10);
-                Sfx.play(Sfx.CANNON);
-                Sfx.play(Sfx.BOSSHIT);
-            }
-            if (specialT == 0) ssjT = SSJ_AFTER;
+        if (hero.ability_ == Hero.PUNCH) { // golden sparks rising from the Super Saiyan
+            if (t % 5 == 0) L.spawn(new Combat.Ember(x + (t * 7) % w, y + 2 + (t * 3) % 18, 0xFFFFE070));
+            if (specialT == 60 && !cpu) L.spawn(new Ents.FloatText(cx(), y - 22, "SUPER SAIYAN: 1 SECONDO!", 0xFFFFE070));
             return;
         }
         if (hero.ability_ == Hero.TAIL) {
@@ -713,10 +711,11 @@ public final class Player extends Entity {
             if (chainWindow > 0 && Math.abs(vx) > hero.walk + 0.25f && chain < 2) chain++;
             else chain = 0;
         } else chain = 0;
-        float v = hero.jump + 0.55f * speedFrac;
+        float jmp = hero.jump * (superSaiyan() ? SSJ_JUMP : 1);
+        float v = jmp + 0.55f * speedFrac;
         if (chain == 1) v += 0.6f;
         if (chain == 2) v += 1.2f;
-        if (spin) v = hero.jump - 0.25f + 0.3f * speedFrac;
+        if (spin) v = jmp - 0.25f + 0.3f * speedFrac;
         vy = -v;
         onGround = false;
         coyote = 0;
@@ -731,7 +730,7 @@ public final class Player extends Entity {
     }
 
     private void wallJump(boolean spin) {
-        vy = -(hero.jump + 0.15f);
+        vy = -(hero.jump * (superSaiyan() ? SSJ_JUMP : 1) + 0.15f);
         vx = -wallDir * 2.7f;
         jumpHoldMin = 7;
         facing = -wallDir;
@@ -777,6 +776,49 @@ public final class Player extends Entity {
         if (power != Combat.NONE) shoot(Combat.PShot.orb(cx() + facing * 12, y + 10, facing, power));
     }
 
+    boolean tailEmpty() {
+        return tailShell == null && tailHeld == null;
+    }
+
+    /** Every enemy but a boss (also a frozen one, an egg, a chick) and every enemy shot can be caught by the tail. */
+    private static boolean tailCatches(Entity e) {
+        if (e.boss) return false;
+        if (e instanceof Ents.Enemy) return ((Ents.Enemy) e).ko == 0;
+        return e.projectile && (e instanceof Ents.Shot || e instanceof Uni.UShot);
+    }
+
+    /** Throw what the tail holds: an enemy flies spinning and knocks down the others, a shot flies back. */
+    private void throwHeld() {
+        Entity e = tailHeld;
+        tailHeld = null;
+        e.x = facing > 0 ? right() + 2 : x - e.w - 2;
+        e.y = y + 6;
+        e.dead = false;
+        if (e instanceof Ents.Enemy) {
+            Ents.Enemy en = (Ents.Enemy) e;
+            en.enemy = false;
+            en.frozen = 0;
+            L.onKill(en); // it counts as defeated (energy for the special)
+            en.dead = true;
+            Combat.PShot ps = Combat.PShot.batted(en, facing);
+            ps.vy = -0.6f; // thrown low and straight, at the others' height
+            ps.grv = 0.1f;
+            shoot(ps);
+        } else {
+            e.dead = true;
+            shoot(Combat.PShot.reflect(e, facing));
+        }
+        actT = 12;
+        cd = 10;
+        Sfx.play(Sfx.KICK);
+    }
+
+    /** Where the tail keeps what it caught: behind him, at the curl of the tail (by his hips when he hangs). */
+    float[] tailSpot(float bw, float bh) {
+        if (hang != 0) return new float[]{cx() - bw / 2f, y - 4};
+        return new float[]{cx() - facing * 12 - bw / 2f, bottom() - 27 - Math.max(0, bh - 9)};
+    }
+
     private void whipHits() {
         float hy = hang != 0 ? y + 12 : y + 6, hh = 10;
         float hx = facing > 0 ? cx() : cx() - WHIP;
@@ -785,6 +827,13 @@ public final class Player extends Entity {
             if (e.dead || e.hitStamp == curPunch || !Combat.target(e)) continue;
             if (!e.overlaps(hx, hy, WHIP, hh)) continue;
             e.hitStamp = curPunch;
+            if (tailEmpty() && tailCatches(e)) { // the tail catches it and keeps it
+                tailHeld = e;
+                e.dead = true;
+                Sfx.play(Sfx.SELECT);
+                L.spawn(new Ents.Sparkle(e.cx(), e.cy()));
+                continue;
+            }
             if (Combat.hit(L, e, 2, 1, power, PUNCH, false, cx())) {
                 L.spawn(new Ents.Impact(e.cx(), e.cy()));
                 L.shake = Math.max(L.shake, 4);
@@ -810,7 +859,7 @@ public final class Player extends Entity {
             if (e instanceof Uni.Shell) {
                 Uni.Shell sh = (Uni.Shell) e;
                 if (sh == carrying || sh.state == Uni.Shell.CARRIED || sh.state == Uni.Shell.TAIL) continue;
-                if (tailShell == null) sh.tailGrab(this);
+                if (tailEmpty()) sh.tailGrab(this);
                 else if (sh.state == Uni.Shell.IDLE) sh.kick(this); // the tail is full: it flicks this one away
             } else if (e instanceof Ents.Item || e instanceof Ents.Gem) {
                 e.x = cx() - e.w / 2f;
@@ -853,7 +902,6 @@ public final class Player extends Entity {
         f.hang = 0;
         if (f.carrying != null) f.carrying.drop();
         if (f.holding != null) f.releaseHold();
-        if (f.kamehameha()) f.specialT = 1; // a Kamehameha being fired stops
         Sfx.play(Sfx.SELECT);
         L.spawn(new Ents.FloatText(f.cx(), f.y - 14, f.cpu ? "PRESO!" : "PRESO! PREMI I TASTI!", 0xFFFFE070));
     }
@@ -1101,9 +1149,17 @@ public final class Player extends Entity {
         if (e.boss) {
             Bosses.Boss b = (Bosses.Boss) e;
             if (fromAbove && b.stompableNow()) {
-                b.hit(1, cx(), false);
+                b.hit(superSaiyan() ? 2 : 1, cx(), false);
                 bounce(true);
                 Sfx.play(Sfx.STOMP);
+                y = Math.min(y, e.y - h);
+                return;
+            }
+            // on its head while it can't be hit: a bounce, no damage (also when it is the boss that jumps up into him)
+            boolean onTop = fromAbove || prevBottom <= e.y - Math.min(0, e.vy) + Math.max(12, e.h * 0.3f);
+            if (onTop && b.safeTop() && !b.defeated) {
+                bounce(false);
+                Sfx.play(Sfx.BUMP);
                 y = Math.min(y, e.y - h);
                 return;
             }
@@ -1120,7 +1176,8 @@ public final class Player extends Entity {
                 return;
             }
             if (e.stompable) {
-                if (en != null) en.stomped();
+                if (en != null && superSaiyan() && en.hp > 1) en.damage(3, STOMP, Combat.NONE); // the Super Saiyan stomps harder
+                else if (en != null) en.stomped();
                 else e.kill(STOMP);
                 bounce(L.input.a || L.input.b);
                 Sfx.play(Sfx.STOMP);
@@ -1286,12 +1343,6 @@ public final class Player extends Entity {
             frameIdx = actT > 0 ? HeroArt.ACT1 : HeroArt.IDLE0;
             return;
         }
-        if (kamehameha()) { // hands back while charging (walking legs on the ground), pushed forward while firing
-            if (specialT <= KAME_FIRE) frameIdx = HeroArt.ACT1;
-            else if (onGround && Math.abs(vx) > 0.05f) frameIdx = HeroArt.WALK0 + (t / 7) % 4;
-            else frameIdx = HeroArt.ACT0;
-            return;
-        }
         if (L.state == Level.CLEAR || L.state == Level.BOSSWIN) {
             if (onGround && L.stateT > 60) {
                 frameIdx = HeroArt.VICTORY;
@@ -1350,7 +1401,7 @@ public final class Player extends Entity {
         Sprite[] f = gold ? hero.ssjFrames(alt) : hero.frames(alt);
         float px = cx() - camX, py = bottom() - camY;
         float up = gold ? Hero.SSJ_UP / 2f : 0; // the golden sprites are taller (the spikes): same centre
-        if (kamehameha() && !dying) aura(g, px, py); // the flames only while charging and firing
+        if (gold && specialT > SSJ_T - SSJ_AURA && !dying) aura(g, px, py); // a burst of flames as he transforms
         int flash = tint(), fa = tintAlpha();
         boolean flip = facing < 0;
         if (skidding) flip = vx < 0;
@@ -1364,6 +1415,12 @@ public final class Player extends Entity {
             return;
         }
         Sprite s = f[frameIdx];
+        if (tailHeld != null && !dying) { // what the tail caught, at the curl of the tail
+            Sprite hs = tailHeld instanceof Ents.Enemy ? ((Ents.Enemy) tailHeld).frame()
+                    : tailHeld instanceof Ents.Shot ? ((Ents.Shot) tailHeld).sprite() : ((Uni.UShot) tailHeld).sprite();
+            float[] at = tailSpot(hs.w, hs.h);
+            g.blit(hs, Math.round(at[0]) - camX, Math.round(at[1]) - camY, facing > 0, 255, 0);
+        }
         if (hero.ability_ == Hero.TAIL && specialT > 0 && !dying) { // the bucket floating over his head
             float bob = (float) StrictMath.sin(t * 0.2) * 1.5f;
             g.blitEx(Trapani.bucket, px, py - 34 + bob, 1, 1, (float) StrictMath.sin(t * 0.3) * 0.25f, false, 255, 0);
@@ -1401,13 +1458,6 @@ public final class Player extends Entity {
         if (flash != 0) g.blit(s, sx, sy, flip, fa, flash);
         if (tailFront) drawTail(g, px, py, flip ? -1 : 1);
         if (hero.ability_ == Hero.BAT && !batBehind) drawBat(g, px, py);
-        if (kamehameha() && specialT > KAME_FIRE) { // the ball of energy growing in his hands
-            float k = (KAME_CHARGE - (specialT - KAME_FIRE)) / (float) KAME_CHARGE;
-            int bx = Math.round(px - kameDir * 8), by = Math.round(py - 12), r = 2 + Math.round(k * 5);
-            g.circle(bx, by, r + 4, 0xFF3A8AFF, 110);
-            g.circle(bx, by, r + 1, 0xFFBFF0FF, 220);
-            g.circle(bx, by, Math.max(1, r - 1), 0xFFFFFFFF, 255);
-        }
         if (hero.ability_ == Hero.COIN && specialT > 0) g.blit(Art.crown, sx + 6 + (flip ? 0 : 1), sy - 2, flip);
     }
 
@@ -1421,7 +1471,7 @@ public final class Player extends Entity {
         g.blit(icon(), gold ? x - HeroArt.SSJ_ICON_DX : x, gold ? y - HeroArt.SSJ_ICON_DY : y, false, alpha, 0);
     }
 
-    /** The aura of the Kamehameha: tall flames behind him, sparks going up. */
+    /** The aura of the transformation: tall flames behind him, sparks going up. */
     private void aura(Gfx g, float px, float py) {
         Sprite[] fr = Hero.aura();
         Sprite a = fr[(t / 3) % fr.length];

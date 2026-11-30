@@ -730,6 +730,12 @@ public final class Trapani {
             return super.stompableNow() && state != SLAM;
         }
 
+        /** Her back is a safe place to land on: jumping on her never hurts. */
+        @Override
+        public boolean safeTop() {
+            return true;
+        }
+
         @Override
         void onHurt() {
             if (state == DIZZY) timer = Math.min(timer, 30);

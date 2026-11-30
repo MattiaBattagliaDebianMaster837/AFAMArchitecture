@@ -929,7 +929,7 @@ public final class Game {
         level.renderHud(g);
         if (controls && level.state == Level.PLAY) {
             touch.visible = true;
-            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.tailShell != null ? "LANCIA" : level.player.hero.cLabel(), true, true);
+            touch.draw(g, level.player.carrying != null ? "CALCIA" : level.player.tailShell != null || level.player.tailHeld != null ? "LANCIA" : level.player.hero.cLabel(), true, true);
         }
         if (level.battle != null && level.battle.net != null) renderNetOverlay(g, level.battle.net);
         if (level.coop && coop.net != null) renderCoopOverlay(g, coop.net);
@@ -1025,7 +1025,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V2.5", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.6", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {

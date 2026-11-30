@@ -167,7 +167,7 @@ final class Cpu {
             } else move = toward * 0.3f; // turn around first
         }
         if (me.carrying != null && tg instanceof Player && toward == me.facing && Math.abs(dx) < 160 && Math.abs(dy) < 20) C = true;
-        boolean beam = me.hero.ability_ == Hero.PUNCH; // the Kamehameha goes straight: line up first, face the rival
+        boolean beam = false;
         if (wantSpecial && me.energy >= Player.ENERGY_MAX && tg instanceof Player && Math.abs(dx) < specialRange() && Math.abs(dy) < (beam ? 14 : 50)) {
             if (!beam || toward == me.facing) {
                 S = true;
@@ -275,7 +275,7 @@ final class Cpu {
 
     private float specialRange() {
         switch (me.hero.ability_) {
-            case Hero.PUNCH: return 300;
+            case Hero.PUNCH: return 110; // the Super Saiyan transforms near the rival
             case Hero.COIN: return 120;
             case Hero.TAIL: return 130;
             default: return 220;

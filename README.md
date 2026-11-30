@@ -101,12 +101,12 @@ Combinazioni comuni a tutti i personaggi:
 ## Personaggi
 | Personaggio | Abilità (C) | Mossa speciale (★) |
 |---|---|---|
-| **Mattia Battaglia**: ricci scuri, pile ruggine e crema | **Pugno**: stende i nemici, spacca i mattoni, respinge i proiettili | **Kamehameha**: diventa Super Saiyan (capelli giallo limone a punte disegnati pixel per pixel, occhi azzurri) e, avvolto dall'aura di fuoco, carica "KA-ME-HA-ME-HA" e spara un'onda di energia lunga quasi tutto lo schermo. Mentre carica e mentre spara può camminare e saltare: caricando può ancora girarsi per mirare, sparando resta rivolto verso l'onda, che parte sempre dalle sue mani. 6 di danno ai nemici che attraversa, 5 ai boss, spacca i mattoni e apre i blocchi ?. Finita l'onda l'aura sparisce e i capelli d'oro restano altri 10 secondi (solo estetica) |
+| **Mattia Battaglia**: ricci scuri, pile ruggine e crema | **Pugno**: stende i nemici, spacca i mattoni, respinge i proiettili | **Super Saiyan**: per **8 secondi** diventa Super Saiyan (capelli giallo limone a punte disegnati pixel per pixel, occhi azzurri; una fiammata d'aura quando si trasforma) ed è **più forte**: i **pugni** fanno il **triplo** ai nemici (il doppio ai boss), i **salti in testa** il doppio, **salta più in alto**, **corre più veloce** e ha il **doppio salto** (A di nuovo in aria). Un secondo prima della fine lo avvisa una scritta |
 | **Giuseppe Mandanici**: occhiali verdi, barba, felpa terracotta | **Pistola**: 2 colpi ogni 10 secondi, danno 2 | **Scagnozzi**: due scagnozzi sparano ai nemici per 5,5 secondi |
 | **Francesco Inzerillo**: ricci neri, apparecchio, maglia crema | **Moneta d'oro**: un'esplosione di **banconote taglienti** colpisce tutti i nemici vicini (circa 3 blocchi davanti e 2 dietro, 1 danno, distrugge anche i proiettili), poi una moneta rimbalza 3 volte e colpisce chi incontra (ogni 2,5 s) | **Tocco di Re Mida**: diventa d'oro con la corona e una fontana di monete colpisce tutto per 3 s; ogni nemico colpito dà una moneta |
 | **Andrea Sapienza**: frangia scura, maglia nera | **Mazza totem** (nera, a forma di persona): swing ogni secondo che rispedisce indietro palle di cannone e proiettili e scaglia via i nemici, che diventano proiettili | **Totem di fuoco**: il totem gigante appare sopra di lui e lancia palle di fuoco per 4,5 s |
 | **Paolo Zingales**: ciuffo, barba folta, maglia grigia | **Pallone**: calcio con 3 grandi rimbalzi, danno 2 (si ricarica in 2,5 s) | **Super tiro**: un pallone gigante va dritto e travolge nemici e mattoni (5 ai boss) |
-| **Andrea Di Giorgio** (nella storia solo nel mondo speciale, in battaglia come gli altri): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia). La coda **prende anche le cose**: i nemici li stende, ma un **guscio di tartaruga** lo afferra e **lo tiene** (anche al volo, se gli arriva addosso): C poi lo lancia. Intanto un **secondo guscio** lo può portare in mano camminandoci contro, così ne ha **due**: C calcia prima quello in mano, poi lancia quello della coda. Cuori, fiori, stelle, gemme e monete che la frustata tocca li tira a sé | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
+| **Andrea Di Giorgio** (nella storia solo nel mondo speciale, in battaglia come gli altri): capelli castani corti, barba piena, maglietta bianca e una **coda da scimmia** | **Coda da scimmia**: una frustata più lunga del pugno (2 danni, rompe i mattoni). In aria la coda **si aggancia da sola** a ganci e sbarre vicini; premendo **C** la lancia verso quelli più lontani. Dal **gancio** dondola (avanti e indietro per prendere slancio, **A** per lanciarsi lontano), dalla **sbarra** resta appeso a testa in giù e ci si sposta lungo (**A** salta, **giù** o **B** lascia). La coda **prende tutto e lo tiene**: ogni **nemico** (tranne i boss, anche quelli congelati, le uova e i pulcini della gallina), ogni **proiettile nemico** (spine, palle di cannone, libri, sabbia...) e i **gusci di tartaruga** (anche al volo). Premendo di nuovo **C** lo **rilancia**: un nemico vola dritto e travolge gli altri (e conta come sconfitto), un proiettile torna indietro, il guscio scivola come un calcio. Intanto un **secondo guscio** lo può portare in mano camminandoci contro, così ne ha **due**: C calcia prima quello in mano, poi lancia quello della coda. Cuori, fiori, stelle, gemme e monete che la frustata tocca li tira a sé e li prende | **Secchiello di pollo**: un secchiello a strisce bianche e rosse gli galleggia sulla testa e per 4 secondi spara cosce di pollo fritto che ricadono tutt'intorno (2 danni ai nemici, 1 ai boss) |
 
 Tutti hanno in comune corsa, salto variabile, spin, wall jump e triplo salto con capriola, e con l'abilità **C**
 tutti possono rompere i mattoni davanti a sé (pugno, colpi di pistola, moneta, mazza, pallone, coda): alcune gemme sono
@@ -117,7 +117,7 @@ all'avvio e si cambia dalla mappa (tasto C "EROE" o dal menu).
 La barra ★ in alto si riempie sconfiggendo nemici (+12, golem +25), raccogliendo monete (+1) e gemme (+20) e colpendo
 i boss (+8). Quando è piena il tasto **SPECIALE** lampeggia. Morendo si conserva metà dell'energia.
 
-![La Kamehameha di Mattia](docs/screenshots/kamehameha.png)
+![Mattia Super Saiyan](docs/screenshots/super_saiyan.png)
 
 ### Power-up
 Nei blocchi ci sono **fiori di fuoco** e **fiori di ghiaccio**. Come i cuori, escono dal blocco e camminano
@@ -139,6 +139,9 @@ comunque una vita.
 | Paolo | 2 palloni pronti | Tiro potente: 5 rimbalzi, più veloce |
 
 Si può comprare anche una **vita extra** (60 monete).
+
+Sui boss: atterrare sulla testa di un boss mentre non si può colpire (appena colpito, o mentre fa un attacco) fa solo
+rimbalzare, senza danno; sulla Gallina Gigante si può sempre atterrare.
 
 ### Grado di superamento
 Alla fine di ogni livello compare il riepilogo: tempo, danni subiti, cadute, nemici, monete e gemme. Il grado va da **S** a **D**:
@@ -269,7 +272,8 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
   risalire lungo il muro e rientrare sopra il bordo.
 - Saltare sulla testa di un avversario lo colpisce (con lo spin di più).
 - La barra della **mossa speciale** si riempie colpendo gli altri, e le speciali colpiscono gli avversari:
-  la Kamehameha di Mattia (18%, da lontano: Mattia si sposta mentre la carica e la spara, quindi è più difficile da schivare), gli scagnozzi di Giuseppe, il Tocco di Re Mida di Francesco, il totem di fuoco di
+  Mattia Super Saiyan (8 secondi: pugno al 16% invece del 9% e con più spinta, salti in testa al doppio, salti più alti,
+  più veloce, e il doppio salto, che con lo spin di B fa **tre salti**), gli scagnozzi di Giuseppe, il Tocco di Re Mida di Francesco, il totem di fuoco di
   Andrea, il pallone gigante di Paolo.
 
 | Personaggio | Abilità C in battaglia |
@@ -280,6 +284,12 @@ Al titolo si sceglie **STORIA** (tutto come prima) o **BATTAGLIA**. In battaglia
 | Andrea | Mazza totem: 9% e una spinta forte; **rispedisce indietro i proiettili** degli altri, più forti |
 | Paolo | Pallone con i rimbalzi: 8% |
 | Andrea Di Giorgio | Coda: se colpisce un avversario lo **avvolge e lo blocca** davanti a sé. Mentre lo tiene, **C** lo prende a **pugni** (3% l'uno) e **B** lo **lancia** (7% e una bella spinta). La presa dura circa un secondo e mezzo (un po' di più se l'avversario ha già tanti danni) e ogni pugno la accorcia. **Per liberarsi**: chi è preso preme i tasti (qualunque tasto o direzione), e ogni pressione allenta la coda; si libera anche se qualcun altro colpisce Andrea o chi è preso. Appena liberato non si può essere ripresi per un attimo. Se la coda non può prendere (l'avversario è appena scappato o è invincibile) la frustata colpisce e basta (6%). Speciale: il secchiello di pollo, ogni coscia 3% |
+
+**Ricarica dell'abilità**: sotto il tuo riquadro, come nella storia, ci sono i colpi pronti (i proiettili di Giuseppe,
+le monete di Francesco, i palloni di Paolo) e la barra della ricarica (anche per la mazza di Andrea Sapienza e per le
+altre abilità con un tempo di attesa): quando la barra sparisce, C è di nuovo pronto.
+
+![La ricarica dell'abilità in battaglia](docs/screenshots/battaglia_ricarica.png)
 
 **Power-up** (cadono dal cielo ogni tanto, come in Smash): **cuore** (−30% di danno), **stella** (invincibile per
 8 secondi, chi tocchi vola via), **fiore di fuoco** (+3% a ogni colpo), **fiore di ghiaccio** (i colpi congelano per
@@ -386,7 +396,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.5 non si collega con la 2.4).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.6 non si collega con la 2.5).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -447,7 +457,8 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots controls  # test di reatti
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots lan 0.2 3 # due partite complete in Wi-Fi su localhost, 20% di pacchetti persi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots smooth 0.1 150 30 # fluidità in tempo reale su una rete lenta: vecchio vs nuovo
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rewind    # tornare indietro e rigiocare non lascia tracce
-java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # la Kamehameha di Mattia: battaglia, storia, boss
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots kame      # Mattia Super Saiyan: pugni, salti, velocità, doppio salto, durata
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots grab      # la presa con la coda in battaglia: pugni, lancio, liberarsi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Di Giorgio, il bivio sulla mappa, gli sfondi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)

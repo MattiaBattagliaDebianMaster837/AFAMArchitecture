@@ -80,6 +80,11 @@ public final class Bosses {
             return !defeated && inv < 45;
         }
 
+        /** Landing on top of it when it can't be stomped (just hit, or busy): only a bounce, no damage. */
+        public boolean safeTop() {
+            return inv > 0;
+        }
+
         int freezeT;
 
         public void freeze(int frames) {

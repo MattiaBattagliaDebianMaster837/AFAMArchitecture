@@ -118,6 +118,40 @@ public final class TailCheck {
         L4.update(in);
         boolean tailThrown = a.tailShell == null && s1.state == Uni.Shell.MOVING;
         System.out.println("shells: tail took one " + tailHas + ", tail + hands " + both + ", C kicks the hand one first " + handKicked + ", then throws the tail one " + tailThrown);
+        // an enemy caught by the tail and thrown at another one; an enemy shot caught and thrown back
+        String[] flat = new String[ROWS.length];
+        for (int r = 0; r < ROWS.length; r++) flat[r] = r >= 11 ? ROWS[r].replace('~', '#').replace('%', '#').replace('^', '#') : ROWS[r].replaceAll("[^P.]", ".");
+        Level L5 = new Level(g, new LevelDef(34, "PROVA", false, flat), false);
+        g.level = L5;
+        Player d = L5.player;
+        for (int f = 0; f < 10; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        d.facing = 1;
+        Ents.Slime s1b = new Ents.Slime(d.x + 16, d.bottom() - 16, 7), s2b = new Ents.Slime(d.x + 110, d.bottom() - 16, 7);
+        L5.spawn(s1b);
+        L5.spawn(s2b);
+        keys(in, 0, false, false, true);
+        L5.update(in);
+        for (int f = 0; f < 14; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        boolean caught = d.tailHeld == s1b;
+        L5.render(g.gfx);
+        shot.save("tail_holds_enemy");
+        for (int f = 0; f < 10; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        keys(in, 0, false, false, true); // throw it
+        L5.update(in);
+        for (int f = 0; f < 50; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        System.out.println("enemy: caught by the tail " + caught + ", thrown " + (d.tailHeld == null) + ", the other one knocked down " + (s2b.dead || s2b.ko != 0));
+        Ents.Shot spine = new Ents.Shot(d.right() + 20, d.y + 10, -1.2f, 0, Ents.Shot.SPINE);
+        L5.spawn(spine);
+        for (int f = 0; f < 3; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        keys(in, 0, false, false, true);
+        L5.update(in);
+        for (int f = 0; f < 14; f++) { keys(in, 0, false, false, false); L5.update(in); }
+        boolean shotCaught = d.tailHeld == spine;
+        keys(in, 0, false, false, true);
+        L5.update(in);
+        boolean thrownBack = false;
+        for (Entity e : L5.ents) if (e instanceof Combat.PShot && !e.dead) thrownBack = true;
+        System.out.println("shot: caught " + shotCaught + ", thrown back " + thrownBack + ", hero hp " + d.hp);
         // the map: Naso cleared, the fork, down to Trapani, the story, along the special world
         g.save.unlocked = 16;
         g.save.cleared = (1L << 16) - 1;
