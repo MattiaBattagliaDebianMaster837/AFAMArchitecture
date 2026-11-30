@@ -53,7 +53,7 @@ public final class Hero {
     public static final int SSJ_UP = HeroArt.SSJ_TOP;
     private final Sprite[][] ssjFrames = new Sprite[3][];
     private final Sprite[] ssjIcon = new Sprite[3];
-    private static Sprite[] auraBig, auraSmall;
+    private static Sprite[] aura;
 
     public Sprite[] ssjFrames(int alt) {
         if (ssjFrames[alt] == null) {
@@ -69,17 +69,14 @@ public final class Hero {
     }
 
     public Sprite ssjIcon(int alt) {
-        if (ssjIcon[alt] == null) ssjIcon[alt] = HeroArt.superSaiyanIcon(icon(alt));
+        if (ssjIcon[alt] == null) ssjIcon[alt] = HeroArt.superSaiyanIcon(look);
         return ssjIcon[alt];
     }
 
-    /** The flaming aura of the transformation: big while charging and firing, smaller afterwards. */
-    public static Sprite[] aura(boolean big) {
-        if (auraBig == null) {
-            auraBig = HeroArt.aura(60, 84, 4);
-            auraSmall = HeroArt.aura(42, 52, 4);
-        }
-        return big ? auraBig : auraSmall;
+    /** The flaming aura around Mattia while he charges and fires the Kamehameha. */
+    public static Sprite[] aura() {
+        if (aura == null) aura = HeroArt.aura(60, 84, 4);
+        return aura;
     }
 
     public Sprite icon(int alt) {

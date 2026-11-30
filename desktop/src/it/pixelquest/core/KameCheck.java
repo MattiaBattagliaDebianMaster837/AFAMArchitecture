@@ -35,10 +35,24 @@ public final class KameCheck {
         press(in, false);
         int[] at = {18, 44, 60, 130, 400};
         int k = 0;
-        float hitPct = 0, flew = 0;
+        float hitPct = 0, flew = 0, x0 = me.x, walkedCharging = 0, walkedFiring = 0, handGap = 99;
+        boolean facedBeam = true, goldAfter = false;
         for (int f = 1; f <= 400; f++) {
             foe.frozenT = f < 40 ? 9999 : 0; // still while Mattia charges, then free to fight back
+            // he walks forward while charging, then backs off while firing (still facing the beam)
+            in.keyAx = f < 25 ? 1 : f >= 45 && f < 80 ? -1 : 0;
+            in.latch(null);
+            float bx = me.x;
             b.update(in);
+            if (f < 36) walkedCharging += me.x - bx;
+            else if (f < 90) walkedFiring += me.x - bx;
+            if (f >= 45 && f < 80) {
+                facedBeam &= me.facing == 1;
+                for (Entity e : b.level.ents)
+                    if (e instanceof Combat.Kamehameha && !e.dead) handGap = Math.min(handGap, Math.abs(((Combat.Kamehameha) e).ox - (me.cx() + 9)));
+            }
+            if (f == 95) goldAfter = me.superSaiyan();
+            if (System.getenv("KDBG") != null && f % 20 == 0) System.out.println(f + " me spT=" + me.specialT + " ssj=" + me.ssjT + " x=" + me.x + " facing=" + me.facing + " foe x=" + foe.x + " dmg=" + foe.dmg);
             if (foe.koT == 0 && !foe.out) {
                 hitPct = Math.max(hitPct, foe.dmg - before);
                 flew = Math.max(flew, foe.x - 320);
@@ -50,8 +64,13 @@ public final class KameCheck {
                 k++;
             }
         }
-        System.out.println(String.format("battle: rival 200 px away hit for %.0f%%, pushed %.0f px, KO: %b; Mattia golden after the beam: %b, after 10 s more: %b",
-                hitPct, flew, foe.falls > 0, me.superSaiyan(), afterTen(b, me, in)));
+        System.out.println(String.format("battle: rival hit for %.0f%%, pushed %.0f px, KO: %b; walked %.0f px charging, %.0f px firing (facing the beam: %b, beam %s his hands); golden after the beam: %b",
+                hitPct, flew, foe.falls > 0, walkedCharging, walkedFiring, facedBeam, handGap < 0.5f ? "in" : "NOT in (" + handGap + ")", goldAfter));
+        in.keyAx = 0;
+        in.latch(null);
+        me.x = x0;
+        me.vx = 0;
+        System.out.println("golden 10 s later: " + afterTen(b, me, in));
         // ---- story: level 1-1, Mattia facing a row of enemies and bricks
         g.save.hero = 0;
         Level L = new Level(g, Levels.get(0), false);

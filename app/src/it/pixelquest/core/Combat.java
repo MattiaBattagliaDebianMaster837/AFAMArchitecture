@@ -453,8 +453,10 @@ public final class Combat {
         static final int GROW = 16, MAX = 400, LIFE = 54, HALF = 10;
         final Player p;
         final int dir, id;
-        final float ox, oy;
-        float len;
+        /** where it starts (his hands: it follows him while he moves) */
+        float ox, oy;
+        /** how far it has grown, and how long it is (up to the first wall) */
+        float reach, len;
         boolean blocked;
         final java.util.ArrayList<Player> hit = new java.util.ArrayList<>();
 
@@ -475,35 +477,39 @@ public final class Combat {
 
         @Override
         public void update() {
-            if (t >= LIFE) {
+            // it ends with the special, or when he is knocked out
+            if (t >= LIFE || !p.kamehameha() || p.dying || p.out || p.koT > 0) {
                 dead = true;
                 return;
             }
             Level L = p.L;
-            // grow until a wall; bricks break, ? blocks open
-            if (!blocked && len < MAX) {
-                float next = Math.min(MAX, len + GROW);
-                for (float d = len; d <= next; d += 4) {
-                    float hx = ox + dir * d;
-                    int c = (int) Math.floor(hx / T);
-                    boolean stop = false;
-                    for (int r = (int) Math.floor((oy - HALF + 3) / T); r <= (int) Math.floor((oy + HALF - 3) / T); r++) {
-                        byte tl = L.tile(c, r);
-                        if (tl == Level.BRICK) L.breakBrick(c, r);
-                        else if (tl == Level.QBLOCK) {
-                            L.hitBlock(c, r, false);
-                            stop = true;
-                        } else if (Level.solid(tl)) stop = true;
-                    }
-                    if (stop) {
-                        next = d;
-                        blocked = true;
-                        L.shake = Math.max(L.shake, 4);
-                        break;
-                    }
+            ox = p.cx() + dir * 9;
+            oy = p.y + 11;
+            // grow until a wall (measured again every frame: he moves); bricks break, ? blocks open
+            reach = Math.min(MAX, reach + GROW);
+            float next = reach;
+            boolean stopped = false;
+            for (float d = 0; d <= reach; d += 4) {
+                float hx = ox + dir * d;
+                int c = (int) Math.floor(hx / T);
+                boolean stop = false;
+                for (int r = (int) Math.floor((oy - HALF + 3) / T); r <= (int) Math.floor((oy + HALF - 3) / T); r++) {
+                    byte tl = L.tile(c, r);
+                    if (tl == Level.BRICK) L.breakBrick(c, r);
+                    else if (tl == Level.QBLOCK) {
+                        L.hitBlock(c, r, false);
+                        stop = true;
+                    } else if (Level.solid(tl)) stop = true;
                 }
-                len = next;
+                if (stop) {
+                    next = d;
+                    stopped = true;
+                    break;
+                }
             }
+            if (stopped && !blocked) L.shake = Math.max(L.shake, 4);
+            blocked = stopped;
+            len = next;
             x = dir > 0 ? ox : ox - len;
             w = Math.max(1, (int) len);
             if (t % 4 == 0) L.spawn(new Ember(ox + dir * len, oy + (t * 7 % 11) - 5, 0xFFBFF4FF));

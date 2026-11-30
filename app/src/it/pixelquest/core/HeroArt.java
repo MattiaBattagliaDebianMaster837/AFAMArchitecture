@@ -570,100 +570,123 @@ public final class HeroArt {
 
     // ------------------------------------------------------------------ Super Saiyan (Mattia's special)
     /** space added above (and on both sides of) the golden frames for the big hair */
-    static final int SSJ_TOP = 16, SSJ_SIDE = 11;
-    static final int HAIR_OUT = 0xFF2A1A08;
-    // golden hair: shine, bright, body, shade, strands; the hair at the back is darker
-    static final int G_SHINE = 0xFFFFFBC0, G_BRIGHT = 0xFFFFEE4A, G_BODY = 0xFFF8D22E, G_SHADE = 0xFFD8A424, G_STRAND = 0xFF8A6416,
-            G_DEEP = 0xFF5A3E10;
-    static final int SSJ_EYES = 0xFF24B4A8, SSJ_BROWS = 0xFFB88A1A;
-
+    static final int SSJ_TOP = 11, SSJ_SIDE = 7;
+    /** the old hair in the golden look: a marker, taken away and replaced by the new hairdo */
+    private static final int OLD_HAIR = 0xFFD8A424;
+    static final int SSJ_EYES = 0xFF24B4A8;
     /**
-     * The spikes (head coordinates: column 0 = back of the head, row 0 = top of the old hair; the face is on the right):
-     * {apex x, apex y, base x, base y, base x, base y, dark}. Long spikes sweep back, tall ones stand up leaning back,
-     * one points forward; dark = the shaded hair at the back.
+     * Colours of the hairdo, as in the reference drawing: lemon yellow, olive and brown strands, dark brown at the back
+     * of the neck, a reddish brown shadow where the fringe meets the forehead. '#' in the drawings = black lines.
      */
-    private static final int[][] SPIKES_SIDE = {
-            {-11, 12, -1, 6, 1, 12, 1},
-            {-13, 4, -2, 0, 0, 8, 1},
-            {-11, -5, -2, -3, 2, 3, 0},
-            {-5, -13, -1, -3, 5, -2, 0},
-            {1, -16, 2, -3, 8, -3, 0},
-            {7, -13, 5, -3, 11, -2, 0},
-            {13, -9, 8, -2, 13, 1, 0},
-            {18, -2, 11, 0, 14, 4, 0},
+    private static final HashMap<Character, Integer> GOLD = pal('Y', 0xFFFBF15E, 'o', 0xFF886323, 'b', 0xFF644A1E,
+            'd', 0xFF402709, 'm', 0xFF8A552E);
+    /** in the hair drawings below, the column and row where the old head starts (its column 0 and row 0) */
+    private static final int HX = 9, HY = 11;
+    /**
+     * Seen from the side (facing right), copied pixel by pixel from the reference: tall spikes on top leaning back, long
+     * ones sweeping back, one pointing forward, the fringe down to the eyes, dark hair at the back down to the neck.
+     */
+    private static final String[] HAIR_SIDE = {
+            ".....#.......#................",
+            ".....#.......##....#..........",
+            "....#Y#......#Y#..#Y#.........",
+            "....#YY###...#YY#.#YY#........",
+            "...#YYYYYY###oYY##YYo#........",
+            "...#YYYYbYYYmbYYY#dYYo#.#.....",
+            "...#YdYYYbbYYbYYYYoYYY#.#.....",
+            "...#YdbYYYbbodYoYYoYoY##o#....",
+            "#..#bdYbYYYoooYoYYoYoYddo#....",
+            "##.#bdYYbbYYYoYoYYoYoYdbo#....",
+            "#Y##bdYYYYbbYoYoYYoooYboo#....",
+            "#YYdddYbYYYYooooYYmbbbboo##...",
+            "#YYYbddYbYYYYoddYodYYYdddbo#..",
+            "#YYbYbdbYbbbbdYYobYoooYYdooo##",
+            ".#YYbYbbbYbddYYYYdYooYbYY####.",
+            "..#YYbYYbbdYdmYYomoboYYbYo#...",
+            ".#Y#YYbbbdYYdmYYommm###YYY#...",
+            ".###dddbbdYYbbY#.mmm.##.#Y#...",
+            ".#bbbbddddYYmm#...........#...",
+            "..#bbbbbbdYdm.................",
+            "...##ddddddd#.................",
+            ".....#dbb#Yb#.................",
+            "....#bbbb#bbb.................",
     };
-    private static final int[][] BANGS_SIDE = {{16, 5, 12, 1, 15, 2, 0}, {13, 7, 9, 2, 14, 3, 0}, {9, 7, 6, 2, 11, 2, 0}};
-    private static final int[][] SPIKES_FRONT = {
-            {-10, 7, -1, 2, 1, 8, 1},
-            {-11, -2, -2, -2, 1, 4, 0},
-            {-6, -12, -1, -3, 4, -2, 0},
-            {1, -16, 2, -3, 7, -3, 0},
-            {8, -17, 6, -3, 11, -3, 0},
-            {14, -12, 9, -2, 14, -3, 0},
-            {19, -4, 12, -2, 15, 3, 0},
-            {24, 6, 13, 2, 15, 8, 1},
+    /** From the front: the same hairdo opened on both sides, the fringe over the forehead, locks beside the face. */
+    private static final String[] HAIR_FRONT = {
+            ".....#.........#..........#.....",
+            ".....#.........##.........#.....",
+            "....#Y#........#Y#.......#Y#....",
+            "....#YY###....#YYY#....###YY#...",
+            "...#YYYYYY###oYYYYo###YYYYYY#...",
+            "...#YYYYbYYYmbYYoYbmYYYbYYYY#...",
+            "...#YdYYYbbYYbYYoYbYYbbYYYdY#...",
+            "...#YdbYYYbbodYooYdobbYYYbdY#...",
+            "#..#bdYbYYYoooYooYoooYYYbYdb#..#",
+            "##.#bdYYbbYYYoYooYoYYYbbYYdb#.##",
+            "#Y##bdYYYYbbYoYooYoYbbYYYYdb##Y#",
+            "#YYdddYbYYYYooooooooYYYYbYdddYY#",
+            "#YYYbddYbYYYYoddddoYYYYbYddbYYY#",
+            "#YYbYbdbYbbbbdYYYYdbbbbYbdbYbYY#",
+            ".#YYbYbbbYbddYYYYYYddbYbbbYbYY#.",
+            "..#YYbYYbdYYbYYoYYbYYdbbYYbYY#..",
+            ".#Y#YYbbddYYmYYmmYYmYYdbbbYY#Y#.",
+            ".###dddbbdYY.mYm.mY.mYdbbddd###.",
+            ".#bbbbddddY..........Ydddbbbb#..",
+            "..#bbbbbddY..........Ydbbbbb#...",
+            "...##ddddd............ddddd##...",
+            ".....#dbbd............dbbd#.....",
+            "....#bbbbd............dbbbb#....",
     };
-    private static final int[][] BANGS_FRONT = {{3, 7, 1, 2, 5, 2, 0}, {6, 8, 4, 2, 8, 2, 0}, {9, 8, 7, 2, 11, 2, 0}, {12, 7, 10, 2, 13, 2, 0},
-            {-1, 10, -1, 4, 2, 4, 1}, {14, 10, 12, 4, 15, 4, 1}};
+    /** From behind: the same outline, all hair, dark at the bottom down to the neck. */
+    private static final String[] HAIR_BACK = {
+            ".....#.........#..........#.....",
+            ".....#.........##.........#.....",
+            "....#Y#........#Y#.......#Y#....",
+            "....#YY###....#YYY#....###YY#...",
+            "...#YYYYYY###oYYYYo###YYYYYY#...",
+            "...#YYYYbYYYobYYoYboYYYbYYYY#...",
+            "...#YdYYYbbYYbYYoYbYYbbYYYdY#...",
+            "...#YdbYYYbbodYooYdobbYYYbdY#...",
+            "#..#bdYbYYYoooYooYoooYYYbYdb#..#",
+            "##.#bdYYbbYYYoYooYoYYYbbYYdb#.##",
+            "#Y##bdYYYYbbYoYooYoYbbYYYYdb##Y#",
+            "#YYdddYbYYYYooooooooYYYYbYdddYY#",
+            "#YYYbddYbYYYYoddddoYYYYbYddbYYY#",
+            "#YYbYbdbYbbbbdYYYYdbbbbYbdbYbYY#",
+            ".#YYbYbbbYbddYYYYYYddbYbbbYbYY#.",
+            "..#YYbYYbdYYbYYoYYbYYdbbYYbYY#..",
+            ".#Y#YYbbdYYoYYooYYoYYdbbbbYY#Y#.",
+            ".###dddbdYYbbYobbYobYdbbddd###..",
+            ".#bbbbdddYbbdbbdbbdbbYddbbbb#...",
+            "..#bbbbbdbbddbbdbbddbbdbbbb#....",
+            "...##ddddbdddbddbdddbdddd##.....",
+            ".....#dbbddbddddddbddbbd#.......",
+            "....#bbbbdddbddbbddbdbbbb#......",
+    };
+    /** The small face for the HUD (head column 0 = column 2, head row 0 = row 3). */
+    private static final String[] HAIR_ICON = {
+            "...#....#....#....",
+            "..#Y#..#Y#..#Y#...",
+            ".#YYY##YYY##YYY#..",
+            "#YYYoYYYbYYYoYYYY#",
+            "#YoYYYbYYYoYYYbYY#",
+            "#YYbYoYYbYYoYbYYo#",
+            ".#oYYbYoYYbYoYYb#.",
+            ".#dYoYYbYYoYYbYd#.",
+            ".#dYYmYYmmYYmYYd#.",
+            ".#dYY.mYm.mY.mYd#.",
+            "..dY..........Yd..",
+            "..d............d..",
+            "..d............d..",
+    };
+    /** how far the golden HUD face sticks out to the left and above the usual one (the face itself stays put) */
+    static final int SSJ_ICON_DX = 2, SSJ_ICON_DY = 3;
 
     private static boolean isHair(int c) {
         return c == 0xFF2B1A12 || c == 0xFF573829 || c == 0xFF1C110B;
     }
 
-    private static boolean golden(int c) {
-        return c == G_SHINE || c == G_BRIGHT || c == G_BODY || c == G_SHADE || c == G_STRAND || c == G_DEEP;
-    }
-
-    private static boolean inTri(float px, float py, int[] t) {
-        float d1 = (px - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (py - t[3]);
-        float d2 = (px - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (py - t[5]);
-        float d3 = (px - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (py - t[1]);
-        boolean neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
-        return !(neg && pos);
-    }
-
-    /** Paint hair at (X, Y): over nothing, over hair, or (bangs) over the forehead; never over the eyes or clothes. */
-    private static void hair(Sprite o, int X, int Y, int c, boolean forehead) {
-        int old = o.get(X, Y);
-        if (old == 0 || golden(old) || forehead) o.set(X, Y, c);
-    }
-
-    /**
-     * One spike in the style of the reference: bright yellow, a lighter shine near the tip on the side the light comes
-     * from (upper right), a shaded half and a brown strand along its shaded edge that separates it from the next one.
-     */
-    private static void spike(Sprite o, int ox, int oy, int[] t, boolean forehead) {
-        boolean dark = t[6] == 1;
-        float bx = (t[2] + t[4]) / 2f, by = (t[3] + t[5]) / 2f, dx = t[0] - bx, dy = t[1] - by;
-        float len = (float) Math.sqrt(dx * dx + dy * dy);
-        dx /= len;
-        dy /= len;
-        float halfBase = (float) Math.hypot(t[2] - t[4], t[3] - t[5]) / 2f;
-        // which side of the axis faces the light (upper right)?
-        float nx = -dy, ny = dx, litSign = Math.signum(nx * 0.6f - ny * 0.8f + 0.0001f);
-        int minX = Math.min(t[0], Math.min(t[2], t[4])), maxX = Math.max(t[0], Math.max(t[2], t[4]));
-        int minY = Math.min(t[1], Math.min(t[3], t[5])), maxY = Math.max(t[1], Math.max(t[3], t[5]));
-        for (int y = minY; y <= maxY; y++)
-            for (int x = minX; x <= maxX; x++) {
-                if (!inTri(x + 0.5f, y + 0.5f, t)) continue;
-                int X = ox + x, Y = oy + y;
-                if (forehead && y > 7) continue;
-                float px = x + 0.5f - bx, py = y + 0.5f - by;
-                float along = (px * dx + py * dy) / len; // 0 base .. 1 tip
-                float side = (px * nx + py * ny) * litSign; // + toward the light
-                float width = Math.max(0.6f, halfBase * (1 - along));
-                float k = side / width; // -1 shaded edge .. +1 lit edge
-                int c;
-                if (k < -0.6f) c = G_DEEP; // a dark line along the shaded edge: spikes stand apart, as in the drawing
-                else if (k < -0.2f) c = G_STRAND;
-                else if (k < 0.15f) c = dark ? G_STRAND : G_SHADE;
-                else if (k > 0.45f && along > 0.35f) c = dark ? G_SHADE : G_SHINE;
-                else c = dark ? G_SHADE : along > 0.6f ? G_BRIGHT : G_BODY;
-                hair(o, X, Y, c, forehead);
-            }
-    }
-
-    /** Mattia's look with the hair taken away (a golden base under the new hair), golden brows, green-blue eyes. */
+    /** Mattia's look with the old hair marked (to be replaced by the new hairdo) and green-blue eyes. */
     static Look superSaiyanLook(Look l) {
         Look a = new Look();
         a.skin = l.skin;
@@ -691,18 +714,43 @@ public final class HeroArt {
         for (int y = 0; y < h.h; y++)
             for (int x = 0; x < h.w; x++) {
                 int c = h.get(x, y);
-                if (isHair(c)) c = G_SHADE;
+                if (isHair(c)) c = OLD_HAIR;
                 else if (c == 0xFF2A170E) c = SSJ_EYES;
-                else if (c == 0xFF1E110A) c = SSJ_BROWS;
                 o.set(x, y, c);
             }
         return o;
     }
 
     /**
-     * Mattia's transformation: a frame of the golden look (without its outline) on a bigger canvas, the new hair
-     * painted over the whole old hairdo, then one outline around everything (no black lines left inside the hair).
-     * {@code front}: seen from the front; {@code back}: from behind (all hair, no bangs).
+     * Take the old hair away from {@code o} and draw the hairdo {@code grid} with its top left corner at (ox, oy);
+     * {@code headRow} = the row of the drawing where the head starts. Down to the eyebrows the hair covers everything
+     * (the fringe on the forehead); lower down it fills only the empty space, so the face, the ears and the arms stay in
+     * front of the hair at the back. Then one outline around everything, and the black lines of the drawing.
+     */
+    private static Sprite hairdo(Sprite o, String[] grid, int ox, int oy, int headRow, int outline) {
+        for (int y = 0; y < o.h; y++)
+            for (int x = 0; x < o.w; x++) if (o.get(x, y) == OLD_HAIR) o.set(x, y, 0);
+        boolean[] line = new boolean[o.w * o.h];
+        for (int gy = 0; gy < grid.length; gy++)
+            for (int gx = 0; gx < grid[gy].length(); gx++) {
+                char ch = grid[gy].charAt(gx);
+                int X = ox + gx, Y = oy + gy;
+                if (ch == '.' || X < 0 || Y < 0 || X >= o.w || Y >= o.h) continue;
+                if (gy - headRow >= 7 && o.get(X, Y) != 0) continue;
+                if (ch == '#') {
+                    o.set(X, Y, 0);
+                    line[Y * o.w + X] = true;
+                } else o.set(X, Y, GOLD.get(ch));
+            }
+        Sprite r = o.outlined(outline);
+        for (int y = 0; y < o.h; y++)
+            for (int x = 0; x < o.w; x++) if (line[y * o.w + x]) r.set(x + 1, y + 1, outline);
+        return r;
+    }
+
+    /**
+     * Mattia's transformation: a frame of the golden look (without its outline) on a bigger canvas with the new hairdo
+     * in place of the old hair. {@code front}: seen from the front; {@code back}: from behind.
      */
     static Sprite superSaiyan(Sprite raw, boolean front, boolean back, int outline) {
         int W = raw.w + SSJ_SIDE * 2, H = raw.h + SSJ_TOP;
@@ -711,58 +759,24 @@ public final class HeroArt {
         for (int y = 0; y < raw.h; y++)
             for (int x = 0; x < raw.w; x++) {
                 int c = raw.get(x, y);
-                if (c == G_SHADE) {
+                if (c == OLD_HAIR) {
                     hx = Math.min(hx, x);
                     hy = Math.min(hy, y);
                 }
                 o.set(x + SSJ_SIDE, y + SSJ_TOP, c);
             }
-        if (hx != Integer.MAX_VALUE) {
-            int ox = hx + SSJ_SIDE, oy = hy + SSJ_TOP;
-            boolean fr = front || back;
-            // the mass of hair over the head (and, from the side, down the back of the head to the neck)
-            float mcx = fr ? 6.5f : 5.5f;
-            for (int y = -5; y <= 12; y++)
-                for (int x = -6; x <= 19; x++) {
-                    float ex = (x + 0.5f - mcx) / (fr ? 9.5f : 9f), ey = (y + 0.5f - 1.5f) / 5.5f;
-                    boolean in = ex * ex + ey * ey <= 1;
-                    float bx = (x + 0.5f - (fr ? 6.5f : 1.5f)) / (fr ? (back ? 8f : 0.1f) : 4.5f), byy = (y + 0.5f - 5.5f) / 7f;
-                    boolean backIn = (!fr || back) && bx * bx + byy * byy <= 1;
-                    if (!in && !backIn) continue;
-                    float lit = ((x - mcx) * 0.6f - (y - 1.5f) * 0.8f) / 8f;
-                    int c = backIn && !in ? (x < 0 ? G_STRAND : G_SHADE) : lit > 0.35f ? G_BRIGHT : lit > -0.15f ? G_BODY : lit > -0.55f ? G_SHADE : G_STRAND;
-                    hair(o, ox + x, oy + y, c, false);
-                }
-            for (int[] t : fr ? SPIKES_FRONT : SPIKES_SIDE) spike(o, ox, oy, t, false);
-            if (!back) for (int[] t : front ? BANGS_FRONT : BANGS_SIDE) spike(o, ox, oy, t, true);
-        }
-        return o.outlined(outline);
+        if (hx == Integer.MAX_VALUE) return o.outlined(outline);
+        String[] grid = back ? HAIR_BACK : front ? HAIR_FRONT : HAIR_SIDE;
+        return hairdo(o, grid, hx + SSJ_SIDE - HX, hy + SSJ_TOP - HY, HY, outline);
     }
 
-    /** The small face for the HUD, golden (the hair recoloured, a few short spikes). */
-    static Sprite superSaiyanIcon(Sprite s) {
-        int up = 4, pad = 2, W = s.w + pad * 2, H = s.h + up;
-        Sprite o = new Sprite(W, H);
-        int top = H;
-        for (int y = 0; y < s.h; y++)
-            for (int x = 0; x < s.w; x++) {
-                int c = s.get(x, y), n = c;
-                if (c == 0xFF2B1A12) n = G_BODY;
-                else if (c == 0xFF573829) n = G_BRIGHT;
-                else if (c == 0xFF1C110B) n = G_SHADE;
-                else if (c == 0xFF2A170E) n = SSJ_EYES;
-                else if (c == 0xFF1E110A) n = SSJ_BROWS;
-                o.set(x + pad, y + up, n);
-                if (n != c && n != SSJ_EYES && n != SSJ_BROWS) top = Math.min(top, y + up);
-            }
-        for (int k = 0; k < 5; k++) { // short spikes on top
-            int cx = pad + 2 + k * 3;
-            for (int y = 0; y < up + 1; y++) {
-                int hw = y / 2;
-                for (int x = -hw; x <= hw; x++) if (o.get(cx + x, top - up + y) == 0) o.set(cx + x, top - up + y, y < 2 ? G_BRIGHT : G_BODY);
-            }
-        }
-        return o.outlined(HAIR_OUT);
+    /** The small face for the HUD, with a smaller version of the hairdo. */
+    static Sprite superSaiyanIcon(Look l) {
+        Sprite h = goldHead(l.headFront);
+        Sprite o = new Sprite(h.w + SSJ_ICON_DX * 2, h.h + SSJ_ICON_DY);
+        for (int y = 0; y < h.h; y++)
+            for (int x = 0; x < h.w; x++) o.set(x + SSJ_ICON_DX, y + SSJ_ICON_DY, h.get(x, y));
+        return hairdo(o, HAIR_ICON, 0, 0, SSJ_ICON_DY, l.outline);
     }
 
     /** Flames of the aura: frames of a tall fire around the hero, white in the middle, orange at the edges. */

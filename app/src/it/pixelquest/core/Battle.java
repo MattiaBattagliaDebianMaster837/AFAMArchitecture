@@ -855,7 +855,7 @@ public final class Battle {
             if (!alive(f)) continue;
             f.render(g, cx, cy);
             int col = SLOT_COLORS[f.slot % SLOT_COLORS.length];
-            int mx = Math.round(f.cx()) - cx, my = Math.round(f.y) - cy - 12 - (f.superSaiyan() ? 13 : 0); // above the golden hair
+            int mx = Math.round(f.cx()) - cx, my = Math.round(f.y) - cy - 12 - (f.superSaiyan() ? Hero.SSJ_UP : 0); // above the golden hair
             String tag = f.cpu ? "CPU" : i == localIdx ? "TU" : "AMICO";
             if (!f.kamehameha()) g.textC(tag, mx, my - 8, col, 0xFF000000, 1); // while charging: KA ME HA ME HA instead
             g.fill(mx - 2, my, 5, 1, col);
@@ -883,7 +883,7 @@ public final class Battle {
             int sx = x0 + i * sw, col = SLOT_COLORS[f.slot % SLOT_COLORS.length];
             g.fillA(sx + 1, 2, sw - 2, 30, 0xFF0A0A1A, f.out ? 90 : 150);
             g.fill(sx + 1, 2, sw - 2, 2, col);
-            g.blit(f.icon(), sx + 3, 7, false, f.out ? 90 : 255, 0);
+            f.blitIcon(g, sx + 3, 7, f.out ? 90 : 255);
             if (f.out) {
                 g.textO("FUORI", sx + 22, 11, 0xFF8A8A9A, 0xFF000000, 1);
             } else {

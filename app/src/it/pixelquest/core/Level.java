@@ -1032,7 +1032,7 @@ public final class Level {
         me.render(g, cx, cy);
         if (fr.dying) return;
         int col = 0xFF4A9AFF;
-        int mx = Math.round(fr.cx()) - cx, my = Math.round(fr.y) - cy - 6 - (fr.superSaiyan() ? 13 : 0);
+        int mx = Math.round(fr.cx()) - cx, my = Math.round(fr.y) - cy - 6 - (fr.superSaiyan() ? Hero.SSJ_UP : 0);
         g.textC("AMICO", mx, my - 8, col, 0xFF000000, 1);
         // the friend out of sight: a bubble with the face on the edge of the screen
         boolean offL = fr.right() < cx, offR = fr.x > cx + g.w, offU = fr.bottom() < cy, offD = fr.y > cy + g.h;
@@ -1081,8 +1081,7 @@ public final class Level {
         for (int i = 0; i < Player.MAX_HP; i++) g.blit(i < p.hp ? Art.hudHeart : Art.hudHeartEmpty, 4 + i * 12, 4);
         if (p.power != Combat.NONE) g.blit(p.power == Combat.FIRE ? Art.fireFlower : Art.iceFlower, 41, 2);
         // lives with hero face, coins
-        Sprite face = p.icon();
-        g.blit(face, 4, 17);
+        p.blitIcon(g, 4, 17, 255);
         g.textO("x" + game.save.lives, 21, 22, 0xFFFFFFFF, 0xFF000000, 1);
         g.blit(Art.hudCoin, 44, 18);
         g.textO("" + game.save.totalCoins, 57, 22, 0xFFFFE070, 0xFF000000, 1);
@@ -1123,7 +1122,7 @@ public final class Level {
         if (coop) { // the friend: face and hearts, top right
             Player fr = players[1 - localIdx];
             int fx = g.w - 34 - 44, fy = 22;
-            g.blit(fr.icon(), fx - 18, fy - 2, false, fr.dying ? 110 : 255, 0);
+            fr.blitIcon(g, fx - 18, fy - 2, fr.dying ? 110 : 255);
             for (int i = 0; i < Player.MAX_HP; i++) g.blit(i < fr.hp ? Art.hudHeart : Art.hudHeartEmpty, fx + i * 12, fy);
             if (player.dying && state == PLAY && !fr.dying) {
                 String w = fr.onGround ? "TORNI ACCANTO ALL'AMICO..." : "TORNI QUANDO L'AMICO TOCCA TERRA";

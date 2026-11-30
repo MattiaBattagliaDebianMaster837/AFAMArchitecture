@@ -156,17 +156,9 @@ public final class Player extends Entity {
         rechargeTick();
         specialTick();
         if (specialT == 0 && ssjT > 0) ssjT--;
-        if (kamehameha()) { // charging and firing: floating still, facing the shot
-            if (riding != null && !riding.dead) {
-                x += riding.pdx;
-                y += riding.pdy;
-            }
-            vx = vy = 0;
-            facing = kameDir;
-            spinning = flipping = wallSliding = false;
-            animate();
-            return;
-        }
+        // charging and firing the Kamehameha he walks and jumps (no running, no spins, no punches): while charging he
+        // can still turn round to aim, while firing he keeps facing the beam, which follows his hands
+        boolean kame = kamehameha();
 
         // ride platforms
         if (riding != null) {
@@ -179,7 +171,7 @@ public final class Player extends Entity {
         }
 
         int dir = in.dir();
-        boolean runHeld = in.runHeld();
+        boolean runHeld = in.runHeld() && !kame;
         if (autoWalk) {
             dir = 1;
             runHeld = false;
@@ -233,10 +225,10 @@ public final class Player extends Entity {
         boolean canGroundJump = onGround || coyote > 0;
         if (onGround) airSpins = 1;
         if (jumpBuf > 0 && canGroundJump) doJump(false);
-        else if (spinBuf > 0 && canGroundJump) doJump(true);
+        else if (spinBuf > 0 && canGroundJump) doJump(!kame);
         // battle: B in mid air (also sliding down the side of the arena) is the recovery spin, up along the wall
         else if (L.battle != null && spinBuf > 0 && jumpBuf == 0 && !onGround && airSpins > 0) airSpin(dir);
-        else if ((jumpBuf > 0 || spinBuf > 0) && !onGround && wallDir != 0) wallJump(spinBuf > 0 && jumpBuf == 0);
+        else if ((jumpBuf > 0 || spinBuf > 0) && !onGround && wallDir != 0) wallJump(spinBuf > 0 && jumpBuf == 0 && !kame);
         if (jumpBuf > 0) jumpBuf--;
         if (spinBuf > 0) spinBuf--;
 
@@ -321,7 +313,7 @@ public final class Player extends Entity {
         if (flipping) flipAngle += 0.24f * facing;
 
         // ------------------------------------------------------- ability (C)
-        if (in.cP && !autoWalk) useAbility();
+        if (in.cP && !autoWalk && !kame) useAbility();
         if (hero.ability_ == Hero.PUNCH && actT >= 5 && actT <= 14) punchHits();
         if (hero.ability_ == Hero.BAT && actT >= 6 && actT <= 14) batHits();
 
@@ -332,6 +324,11 @@ public final class Player extends Entity {
         }
 
         if (y > L.th * Level.T + 24) die();
+        if (kame && kamehameha()) {
+            if (specialT > KAME_FIRE) kameDir = facing; // aiming
+            else facing = kameDir; // firing
+            spinning = flipping = false;
+        }
 
         animate();
     }
@@ -540,9 +537,7 @@ public final class Player extends Entity {
             case Hero.PUNCH: // Super Saiyan: golden hair, then the Kamehameha
                 actT = 0;
                 specialT = KAME_CHARGE + KAME_FIRE;
-                invuln = Math.max(invuln, specialT);
                 kameDir = facing;
-                vx = vy = 0;
                 carrying = null;
                 for (int k = 0; k < 10; k++) L.spawn(new Ents.Sparkle(x - 4 + (k * 7) % 18, y - 6 + (k * 5) % 26));
                 break;
@@ -887,8 +882,10 @@ public final class Player extends Entity {
             frameIdx = HeroArt.DEAD;
             return;
         }
-        if (kamehameha()) { // hands back while charging, pushed forward while firing
-            frameIdx = specialT > KAME_FIRE ? HeroArt.ACT0 : HeroArt.ACT1;
+        if (kamehameha()) { // hands back while charging (walking legs on the ground), pushed forward while firing
+            if (specialT <= KAME_FIRE) frameIdx = HeroArt.ACT1;
+            else if (onGround && Math.abs(vx) > 0.05f) frameIdx = HeroArt.WALK0 + (t / 7) % 4;
+            else frameIdx = HeroArt.ACT0;
             return;
         }
         if (L.state == Level.CLEAR || L.state == Level.BOSSWIN) {
@@ -949,7 +946,7 @@ public final class Player extends Entity {
         Sprite[] f = gold ? hero.ssjFrames(alt) : hero.frames(alt);
         float px = cx() - camX, py = bottom() - camY;
         float up = gold ? Hero.SSJ_UP / 2f : 0; // the golden sprites are taller (the spikes): same centre
-        if (gold && !dying) aura(g, px, py);
+        if (kamehameha() && !dying) aura(g, px, py); // the flames only while charging and firing
         int flash = tint(), fa = tintAlpha();
         boolean flip = facing < 0;
         if (skidding) flip = vx < 0;
@@ -992,17 +989,22 @@ public final class Player extends Entity {
         return superSaiyan() ? hero.ssjIcon(alt) : hero.icon(alt);
     }
 
-    /** The aura of the transformation: tall flames behind him (big while charging and firing), sparks going up. */
+    /** The face for the HUD with its top left corner at (x, y): the golden hair sticks out, the face stays put. */
+    public void blitIcon(Gfx g, int x, int y, int alpha) {
+        boolean gold = superSaiyan();
+        g.blit(icon(), gold ? x - HeroArt.SSJ_ICON_DX : x, gold ? y - HeroArt.SSJ_ICON_DY : y, false, alpha, 0);
+    }
+
+    /** The aura of the Kamehameha: tall flames behind him, sparks going up. */
     private void aura(Gfx g, float px, float py) {
-        boolean big = specialT > 0;
-        Sprite[] fr = Hero.aura(big);
+        Sprite[] fr = Hero.aura();
         Sprite a = fr[(t / 3) % fr.length];
         int ax = Math.round(px - a.w / 2f), ay = Math.round(py) - a.h + 4;
-        g.circle(Math.round(px), Math.round(py), big ? 16 : 11, 0xFFFFE070, big ? 70 : 40); // light on the ground
-        g.blit(a, ax, ay, (t / 6) % 2 == 0, big ? 255 : 190, 0);
-        int n = big ? 8 : 4, cx = Math.round(px), cy = Math.round(py) - 14;
+        g.circle(Math.round(px), Math.round(py), 16, 0xFFFFE070, 70); // light on the ground
+        g.blit(a, ax, ay, (t / 6) % 2 == 0, 255, 0);
+        int n = 8, cx = Math.round(px), cy = Math.round(py) - 14;
         for (int k = 0; k < n; k++) {
-            int fx = cx - 12 + (k * 7 + t * (k % 2 == 0 ? 1 : 2)) % 25, fy = cy + 12 - (t * 2 + k * 11) % (big ? 50 : 34);
+            int fx = cx - 12 + (k * 7 + t * (k % 2 == 0 ? 1 : 2)) % 25, fy = cy + 12 - (t * 2 + k * 11) % 50;
             g.psetA(fx, fy, 0xFFFFFBD0, 230);
             g.psetA(fx, fy - 1, 0xFFFFD22E, 160);
         }
