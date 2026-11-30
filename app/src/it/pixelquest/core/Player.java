@@ -712,7 +712,7 @@ public final class Player extends Entity {
         }
         if (dying || invuln > 0 || starT > 0) return;
         if (L.state != Level.PLAY) return;
-        L.game.attemptHits++;
+        if (!Rewind.predicting) L.game.attemptHits++;
         carrying = null;
         if (power != Combat.NONE) {
             // the flower power absorbs the hit

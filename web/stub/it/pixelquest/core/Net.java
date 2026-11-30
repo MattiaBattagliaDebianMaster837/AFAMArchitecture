@@ -33,7 +33,8 @@ public final class Net {
     public final ArrayList<Found> found = new ArrayList<>();
     public float rttMs = -1;
     public final ArrayList<Object> extraSeek = new ArrayList<>();
-    public int matchId, peerQuit, delay = 3, waiting;
+    public int matchId, peerQuit, delay = 2, waiting, syncWaits, jitterForTests;
+    public static int MAX_GUESS = 10;
     int inFrame, simFrame;
     public volatile Battle.Config startCfg;
     public volatile Coop coopStart;
@@ -113,17 +114,19 @@ public final class Net {
     public void beginMatch() {
     }
 
-    public void pushLocal(Input in) {
-    }
-
-    public boolean canStep() {
+    public boolean pushLocal(Input in) {
         return false;
     }
 
-    public void fill(Input hostIn, Input guestIn) {
+    public int target() {
+        return 0;
     }
 
-    public void stepped(Battle b) {
+    public boolean peerKnown(int f) {
+        return false;
+    }
+
+    public void fill(int f, Input hostIn, Input guestIn) {
     }
 
     public void stepped(int checksum) {

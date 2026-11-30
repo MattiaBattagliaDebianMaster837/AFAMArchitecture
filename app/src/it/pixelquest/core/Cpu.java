@@ -1,6 +1,5 @@
 package it.pixelquest.core;
 
-import java.util.Random;
 
 /**
  * A computer-controlled fighter in battle mode. It produces the same input a player would (stick + A/B/C/S)
@@ -14,7 +13,7 @@ final class Cpu {
     final Player me;
     final int lvl;
     final Input in = new Input();
-    final Random rnd;
+    final Rng rnd;
     Entity target;
     int retarget, think, holdA, stuck;
     boolean prevA;
@@ -28,7 +27,7 @@ final class Cpu {
         this.b = b;
         this.me = me;
         this.lvl = Math.max(0, Math.min(2, lvl));
-        this.rnd = new Random(seed);
+        this.rnd = new Rng(seed);
     }
 
     private int reaction() {

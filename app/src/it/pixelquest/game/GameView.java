@@ -103,18 +103,37 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback {
             if (w > 0 && h > 0) g.resizePhysical(w, h);
             g.platform = new Game.Platform() {
                 private WifiManager.MulticastLock lock;
+                private WifiManager.WifiLock fast;
 
-                /** Wi-Fi battle: some phones drop broadcast packets (how the two phones find each other) without this. */
+                /**
+                 * Playing over Wi-Fi with a friend. Some phones drop broadcast packets (how the two phones find each
+                 * other) without the multicast lock. The Wi-Fi lock keeps the radio out of power saving, which
+                 * otherwise holds packets back and delivers them in bursts every 100 ms or so: the game would
+                 * stutter. On Android 10+ it asks for the low latency mode made for games.
+                 */
+                @SuppressWarnings("deprecation")
                 public void netLock(boolean on) {
                     try {
+                        WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                        if (wm == null) return;
                         if (lock == null) {
-                            WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                            if (wm == null) return;
                             lock = wm.createMulticastLock("uniparty-battle");
                             lock.setReferenceCounted(false);
                         }
                         if (on && !lock.isHeld()) lock.acquire();
                         if (!on && lock.isHeld()) lock.release();
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        if (fast == null) {
+                            WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                            if (wm == null) return;
+                            int mode = Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                            fast = wm.createWifiLock(mode, "uniparty-play");
+                            fast.setReferenceCounted(false);
+                        }
+                        if (on && !fast.isHeld()) fast.acquire();
+                        if (!on && fast.isHeld()) fast.release();
                     } catch (Throwable ignored) {
                     }
                 }

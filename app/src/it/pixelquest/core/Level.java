@@ -483,10 +483,11 @@ public final class Level {
     public void addCoin(int n) {
         if (battle != null) return; // no coins in battle
         coins += n;
+        if (player != null) player.addEnergy(n);
+        Sfx.play(Sfx.COIN);
+        if (Rewind.predicting) return; // the save only counts sure frames (Wi-Fi play)
         game.save.totalCoins += n; // coins are kept: they buy upgrades in the shop
         game.save.coinLife += n;
-        Sfx.play(Sfx.COIN);
-        if (player != null) player.addEnergy(n);
         if (game.save.coinLife >= 100) {
             game.save.coinLife -= 100;
             game.save.lives++;
@@ -498,7 +499,7 @@ public final class Level {
     /** An enemy was defeated by the player: energy for the special move. */
     public void onKill(Ents.Enemy e) {
         if (player != null) player.addEnergy(e.energy);
-        game.attemptKills++;
+        if (!Rewind.predicting) game.attemptKills++;
     }
 
     // ------------------------------------------------------------------ update
@@ -772,12 +773,18 @@ public final class Level {
         input = coopPin[localIdx];
         updateCamera();
         stateT++;
-        if (state == PLAY) game.attemptFrames++;
+        if (state == PLAY && !Rewind.predicting) game.attemptFrames++;
         boolean skip = stateT > 130 && (ins[0].aP || ins[0].cP || ins[1].aP || ins[1].cP);
-        if (state == DEAD && stateT > 110) game.onCoopFailed(this);
-        else if (state == CLEAR && (stateT > 420 || skip)) game.onLevelClear(this);
-        else if (state == BOSSWIN && (stateT > 460 || skip)) game.onLevelClear(this);
+        // the game acts on these only after a sure frame (see Game.netAdvance)
+        if (state == DEAD && stateT > 110) endNow = END_FAILED;
+        else if (state == CLEAR && (stateT > 420 || skip)) endNow = END_CLEAR;
+        else if (state == BOSSWIN && (stateT > 460 || skip)) endNow = END_CLEAR;
+        else endNow = 0;
     }
+
+    /** co-op: what this frame asks the game to do (start again from the checkpoint, level cleared) */
+    public static final int END_FAILED = 1, END_CLEAR = 2;
+    public int endNow;
 
     /** Co-op: a hero fell. Only when both are down the level starts again (from the checkpoint). */
     void heroDown(Player p) {
@@ -936,6 +943,7 @@ public final class Level {
     }
 
     public void checkpointTaken(Ents.Checkpoint c) {
+        if (Rewind.predicting) return; // Wi-Fi play: only sure frames move the checkpoint (both phones then agree)
         game.checkpointLevel = def.index;
         game.checkpointX = c.x;
         game.checkpointY = c.y + c.h - 22;

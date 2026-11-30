@@ -51,6 +51,82 @@ public final class NetCheck {
         }
     }
 
+    /** Smoothness of a Wi-Fi battle on a bad network, in real time (60 frames a second on both phones). */
+    public static void smooth(float loss, int jitterMs, int seconds) throws Exception {
+        for (int guess : new int[]{1, Net.MAX_GUESS}) {
+            int keep = Net.MAX_GUESS;
+            Net.MAX_GUESS = guess;
+            Game hg = new Game(498, 224, mem()), gg = new Game(400, 224, mem());
+            hg.save.seenIntro = gg.save.seenIntro = true;
+            BattleMenu hm = hg.bmenu, gm = gg.bmenu;
+            hm.mode = BattleMenu.MODE_HOST;
+            hm.cfg.hero = 0;
+            hm.cfg.arena = 7;
+            hm.cfg.stocks = 5;
+            java.util.Arrays.fill(hm.cfg.rivals, false);
+            hm.cfg.rivals[3] = true;
+            hm.openNet(true);
+            hm.step = BattleMenu.S_LOBBY;
+            hg.screen = Game.BSETUP;
+            gm.mode = BattleMenu.MODE_JOIN;
+            gm.cfg.hero = 2;
+            gm.openNet(false);
+            gm.step = BattleMenu.S_FIND;
+            gg.screen = Game.BSETUP;
+            gm.net.extraSeek.add(new InetSocketAddress("127.0.0.1", hm.net.localPort()));
+            long until = System.currentTimeMillis() + 10000;
+            while (gm.net.found.isEmpty() && System.currentTimeMillis() < until) {
+                tick(hg, gg);
+                Thread.sleep(2);
+            }
+            gm.joinHost(gm.net.found.get(0));
+            until = System.currentTimeMillis() + 10000;
+            while (!(hm.net.connected() && gm.net.welcomed) && System.currentTimeMillis() < until) {
+                tick(hg, gg);
+                Thread.sleep(2);
+            }
+            hm.net.lossForTests = gm.net.lossForTests = loss;
+            hm.net.jitterForTests = gm.net.jitterForTests = jitterMs;
+            for (int i = 0; i < 120; i++) { // pings at 60 fps with the bad network on
+                tick(hg, gg);
+                Thread.sleep(16);
+            }
+            hm.next();
+            for (int i = 0; i < 400 && !(hg.screen == Game.PLAY && gg.screen == Game.PLAY); i++) {
+                tick(hg, gg);
+                Thread.sleep(16);
+            }
+            for (int i = 0; i < 200; i++) { // the countdown
+                tick(hg, gg);
+                Thread.sleep(16);
+            }
+            Side h = new Side(hg), gs = new Side(gg);
+            hg.netStalls = gg.netStalls = hg.netLongestStall = gg.netLongestStall = 0;
+            hg.netGuessed = gg.netGuessed = hg.netReplayed = gg.netReplayed = 0;
+            long t0 = System.nanoTime(), next = t0;
+            int ticks = 0;
+            while (System.nanoTime() - t0 < seconds * 1000000000L && hg.screen == Game.PLAY && gg.screen == Game.PLAY) {
+                h.drive(2, 5);
+                gs.drive(2, 9);
+                hg.tick();
+                gg.tick();
+                ticks++;
+                next += 16666667L;
+                long sl = next - System.nanoTime();
+                if (sl > 0) Thread.sleep(sl / 1000000, (int) (sl % 1000000));
+            }
+            Net hn = hm.net, gn = gm.net;
+            System.out.println(String.format("%s, ping %.0f ms, delay %d frames: %d ticks; frozen ticks host %d (%.1f%%) friend %d (%.1f%%), longest freeze %d / %d ticks; "
+                            + "guessed frames %d / %d, played again %d / %d, waits to keep in step %d / %d, desync %b/%b",
+                    guess == 1 ? "OLD (wait for the friend)" : "NEW (guess and correct)", hn.rttMs, hn.delay, ticks, hg.netStalls, hg.netStalls * 100f / ticks,
+                    gg.netStalls, gg.netStalls * 100f / ticks, hg.netLongestStall, gg.netLongestStall, hg.netGuessed, gg.netGuessed, hg.netReplayed, gg.netReplayed,
+                    hn.syncWaits, gn.syncWaits, hn.desync, gn.desync));
+            hm.closeNet();
+            gm.closeNet();
+            Net.MAX_GUESS = keep;
+        }
+    }
+
     public static void run(float loss, int matches) throws Exception {
         Game hg = new Game(498, 224, mem()), gg = new Game(400, 224, mem());
         hg.save.seenIntro = gg.save.seenIntro = true;

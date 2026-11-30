@@ -206,7 +206,7 @@ public final class Ents {
                     Sfx.play(Sfx.POWER);
                     L.spawn(new FloatText(cx(), y, kind == FIRE ? "FIORE DI FUOCO!" : "FIORE DI GHIACCIO!", kind == FIRE ? 0xFFFFA060 : 0xFFA0E8FF));
                 } else {
-                    L.game.save.lives++;
+                    if (!Rewind.predicting) L.game.save.lives++;
                     Sfx.play(Sfx.LIFE);
                     L.spawn(new FloatText(cx(), y, "+1 VITA", 0xFF7CFF7C));
                 }

@@ -20,6 +20,7 @@ public final class Audio {
     }
 
     public void music(int id) {
+        if (Rewind.predicting) return; // Wi-Fi play: only sure frames change the music
         synchronized (this) {
             if (id == currentTrack) return;
         }
@@ -45,6 +46,7 @@ public final class Audio {
     }
 
     public synchronized void restartMusic() {
+        if (Rewind.predicting) return;
         musicPos = 0;
     }
 

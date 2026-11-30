@@ -11,6 +11,7 @@ public final class Sfx {
     static Audio audio;
 
     public static void play(int id) {
+        if (Rewind.quiet) return; // Wi-Fi play: a frame played again after a wrong guess already made its sounds
         if (audio != null) audio.sfx(id);
     }
 

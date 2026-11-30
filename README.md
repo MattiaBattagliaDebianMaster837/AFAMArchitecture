@@ -301,9 +301,19 @@ colleghi: non serve internet e non consuma dati.
 
 Come funziona: i due telefoni non si mandano le posizioni ma **solo i tasti premuti**, e ognuno simula la stessa
 identica partita (stessi calcoli, stessi numeri casuali, a prescindere dalla dimensione dello schermo). I tasti
-vengono applicati con un piccolo ritardo (da 2 a 6 fotogrammi, scelto in base al ping) così arrivano in tempo
-sull'altro telefono; ogni pacchetto ripete anche i tasti precedenti, quindi un pacchetto perso non conta.
-Ogni mezzo secondo i telefoni confrontano un'"impronta" della partita per accorgersi se qualcosa va storto.
+vengono applicati con un piccolo ritardo (2-4 fotogrammi, in base al ping) e ogni pacchetto ripete anche i tasti
+precedenti, quindi un pacchetto perso non conta.
+
+**Fluidità (dalla 2.1)**: sul Wi-Fi vero i pacchetti arrivano spesso a ondate (il telefono mette la scheda di rete in
+risparmio energetico). Prima il gioco si fermava ad aspettare i tasti dell'amico e poi recuperava di colpo: andava a
+scatti. Ora **non si ferma mai**: se i tasti dell'amico sono in ritardo li **prevede** (continua a fare quello che
+stava facendo) e, quando arrivano quelli veri, **torna indietro e rigioca** quei fotogrammi in un istante ("rollback",
+come nei picchiaduro online). Si salva lo stato della partita prima delle previsioni e lo si rimette quando servono
+correzioni. Solo i fotogrammi sicuri cambiano schermata, musica e salvataggi. In più, durante il gioco in due, il
+telefono tiene il Wi-Fi in **modalità a bassa latenza** (niente risparmio energetico), i pacchetti partono da un
+thread separato e i due telefoni restano allo stesso passo (quello in anticipo aspetta un fotogramma ogni tanto).
+In una prova con 150 ms di ritardi a ondate e il 10% di pacchetti persi i fotogrammi fermi sono passati dal 42%
+allo 0,2%. Ogni mezzo secondo i telefoni confrontano un'"impronta" della partita per accorgersi se qualcosa va storto.
 Rete: UDP, porta 47322; la ricerca usa un broadcast sulla rete locale.
 
 ## La storia in due (Wi-Fi)
@@ -331,7 +341,7 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (questa è la 2.0, non si collega con la 1.9).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (la 2.1 non si collega con la 2.0 o la 1.9).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -346,7 +356,8 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     TownArt (sfondi delle quattro città: Capo d'Orlando, Paceco, Barcellona P.G., Naso),
     Battle/Cpu/BattleMenu (modalità battaglia: regole e arene, avversari controllati dal telefono, schermate),
     ArenaArt (sfondi delle arene dell'Etna, della Scala dei Turchi, della Valle dei Templi, di Cerere e del Festino),
-    Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti in lockstep, per battaglia e storia in due),
+    Net (Wi-Fi: ricerca della partita, connessione, scambio dei tasti, per battaglia e storia in due),
+    Rewind (salva e rimette lo stato della partita: previsione e rollback del gioco in Wi-Fi), Rng (numeri casuali),
     CoopMenu (schermate della storia in due),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
 app/src/it/pixelquest/game/   parte Android: MainActivity, GameView (SurfaceView, touch, AudioTrack)
@@ -387,6 +398,8 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots bot      # verifica che og
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots fuzz 4000
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots controls  # test di reattività dei comandi touch
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots lan 0.2 3 # due partite complete in Wi-Fi su localhost, 20% di pacchetti persi
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots smooth 0.1 150 30 # fluidità in tempo reale su una rete lenta: vecchio vs nuovo
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rewind    # tornare indietro e rigiocare non lascia tracce
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

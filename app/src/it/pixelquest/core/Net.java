@@ -21,14 +21,16 @@ import java.util.Random;
  * the host's address can also be typed in by hand (it is shown on the host's screen). Then the friend joins,
  * the host picks the arena and starts.
  * <p>
- * The match runs in lockstep: both phones simulate the same battle frame by frame (same seed, deterministic
- * engine) and only the buttons are sent, a few bytes per frame. Each packet repeats the last 16 frames, so a lost
- * packet costs nothing. Buttons are applied a few frames later (the input delay, chosen from the measured round
- * trip) so the friend's have time to arrive; if they are late the game waits for them. Every half second the two
- * phones compare a fingerprint of the state, to notice a desync.
+ * Both phones simulate the same match frame by frame (same seed, deterministic engine) and only the buttons are
+ * sent, a few bytes per frame. Each packet repeats the last 16 frames, so a lost packet costs nothing. Buttons are
+ * applied a couple of frames later (the input delay) so the friend's usually arrive in time. When they are late
+ * (Wi-Fi often delivers packets in bursts) the game does not stop: it guesses them (the friend keeps doing what
+ * they were doing) and, when the real ones arrive, rewinds and plays those frames again (see {@link Rewind}). The two
+ * phones also keep in step: the one running ahead waits a frame now and then. Every half second they compare a
+ * fingerprint of the sure state, to notice a desync.
  */
 public final class Net {
-    public static final int PORT = 47322, VERSION = 2, RING = 1024, SEND_BACK = 16;
+    public static final int PORT = 47322, VERSION = 3, RING = 1024, SEND_BACK = 16;
     static final String MAGIC = "UPARTY";
     static final long SEC = 1_000_000_000L;
 
@@ -106,8 +108,20 @@ public final class Net {
     /** after the end of a level: keep sending the last buttons for a while, so the friend can finish it too */
     private long lingerT, lingerUntil;
     int startMatchId;
-    public int delay = 3;
-    int inFrame, simFrame;
+    public int delay = 2;
+    /** frames of this phone's buttons recorded so far */
+    int inFrame;
+    /** frames played with both phones' buttons known (the sure frames) */
+    int simFrame;
+    /** latest frame of the friend's buttons received */
+    int peerLast = -1;
+    /** frames this phone may play on a guess before it waits for the friend */
+    public static int MAX_GUESS = 10;
+    /** how far ahead of the friend each phone sees itself, smoothed (to keep the two in step) */
+    private float myAhead, peerAhead;
+    private int syncCool, pendPress;
+    /** frames this phone skipped to let the friend catch up (tests) */
+    public int syncWaits;
     private final byte[] myAx = new byte[RING], myBtn = new byte[RING];
     private final byte[] peerAx = new byte[RING], peerBtn = new byte[RING];
     private final int[] peerTag = new int[RING];
@@ -171,9 +185,54 @@ public final class Net {
         return sock != null ? sock.getLocalPort() : -1;
     }
 
+    // packets go out from their own thread: a send can block for milliseconds on a busy Wi-Fi, never on the game
+    private final java.util.ArrayDeque<Object[]> outbox = new java.util.ArrayDeque<>();
+    private long lastDue;
+
+    private void startTx() {
+        Thread tx = new Thread(new Runnable() {
+            public void run() {
+                while (running) {
+                    Object[] m;
+                    synchronized (outbox) {
+                        while (running && outbox.isEmpty()) {
+                            try {
+                                outbox.wait(100);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                        }
+                        if (!running) return;
+                        m = outbox.peekFirst();
+                        long wait = (Long) m[2] - System.nanoTime();
+                        if (wait > 0) { // test hook: a late packet (simulated bad Wi-Fi)
+                            try {
+                                outbox.wait(Math.max(1, wait / 1000000), 0);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            continue;
+                        }
+                        outbox.pollFirst();
+                    }
+                    try {
+                        byte[] d = (byte[]) m[1];
+                        sock.send(new DatagramPacket(d, d.length, (InetSocketAddress) m[0]));
+                    } catch (Exception ignored) {
+                        // no network right now: the next packet will try again
+                    }
+                }
+            }
+        }, "uniparty-send");
+        tx.setDaemon(true);
+        tx.setPriority(Thread.MAX_PRIORITY);
+        tx.start();
+    }
+
     private void startRx() {
         running = true;
         lastHeard = System.nanoTime();
+        startTx();
         rx = new Thread(new Runnable() {
             public void run() {
                 byte[] buf = new byte[1500];
@@ -193,12 +252,24 @@ public final class Net {
             }
         }, "uniparty-net");
         rx.setDaemon(true);
+        rx.setPriority(Thread.MAX_PRIORITY);
         rx.start();
     }
 
     public void close() {
-        if (peer != null) for (int i = 0; i < 3; i++) sendText(peer, "BYE");
+        if (peer != null && sock != null) { // right now, not through the queue: the socket is about to close
+            byte[] d = (MAGIC + "|BYE").getBytes(java.nio.charset.Charset.forName("UTF-8"));
+            for (int i = 0; i < 3; i++)
+                try {
+                    sock.send(new DatagramPacket(d, d.length, peer));
+                } catch (Exception ignored) {
+                }
+        }
         running = false;
+        synchronized (outbox) {
+            outbox.clear();
+            outbox.notifyAll();
+        }
         if (sock != null) sock.close();
     }
 
@@ -209,14 +280,22 @@ public final class Net {
 
     /** Test hook: drop this fraction of the outgoing packets (simulates a bad Wi-Fi). */
     public float lossForTests;
+    /** Test hook: delay packets by up to this many ms, now and then in bursts (Wi-Fi power saving does that). */
+    public int jitterForTests;
 
     private void send(InetSocketAddress to, byte[] d) {
         if (to == null || sock == null) return;
         if (lossForTests > 0 && rnd.nextFloat() < lossForTests) return;
-        try {
-            sock.send(new DatagramPacket(d, d.length, to));
-        } catch (Exception ignored) {
-            // no network right now: the next packet will try again
+        long now = System.nanoTime(), due = now;
+        if (jitterForTests > 0) {
+            float r = rnd.nextFloat();
+            long ms = r < 0.15f ? rnd.nextInt(jitterForTests + 1) : rnd.nextInt(jitterForTests / 5 + 1);
+            due = Math.max(now + ms * 1000000L, lastDue); // packets keep their order, as on Wi-Fi
+            lastDue = due;
+        }
+        synchronized (outbox) {
+            if (outbox.size() < 256) outbox.addLast(new Object[]{to, d, due});
+            outbox.notifyAll();
         }
     }
 
@@ -520,9 +599,7 @@ public final class Net {
         int id;
         do id = rnd.nextInt(); while (id == 0 || id == matchId);
         matchId = id;
-        // input delay from the round trip: half of it, in frames, plus one frame of margin
-        float rtt = rttMs < 0 ? 40 : rttMs;
-        delay = Math.max(2, Math.min(6, (int) Math.ceil(rtt / 2 / 16.7f) + 1));
+        delay = delayFor(rttMs);
         int mask = 0;
         for (int i = 0; i < c.rivals.length; i++) if (c.rivals[i]) mask |= 1 << i;
         startMsg = (MAGIC + "|START|" + id + "|" + c.seed + "|" + delay + "|" + c.arena + "|" + c.stocks + "|" + c.level + "|" + c.hero + "|"
@@ -549,8 +626,7 @@ public final class Net {
         do id = rnd.nextInt(); while (id == 0 || id == matchId);
         matchId = id;
         c.id = id;
-        float rtt = rttMs < 0 ? 40 : rttMs;
-        delay = Math.max(2, Math.min(6, (int) Math.ceil(rtt / 2 / 16.7f) + 1));
+        delay = delayFor(rttMs);
         startMsg = (MAGIC + "|CSTART|" + id + "|" + delay + "|" + c.level + "|" + c.hostHero + "|" + c.hostUpg + "|" + c.guestHero + "|"
                 + c.guestUpg + "|" + c.simW + "|" + (ck ? 1 : 0) + "|" + Float.floatToIntBits(ckX) + "|" + Float.floatToIntBits(ckY))
                 .getBytes(java.nio.charset.Charset.forName("UTF-8"));
@@ -587,6 +663,15 @@ public final class Net {
         beginMatch();
     }
 
+    /**
+     * Input delay: frames between pressing a button and its effect on both phones. Short, because late buttons are
+     * guessed and corrected instead of waited for; a bit longer on a slow network, so fewer guesses go wrong.
+     */
+    static int delayFor(float rtt) {
+        if (rtt < 0) rtt = 40;
+        return Math.max(2, Math.min(4, Math.round(rtt / 2 / 16.7f) + 1));
+    }
+
     /** Both phones, right before frame 0 of a match. */
     public void beginMatch() {
         for (int i = 0; i < RING; i++) peerTag[i] = -1;
@@ -596,6 +681,9 @@ public final class Net {
         desync = false;
         waiting = 0;
         simFrame = 0;
+        peerLast = -1;
+        myAhead = peerAhead = 0;
+        syncCool = pendPress = 0;
         // the first frames have no buttons on either phone
         for (int f = 0; f < delay; f++) {
             myAx[f] = 0;
@@ -606,15 +694,44 @@ public final class Net {
         coopStart = null;
     }
 
-    /** Record this phone's buttons for the next input frame and send the recent ones. */
-    public void pushLocal(Input in) {
-        if (inFrame < simFrame + delay + 1) {
+    /** Frames that can be shown now: every recorded button of this phone, minus the input delay. */
+    public int target() {
+        return inFrame - delay;
+    }
+
+    /**
+     * Record this phone's buttons for the next frame and send the recent ones. Returns false when this phone has to
+     * wait a frame: too far ahead of the friend's buttons (it would be guessing too much), or keeping in step with a
+     * slower phone. A press made meanwhile is kept for the next frame.
+     */
+    public boolean pushLocal(Input in) {
+        int press = (in.aP ? 16 : 0) | (in.bP ? 32 : 0) | (in.cP ? 64 : 0) | (in.sP ? 128 : 0);
+        boolean ok = room();
+        if (ok) {
             int k = inFrame % RING;
             myAx[k] = (byte) Math.max(-100, Math.min(100, Math.round(in.ax * 100)));
-            myBtn[k] = (byte) ((in.a ? 1 : 0) | (in.b ? 2 : 0) | (in.c ? 4 : 0) | (in.s ? 8 : 0));
+            myBtn[k] = (byte) ((in.a ? 1 : 0) | (in.b ? 2 : 0) | (in.c ? 4 : 0) | (in.s ? 8 : 0) | press | pendPress);
+            pendPress = 0;
             inFrame++;
-        }
+        } else pendPress |= press;
         sendInputs();
+        return ok;
+    }
+
+    private boolean room() {
+        if (target() - simFrame >= MAX_GUESS) return false;
+        if (peerLast < 0) return true;
+        myAhead += ((inFrame - 1 - peerLast) - myAhead) * 0.05f;
+        if (syncCool > 0) {
+            syncCool--;
+            return true;
+        }
+        if (myAhead - peerAhead > 2.5f) { // this phone runs ahead of the friend's: wait one frame, then look again
+            syncCool = 20;
+            syncWaits++;
+            return false;
+        }
+        return true;
     }
 
     private void sendInputs() {
@@ -631,6 +748,7 @@ public final class Net {
         }
         out.putInt(lastSumFrame);
         out.putInt(lastSum);
+        out.put((byte) Math.max(-120, Math.min(120, Math.round(myAhead))));
         byte[] d = new byte[out.position()];
         out.flip();
         out.get(d);
@@ -654,7 +772,9 @@ public final class Net {
                 peerTag[k] = f;
             }
         }
+        if (last > peerLast) peerLast = last;
         int sf = b.getInt(), sv = b.getInt();
+        if (b.remaining() > 0) peerAhead += (b.get() - peerAhead) * 0.2f;
         if (sf > peerSumFrame) {
             peerSumFrame = sf;
             peerSum = sv;
@@ -662,17 +782,26 @@ public final class Net {
         if (sf >= 0 && sumTag[(sf / 30) % sumTag.length] == sf && sumVal[(sf / 30) % sumTag.length] != sv) desync = true;
     }
 
-    /** Both buttons known for the next frame: it can be simulated. */
-    public boolean canStep() {
-        return matchId != 0 && simFrame < inFrame && peerTag[simFrame % RING] == simFrame;
+    /** The friend's buttons for frame f have arrived. */
+    public boolean peerKnown(int f) {
+        return matchId != 0 && f >= 0 && peerTag[f % RING] == f;
     }
 
-    /** Fill the inputs of the two human fighters for the next frame (host's first). */
-    public void fill(Input hostIn, Input guestIn) {
-        int k = simFrame % RING;
+    /**
+     * Fill the inputs of the two human players for frame f (host's first). The friend's buttons, if they haven't
+     * arrived yet, are guessed: held as in the latest frame known, no new presses.
+     */
+    public void fill(int f, Input hostIn, Input guestIn) {
+        int k = f % RING;
         Input mine = host ? hostIn : guestIn, theirs = host ? guestIn : hostIn;
         set(mine, myAx[k], myBtn[k]);
-        set(theirs, peerAx[k], peerBtn[k]);
+        if (peerTag[k] == f) set(theirs, peerAx[k], peerBtn[k]);
+        else {
+            int g = f - 1;
+            while (g >= 0 && g >= simFrame - 1 && peerTag[g % RING] != g) g--;
+            if (g >= 0 && peerTag[g % RING] == g) set(theirs, peerAx[g % RING], (byte) (peerBtn[g % RING] & 15));
+            else set(theirs, (byte) 0, (byte) 0);
+        }
     }
 
     private static void set(Input in, byte ax, byte btn) {
@@ -684,13 +813,14 @@ public final class Net {
         in.keyS = (btn & 8) != 0;
         in.keyPause = false;
         in.latch(null);
+        // presses travel as such (a second finger on a held button is a press too): no history needed
+        in.aP = (btn & 16) != 0;
+        in.bP = (btn & 32) != 0;
+        in.cP = (btn & 64) != 0;
+        in.sP = (btn & 128) != 0;
     }
 
-    /** After simulating a frame: every half second remember a fingerprint of the state. */
-    public void stepped(Battle b) {
-        stepped(simFrame % 30 == 0 ? b.checksum() : 0);
-    }
-
+    /** After a sure frame: every half second remember a fingerprint of the state. */
     public void stepped(int checksum) {
         int f = simFrame;
         if (f % 30 == 0) {

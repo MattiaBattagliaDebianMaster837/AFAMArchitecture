@@ -77,6 +77,8 @@ public class Sim {
                 }
             }
         });
+        else if (sc.equals("rewind")) it.pixelquest.core.RewindCheck.run(g);
+        else if (sc.equals("smooth")) it.pixelquest.core.NetCheck.smooth(args.length > 2 ? Float.parseFloat(args[2]) : 0.1f, args.length > 3 ? Integer.parseInt(args[3]) : 150, args.length > 4 ? Integer.parseInt(args[4]) : 30);
         else if (sc.equals("coop")) {
             String[] ls = (args.length > 3 ? args[3] : "0,3,10,17,18,33").split(",");
             int[] lv = new int[ls.length];

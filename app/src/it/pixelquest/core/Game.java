@@ -210,6 +210,7 @@ public final class Game {
         level.makeCoop(new int[]{c.hostHero, c.guestHero}, new int[]{c.hostUpg, c.guestUpg}, n.host ? 0 : 1, c.simW);
         if (n.host) n.beginMatch();
         else n.beginCoop(c);
+        netReset();
         coopLeave = false;
         touch.cancelAll();
         audio.music(def.music);
@@ -489,6 +490,7 @@ public final class Game {
         else {
             b = new Battle(this, c, param == -2 ? 0 : 1, n);
             n.beginMatch();
+            netReset();
         }
         level = b.level;
         bmenu.last = b;
@@ -518,6 +520,7 @@ public final class Game {
             if (n.error != null) coop.closeNet();
             else n.quitMatch();
             level.dropPartner(why + ": CONTINUI DA SOLO");
+            netReset();
             return;
         }
         if (coopLeave) {
@@ -542,14 +545,9 @@ public final class Game {
             Sfx.play(Sfx.PAUSE);
         }
         n.pushLocal(coopLeave ? NEUTRAL : input);
-        int steps = 0;
-        while (steps < 3 && nextScreen < 0 && level.coop && n.canStep()) {
-            n.fill(netIn[0], netIn[1]);
-            level.updateCoop(netIn); // may start the level again (both fell): then go on with the new one
-            n.stepped(level.coop ? level.checksum() : 0);
-            steps++;
-        }
-        n.waiting = steps == 0 ? n.waiting + 1 : 0;
+        int shown = netAdvance(n);
+        n.waiting = shown == 0 ? n.waiting + 1 : 0;
+        netCount(shown);
     }
 
     private void renderCoopOverlay(Gfx g, Net n) {
@@ -638,19 +636,123 @@ public final class Game {
             Sfx.play(Sfx.PAUSE);
         }
         n.pushLocal(netLeave || b.over ? NEUTRAL : input);
-        int steps = 0;
-        while (steps < 3 && n.canStep()) {
-            n.fill(netIn[0], netIn[1]);
-            b.update(netIn);
-            n.stepped(b);
-            steps++;
+        int shown = netAdvance(n);
+        n.waiting = shown == 0 ? n.waiting + 1 : 0;
+        netCount(shown);
+    }
+
+    /** Smoothness (tests): game ticks that showed no new frame, the longest run of them. */
+    public int netStalls, netLongestStall;
+    private int netStallRun;
+
+    private void netCount(int shown) {
+        if (shown == 0) {
+            netStalls++;
+            netLongestStall = Math.max(netLongestStall, ++netStallRun);
+        } else netStallRun = 0;
+    }
+
+    // ------------------------------------------------------------------ Wi-Fi: sure frames, guessed frames
+    /** the sure state of the match, saved before frames played on a guess of the friend's buttons */
+    private final Rewind rewind = new Rewind();
+    /** frames shown so far, sure or guessed (-1: only sure frames are shown) */
+    private int guessedTo = -1;
+    /** frames whose sounds have been played */
+    private int soundsTo;
+    /** frames played again after a wrong guess (tests) */
+    public int netReplayed, netGuessed;
+
+    private void netReset() {
+        rewind.clear();
+        guessedTo = -1;
+        soundsTo = 0;
+    }
+
+    /**
+     * Advance a Wi-Fi match (battle or story for two) to "now": first the frames whose buttons are all known (the
+     * sure ones: they alone play music, change screens and count for the save), then, if the friend's buttons are
+     * late, frames played on a guess, shown at once so the game never stops. When the late buttons arrive, the sure
+     * state is put back and those frames are played again with them. Returns how many new frames are on screen.
+     */
+    private int netAdvance(Net n) {
+        int before = guessedTo >= 0 ? guessedTo : n.simFrame;
+        int target = n.target();
+        if (rewind.saved() && n.peerKnown(n.simFrame)) { // the friend's buttons arrived: back to the sure state
+            rewind.restore();
+            rewind.clear();
+            netReplayed += guessedTo - n.simFrame;
+            guessedTo = -1;
         }
-        n.waiting = steps == 0 ? n.waiting + 1 : 0;
-        if (b.over && b.overT > 140) {
-            bmenu.last = b;
-            n.linger(); // the friend may be a frame or two behind: keep its last buttons coming
-            go(BRESULT, 0);
+        if (guessedTo < 0) {
+            while (n.simFrame < target && n.peerKnown(n.simFrame)) {
+                int f = n.simFrame;
+                n.fill(f, netIn[0], netIn[1]);
+                Rewind.quiet = f < soundsTo; // sounds only the first time a frame is shown
+                netStep();
+                Rewind.quiet = false;
+                soundsTo = Math.max(soundsTo, f + 1);
+                n.stepped(f % 30 == 0 ? netChecksum() : 0);
+                if (netEndOfSureFrame(n)) return 1;
+            }
         }
+        if (n.simFrame < target && nextScreen < 0) {
+            int from = guessedTo >= 0 ? guessedTo : n.simFrame;
+            if (guessedTo < 0) rewind.save(netRoot());
+            Rewind.predicting = true;
+            try {
+                for (int f = from; f < target; f++) {
+                    n.fill(f, netIn[0], netIn[1]);
+                    Rewind.quiet = f < soundsTo;
+                    netStep();
+                    soundsTo = Math.max(soundsTo, f + 1);
+                    netGuessed++;
+                }
+            } finally {
+                Rewind.predicting = false;
+                Rewind.quiet = false;
+            }
+            guessedTo = target;
+        }
+        int now = guessedTo >= 0 ? guessedTo : n.simFrame;
+        return now - before;
+    }
+
+    private Object netRoot() {
+        return level.battle != null ? level.battle : level;
+    }
+
+    private void netStep() {
+        if (level.battle != null) level.battle.update(netIn);
+        else level.updateCoop(netIn);
+    }
+
+    private int netChecksum() {
+        return level.battle != null ? level.battle.checksum() : level.checksum();
+    }
+
+    /** After a sure frame: the end of a battle, a level cleared or failed by the two. True: stop playing frames. */
+    private boolean netEndOfSureFrame(Net n) {
+        Battle b = level.battle;
+        if (b != null) {
+            if (b.over && b.overT > 140) {
+                bmenu.last = b;
+                n.linger(); // the friend may be a frame or two behind: keep its last buttons coming
+                go(BRESULT, 0);
+                return true;
+            }
+            return false;
+        }
+        if (level.endNow == Level.END_FAILED) { // both fell: the level starts again from the checkpoint
+            onCoopFailed(level);
+            netReset();
+            soundsTo = n.simFrame;
+            return false;
+        }
+        if (level.endNow == Level.END_CLEAR) {
+            onLevelClear(level);
+            return true;
+        }
+        return false;
     }
 
     private void renderNetOverlay(Gfx g, Net n) {
@@ -918,7 +1020,7 @@ public final class Game {
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
         }
-        g.text("V2.0", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.1", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {

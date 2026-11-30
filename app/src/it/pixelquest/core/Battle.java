@@ -1,7 +1,6 @@
 package it.pixelquest.core;
 
 import java.util.ArrayList;
-import java.util.Random;
 
 /**
  * Battle mode, Smash style: the five heroes fight on an arena with the same moves as in the story (walk, run,
@@ -231,7 +230,7 @@ public final class Battle {
     final ArrayList<Cpu> cpus = new ArrayList<>();
     final Input[] inputs;
     /** all the randomness of the match: seeded the same on both phones in a Wi-Fi battle */
-    final Random rnd;
+    final Rng rnd;
     /** which fighter is played on this phone (0 = who created the match, 1 = the friend who joined) */
     public final int localIdx;
     /** Wi-Fi link, or null */
@@ -261,7 +260,7 @@ public final class Battle {
         this.game = game;
         this.cfg = cfg;
         this.net = net;
-        this.rnd = cfg.seed != 0 ? new Random(cfg.seed) : new Random();
+        this.rnd = new Rng(cfg.seed != 0 ? cfg.seed : System.nanoTime());
         arenaIdx = cfg.randomArena() ? rnd.nextInt(ARENAS.length) : cfg.arena;
         this.arena = ARENAS[arenaIdx];
         LevelDef def = new LevelDef(arena.name, arena.world, arena.stage, arena.music, arena.rows);

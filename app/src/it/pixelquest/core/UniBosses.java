@@ -1,6 +1,5 @@
 package it.pixelquest.core;
 
-import java.util.Random;
 
 /** Bosses of the University of Palermo worlds and their special hazards. */
 public final class UniBosses {
@@ -19,7 +18,7 @@ public final class UniBosses {
 
     // ============================================================ shared helpers
     abstract static class Prof extends Bosses.Boss {
-        final Random rnd = new Random(7);
+        final Rng rnd = new Rng(7);
         int fade = 255;
 
         Prof(float x, float y, int w, int h, int hp, String name) {
