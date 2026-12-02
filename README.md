@@ -510,6 +510,8 @@ loro, in spalla.
   sconfigge il Re dei Germi nello **stomaco** (sputa il fuoco del totem). Fuori lo guidate voi, grande come una casa:
   **A** pugno (spacca i massi), **B** fuoco (scioglie il ghiaccio), **S** torna dentro. Dal posto di guida nel
   cervello si torna fuori.
+- **l'obiettivo**: cosa fare adesso e dove andare compare per qualche secondo in alto ogni volta che si entra in un
+  posto, ed è sempre scritto nel menu di pausa (SQUADRA).
 - **blocchi "?"**: si colpiscono saltandoci sotto; i **blocchi viola "!"** ci arriva solo il saltone. Il **libretto
   universitario rosso** è il punto di salvataggio. **Pausa**: la squadra, gli oggetti, i vestiti, il titolo.
 - **i nemici si vedono** e vengono verso di voi: toccarli fa iniziare la battaglia; saltarci sopra o colpirli col

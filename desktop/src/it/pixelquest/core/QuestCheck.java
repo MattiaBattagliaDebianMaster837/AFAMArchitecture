@@ -219,7 +219,7 @@ public final class QuestCheck {
         story();
         String s = q.serialize();
         Quest q2 = new Quest(g);
-        expect(q2.load(s) && q2.party.lvl[0] == q.party.lvl[0] && q2.flags[52] && q2.party.coins == q.party.coins && q2.stickers == q.stickers,
+        expect(q2.load(s) && q2.goal.equals(q.goal) && q2.party.lvl[0] == q.party.lvl[0] && q2.flags[52] && q2.party.coins == q.party.coins && q2.stickers == q.stickers,
                 "saved and loaded back (" + s.length() + " characters)");
         System.out.println(fails == 0 ? "quest: all checks passed" : "quest: " + fails + " checks FAILED");
     }
@@ -271,6 +271,7 @@ public final class QuestCheck {
         walk(32, 0);
         in("paese12");
         expect(q.flags[14], "the little ones plant the carob seed by the canal");
+        expect(q.goal.contains("FARO") && q.goal.contains("2026"), "the objective says where to go: back to the lighthouse, to 2026");
         blockAbove(8, 11);
         expect(q.stickers == 3, "a sticker in the square (3/6)");
         fightAll();

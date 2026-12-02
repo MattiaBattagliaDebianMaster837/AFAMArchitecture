@@ -32,6 +32,9 @@ final class Quest {
     final HashSet<String> used = new HashSet<>();
     /** pieces: the crystals of time; stickers: little Francesco's stickers */
     int abilities, pieces, action, stickers;
+    /** what to do now (written by the story), shown for a moment in each new place and in the pause menu */
+    String goal = "";
+    int goalT;
     /** where Andrea Gigante stands outside while the heroes are inside him */
     String gRoom;
     int gX, gY;
@@ -171,7 +174,8 @@ final class Quest {
             u.append(k);
         }
         b.append(u).append('/').append(action).append('/').append(stickers).append('/');
-        b.append(gRoom == null ? "-" : gRoom).append(',').append(gX).append(',').append(gY);
+        b.append(gRoom == null ? "-" : gRoom).append(',').append(gX).append(',').append(gY).append('/');
+        b.append(goal.replace('/', ' '));
         return b.toString();
     }
 
@@ -219,6 +223,8 @@ final class Quest {
             if (p.length > 18 && !p[18].isEmpty()) for (String k : p[18].split(",")) used.add(k);
             action = p.length > 19 ? Integer.parseInt(p[19]) : 0;
             stickers = p.length > 20 ? Integer.parseInt(p[20]) : 0;
+            goal = p.length > 22 ? p[22] : "";
+            if (goal.isEmpty()) goal = guessGoal();
             gRoom = null;
             if (p.length > 21) {
                 String[] gg = p[21].split(",");
@@ -236,6 +242,24 @@ final class Quest {
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    /** the story's steps, the last first: the flag of a step and the scene that gives what to do next */
+    static final Object[][] STEPS = {{52, "finale"}, {51, "gigante_castello"}, {50, "cortile12_arrivo"}, {41, "prigione_garbo"},
+            {40, "prigione_piccoli"}, {36, "nave_arrivo"}, {35, "lab_fading"}, {32, "cratere_boss"}, {30, "etna_arrivo"},
+            {27, "gigante_trivella"}, {5, "stomaco_boss"}, {25, "gigante_ghiaccio"}, {4, "braccio_pugno"}, {23, "gigante_braccia"},
+            {3, "cervello_cammina"}, {21, "bosco_boss"}, {20, "bosco_arrivo"}, {15, "molo_boss"}, {12, "lab_phon"},
+            {17, "paese26_albero"}, {14, "paese_seme"}, {13, "spiaggia_piccoli"}, {11, "faro_arrivo"}, {10, "start"}};
+
+    /** a save from before the objectives: what to do, from how far the story went */
+    String guessGoal() {
+        for (Object[] st : STEPS) {
+            if (!flags[(Integer) st[0]]) continue;
+            String[] s = QuestData.script((String) st[1]);
+            if (s == null) continue;
+            for (int i = s.length - 1; i >= 0; i--) if (s[i].startsWith("goal ")) return s[i].substring(5);
+        }
+        return "";
     }
 
     void saveGame() {
@@ -359,6 +383,7 @@ final class Quest {
         rh = room.rows.length;
         refreshGrid();
         split = false;
+        goalT = 200;
         ents.clear();
         for (String line : room.ents) ents.add(parseEnt(line));
         float x = pixels ? px : px * 16 + 8, y = pixels ? py : py * 16 + 12;
@@ -499,6 +524,7 @@ final class Quest {
         pieces = 0;
         stickers = 0;
         gRoom = null;
+        goal = "";
         action = 0;
         frames = 0;
         scr = null;
@@ -1480,6 +1506,10 @@ final class Quest {
                 break;
             }
             case "note": say(null, rest.replace("|", "\n")); break;
+            case "goal":
+                goal = rest;
+                goalT = 240;
+                break;
             case "page":
                 page = rest.split("\\|");
                 mode = M_PAGE;
@@ -2212,6 +2242,16 @@ final class Quest {
         }
         renderTint(gx, cx, cy);
         renderFieldHud(gx);
+        if (goalT > 0 && goal.length() > 0 && mode == M_FIELD && !busy()) {
+            if (!fast) goalT--;
+            java.util.List<String> ls = Rpg.wrap("OBIETTIVO: " + goal, g.W - 250);
+            int bw = 0;
+            for (String l : ls) bw = Math.max(bw, Gfx.textW(l, 1));
+            int bx = g.W / 2 - bw / 2 - 6, by = 30, a = Math.min(220, goalT * 8);
+            gx.fillA(bx, by, bw + 12, 6 + ls.size() * 10, 0xFF101028, a);
+            gx.rect(bx, by, bw + 12, 6 + ls.size() * 10, 0xFF7AE8FF);
+            for (int i = 0; i < ls.size(); i++) gx.textC(ls.get(i), g.W / 2, by + 4 + i * 10, 0xFF9AE8FF, 0xFF000000, 1);
+        }
         if (talking) renderTalk(gx);
         if (noticeT > 0 && notice != null) {
             int w = Gfx.textW(notice, 1) + 16;
@@ -2570,7 +2610,7 @@ final class Quest {
             case 0: {
                 for (int h = 0; h < 2; h++) {
                     int x = g.W / 2 - 170 + h * 172, y = 30;
-                    panel(gx, x, y, 168, 150, 0xFF6A6A9A);
+                    panel(gx, x, y, 168, 118, 0xFF6A6A9A);
                     gx.blit(Hero.ALL[h].frames[HeroArt.FRONT], x + 6, y + 6);
                     gx.textO(Hero.ALL[h].name, x + 30, y + 6, 0xFFFFE070, 0xFF000000, 1);
                     int nx = Rpg.expFor(Math.min(Rpg.MAX_LV, party.lvl[h] + 1));
@@ -2578,13 +2618,17 @@ final class Quest {
                     gx.textO("AL PROSSIMO: " + Math.max(0, nx - party.exp[h]), x + 30, y + 27, 0xFFB0B0C8, 0xFF000000, 1);
                     gx.textO("PV " + party.hp[h] + "/" + party.stat(h, 0) + "   PA " + party.pa[h] + "/" + party.stat(h, 1), x + 8, y + 44, 0xFFFFFFFF, 0xFF000000, 1);
                     gx.textO("POT " + party.stat(h, 2) + "   DIF " + party.stat(h, 3) + "   VEL " + party.stat(h, 4), x + 8, y + 56, 0xFFFFFFFF, 0xFF000000, 1);
-                    gx.textO("MAGLIA:", x + 8, y + 74, 0xFFB0B0C8, 0xFF000000, 1);
-                    gx.textO(party.gear[h][0] >= 0 ? QuestData.GEAR_NAME[party.gear[h][0]] : "-", x + 8, y + 84, 0xFFFFFFFF, 0xFF000000, 1);
-                    gx.textO("ACCESSORIO:", x + 8, y + 98, 0xFFB0B0C8, 0xFF000000, 1);
-                    gx.textO(party.gear[h][1] >= 0 ? QuestData.GEAR_NAME[party.gear[h][1]] : "-", x + 8, y + 108, 0xFFFFFFFF, 0xFF000000, 1);
+                    gx.textO("MAGLIA:", x + 8, y + 70, 0xFFB0B0C8, 0xFF000000, 1);
+                    gx.textO(party.gear[h][0] >= 0 ? QuestData.GEAR_NAME[party.gear[h][0]] : "-", x + 8, y + 80, 0xFFFFFFFF, 0xFF000000, 1);
+                    gx.textO("ACCESSORIO:", x + 8, y + 94, 0xFFB0B0C8, 0xFF000000, 1);
+                    gx.textO(party.gear[h][1] >= 0 ? QuestData.GEAR_NAME[party.gear[h][1]] : "-", x + 8, y + 104, 0xFFFFFFFF, 0xFF000000, 1);
                 }
                 gx.textC("MONETE " + party.coins + "   CRISTALLI " + pieces + "/5   FIGURINE " + stickers + "/6   ORE " + frames / 216000 + ":" + ((frames / 3600) % 60 < 10 ? "0" : "") + (frames / 3600) % 60,
-                        g.W / 2, 188, 0xFFFFE070, 0xFF000000, 1);
+                        g.W / 2, 154, 0xFFFFE070, 0xFF000000, 1);
+                if (goal.length() > 0) {
+                    java.util.List<String> ls = Rpg.wrap("OBIETTIVO: " + goal, g.W - 40);
+                    for (int i = 0; i < Math.min(4, ls.size()); i++) gx.textC(ls.get(i), g.W / 2, 168 + i * 10, 0xFF9AE8FF, 0xFF000000, 1);
+                }
                 break;
             }
             case 1: {
