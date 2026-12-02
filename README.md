@@ -12,6 +12,9 @@ C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo person
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
 E c'è il **combattimento RPG**, a turni come nei giochi di ruolo: uno o due eroi contro uno-quattro avversari, con
 blocchi di comando, attacchi da premere al momento giusto, schivate e contrattacchi.
+E poi la **STORIA RPG**, *La leggenda dell'Arancina d'Oro*: un gioco di ruolo d'avventura con Mattia e Giuseppe
+in giro per la Sicilia vista dall'alto, salti, martello, salto in spalla, nemici sulla mappa, battaglie a turni,
+negozi, vestiti, livelli e un cattivo, il Conte Scirocco (vedi [Storia RPG](#storia-rpg-la-leggenda-dellarancina-doro)).
 I protagonisti sono i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
 **Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Giorgio** (il suo mondo speciale e la battaglia).
 
@@ -445,6 +448,72 @@ Ogni attacco si può evitare del tutto, e ignorarlo fa male (il test `rpg` lo ve
 più PV, PA, potenza, difesa e velocità. Il livello resta salvato e vale solo per il combattimento RPG; gli
 avversari crescono con il livello della squadra. Il tasto di pausa (o indietro) permette di arrendersi.
 
+## Storia RPG: la leggenda dell'Arancina d'Oro
+Al titolo: **STORIA RPG** (il pulsante verde in mezzo), poi **NUOVA AVVENTURA** o **CONTINUA**. È un gioco di ruolo
+d'avventura nello stile dei giochi di ruolo "a coppia" con i comandi a tempo: la storia, i personaggi, i posti, i
+nemici nuovi e la musica sono originali (scritti e composti per Uniparty), il modo di giocare è quello del genere.
+
+| | |
+|---|---|
+| ![Il titolo](docs/screenshots/storia_rpg_titolo.png) | ![Il Conte Scirocco ruba l'Arancina](docs/screenshots/storia_rpg_conte.png) |
+| ![Il lungomare](docs/screenshots/storia_rpg_lungomare.png) | ![Le pendici dell'Etna](docs/screenshots/storia_rpg_etna.png) |
+| ![Il mercato di Ballarò](docs/screenshots/storia_rpg_palermo.png) | ![Una battaglia](docs/screenshots/storia_rpg_battaglia.png) |
+| ![Un nuovo livello: il bonus](docs/screenshots/storia_rpg_livello.png) | ![Il menu](docs/screenshots/storia_rpg_menu.png) |
+
+**La storia.** Ogni fine estate la Sicilia festeggia l'**Arancina d'Oro**, fritta mille anni fa da un cuoco di
+Palermo e diventata d'oro al sole: finché resta intera, l'isola resta unita e serena. Alla festa di Capo d'Orlando
+il **Conte Scirocco**, vanitoso signore del vento caldo, con il suo aiutante **Polverino** (un piccolo turbine con gli
+occhialoni), prova a rubarla: l'Arancina si rompe in **quattro spicchi** che il vento porta lontano. Mattia e Giuseppe
+partono a riprenderli, con **Orlandino**, un piccolo paladino dell'Opera dei Pupi (con i fili!) che li accompagna e
+spiega le cose. Lungo la strada ci sono gli amici: **Paolo** insegna il salto in spalla, **Andrea Sapienza** regala la
+pistola ad acqua, **Francesco** ha la bottega a Paceco, **Andrea Giorgio** il banco a Ballarò, il **Prof. Garbo**
+scopre dov'è la torre del Conte.
+
+| Capitolo | Posti | Boss |
+|---|---|---|
+| Prologo: Capo d'Orlando | La piazza della festa, il lungomare (lo scrigno del martello), il molo | Polverino, il Re Cinghialone |
+| 1: Paceco | La strada (Paolo e il salto in spalla), il borgo (la bottega di Francesco), le saline (tre leve, tre chiuse) | lo Scarabeo delle Saline: primo spicchio |
+| 2: Naso e l'Etna | Il bosco in fiamme (Andrea e la pistola ad acqua), le pendici (lava, bersagli, cancelli), il cratere | Polverino e i Vorticini, Lord Magmus: secondo spicchio |
+| 3: Palermo | Il mercato di Ballarò, i corridoi di Unipa (una leva, un bersaglio), la biblioteca | il Prof. Principato: terzo spicchio |
+| 4: Trapani | Le mura sul mare | il Re Tonno: quarto spicchio... che il Conte vi ruba |
+| Finale | La torre di Scirocco sopra le nuvole, la cima | Polverino, il Conte Scirocco (due forme) |
+
+**Sulla mappa** (vista dall'alto, Mattia davanti e Giuseppe dietro):
+- **levetta**: camminare. **A**: salta Mattia. **B**: salta Giuseppe. Ognuno salta col suo tasto: per passare un
+  ruscello saltano tutti e due (se Giuseppe resta sul bordo, premi B). **A** davanti a qualcuno: parla.
+- **blocchi "?"**: si colpiscono saltandoci sotto (monete, a volte un oggetto); i **blocchi viola "!"** sono più in
+  alto e ci arriva solo il salto in spalla. Il **libretto universitario rosso** è il punto di salvataggio (saltaci
+  sotto). La **fontana** (A davanti) rimette PV e PA al massimo; ce n'è una prima di ogni boss.
+- **le azioni** (riquadro in alto a sinistra): **S** (o tocca il riquadro) cambia azione, **C** la usa. Si imparano
+  andando avanti: il **martello** (rompe i massi crepati, aziona le leve, colpisce i nemici), il **salto in spalla**
+  (Giuseppe sale su Mattia: supera i fossi larghi due, gli steccati, arriva ai blocchi viola), la **pistola ad acqua**
+  (spegne i cespugli in fiamme, colpisce i bersagli lontani, bagna i nemici che restano fermi).
+- **i nemici si vedono** e vengono verso di voi: toccarli fa iniziare la battaglia. Se gli **saltate sopra** o li
+  prendete col **martello** prima, la battaglia comincia con un colpo gratis; un nemico **bagnato** salta il primo turno.
+  Entrando in una stanza e dopo una battaglia avete un attimo di tregua.
+- **pausa**: la squadra (livello, esperienza, PV, PA, POT, DIF, VEL, vestiti, spicchi trovati, ore di gioco), gli
+  oggetti (si usano anche fuori dalla battaglia), i vestiti, tornare al titolo.
+
+**In battaglia** si combatte come nel [combattimento RPG](#combattimento-rpg-a-turni) (blocchi, tasti a tempo,
+schivate e martello col C, speciali e attacchi combinati), ma **PV e PA restano** da una battaglia all'altra e gli
+**oggetti sono quelli che avete**: arancino, cannolo, granita, caffè, cassata, e in più **pane e panelle** (+25 PV a
+tutti e due), **brioche col gelato** (PV e PA al massimo) e **marzapane** (+10 PA a tutti e due). Dai boss non si
+scappa; dagli altri sì, ma perdete qualche moneta. Vincendo: esperienza, monete e a volte un oggetto; chi è KO si
+rialza con 1 PV. Se perdete: **riprova la battaglia** (com'era all'inizio), **dall'ultimo salvataggio** o il titolo.
+
+**Livelli e vestiti.** A ogni nuovo livello aumentano le statistiche e c'è un **bonus**: scegli cosa migliorare
+(PV, PA, POT, DIF o VEL) e ferma la **roulette** con A (da +1 a +3, i PV il doppio). I **vestiti** si comprano nei
+negozi o si trovano negli scrigni: una **maglia** (maglietta della festa, felpa di Unipa, giubbotto da pescatore,
+tuta antifiamma, armatura da pupo) e un **accessorio** (bracciale di corallo, coppola, scarpe da calcetto,
+ciondolo di ceramica, guanti da panettiere, occhiali da sole) per ognuno, dal menu.
+
+**La musica** è nuova e scritta per questa storia: la strada (allegra, in do maggiore), il paese (un valzer col
+mandolino), la battaglia (incalzante, mi minore), i boss, il tema del Conte Scirocco (un vento caldo che arriva dal
+deserto), i posti chiusi (misteriosa), la battaglia finale e la fanfara della vittoria.
+
+La storia (stanze, persone, nemici, negozi e dialoghi) sta in `tools/genquest.py`, che controlla anche che ogni
+stanza si possa attraversare con le azioni che si hanno a quel punto, e scrive `levels/quest.txt` e `QuestSrc.java`.
+
 ## La storia in due (Wi-Fi)
 Al titolo, **STORIA** chiede come vuoi giocare: **DA SOLO** (tutto come sempre) oppure **IN DUE**, ognuno dal suo
 telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno dei due; non serve internet.
@@ -470,8 +539,8 @@ telefono. Come per la battaglia basta la **stessa Wi-Fi** o l'**hotspot** di uno
 - Nei castelli, il primo che entra nell'arena del boss chiude il cancello e porta dentro anche l'amico.
 - La pausa chiede se vuoi **uscire dal livello**: l'amico continua da solo. Anche se la connessione cade, chi resta
   continua il livello da solo.
-- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.7 non si collega con la 2.6; la 2.8 invece si collega
-  con la 2.7, perché il combattimento RPG si gioca su un telefono solo e il resto non è cambiato).
+- Servono **la stessa versione del gioco** su entrambi i telefoni (versioni diverse non si collegano: per esempio la 2.7 non si collega con la 2.6; la 2.8 e la 2.9 invece si
+  collegano con la 2.7, perché combattimento RPG e storia RPG si giocano su un telefono solo e il resto non è cambiato).
 
 Come funziona: come la battaglia in Wi-Fi, i telefoni si mandano solo i tasti e ognuno simula lo stesso livello
 (il motore della storia non dipende più dallo schermo del telefono: i nemici si svegliano vicino a uno dei due
@@ -491,6 +560,8 @@ app/src/it/pixelquest/core/   motore di gioco in Java puro (nessuna dipendenza A
     CoopMenu (schermate della storia in due),
     Rpg/RpgFoe/RpgArt/RpgMenu (il combattimento RPG a turni: turni, blocchi, attacchi a tempo, schivate,
     gli avversari, il martello, gli oggetti, l'Ape, le schermate prima della battaglia),
+    Quest/QuestData/QuestArt/QuestSrc (la storia RPG: la mappa vista dall'alto, i due eroi, le azioni, i dialoghi,
+    i negozi, il salvataggio, i livelli; i dati generati da tools/genquest.py),
     Trapani/TrapaniArt (il mondo speciale di Andrea Giorgio: ganci e sbarre per la coda, gabbiani, granchi,
     galline, Re Tonno e la Gallina Gigante; gli sfondi di Trapani, di Erice e del KFC),
     Art/Theme (grafica procedurale), Gfx/Font (renderer software), Audio/Sfx/Music (sintetizzatore chiptune)
@@ -539,6 +610,8 @@ java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots grab      # la presa con l
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots tail      # la coda di Andrea Giorgio, il bivio sulla mappa, gli sfondi
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots secret    # i tesori segreti: Andrea Giorgio ci arriva, gli altri no
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots rpg       # combattimento RPG: schermate, ogni attacco evitabile, 216 battaglie del bot
+java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots quest     # storia RPG dall'inizio alla fine col bot, i salti veri, il salvataggio, schermate
+python3 tools/genquest.py                                       # rigenera la storia RPG e controlla che ogni stanza si possa attraversare
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots coop 0.2  # storia in due su localhost: livelli, boss, cadute, uscite
 java -cp /tmp/pq it.pixelquest.desktop.Sim /tmp/shots arenas    # screenshot delle arene nuove (anche durante eruzioni e vento)
 ```

@@ -24,7 +24,7 @@ final class RpgMenu {
         RpgArt.init();
         step = st;
         cursor = 0;
-        if (st == S_FOES) cursor = Math.min(cfg.foes[0], RpgFoe.ROSTER.length - 1);
+        if (st == S_FOES) cursor = Math.min(cfg.foes[0], RpgFoe.ARENA_COUNT - 1);
     }
 
     private void say(String s) {
@@ -85,7 +85,7 @@ final class RpgMenu {
 
     private Sprite foeThumb(int i) {
         if (thumbs == null) {
-            thumbs = new Sprite[RpgFoe.ROSTER.length];
+            thumbs = new Sprite[RpgFoe.ARENA_COUNT];
             for (int k = 0; k < thumbs.length; k++) {
                 RpgFoe f = RpgFoe.ROSTER[k];
                 Sprite s = thumb(f.icon(), CELL - 6);
@@ -128,7 +128,7 @@ final class RpgMenu {
                 break;
             }
             case S_FOES: {
-                int n = RpgFoe.ROSTER.length;
+                int n = RpgFoe.ARENA_COUNT;
                 if (in.leftP) cursor = (cursor + n - 1) % n;
                 if (in.rightP) cursor = (cursor + 1) % n;
                 if (in.upP && cursor >= COLS) cursor -= COLS;
@@ -238,7 +238,7 @@ final class RpgMenu {
     void next() {
         Sfx.play(Sfx.CONFIRM);
         switch (step) {
-            case S_TEAM: step = S_FOES; cursor = Math.min(cfg.foes[0], RpgFoe.ROSTER.length - 1); break;
+            case S_TEAM: step = S_FOES; cursor = Math.min(cfg.foes[0], RpgFoe.ARENA_COUNT - 1); break;
             case S_FOES: step = S_ARENA; break;
             default:
                 cfg.seed = g.frame * 31L + System.nanoTime() % 1000;
@@ -305,7 +305,7 @@ final class RpgMenu {
 
     private void renderFoes(Gfx gx) {
         backdrop(gx, "2/3  GLI AVVERSARI: DA 1 A 4");
-        int n = RpgFoe.ROSTER.length;
+        int n = RpgFoe.ARENA_COUNT;
         for (int i = 0; i < n; i++) {
             int[] r = cell(i);
             RpgFoe f = RpgFoe.ROSTER[i];

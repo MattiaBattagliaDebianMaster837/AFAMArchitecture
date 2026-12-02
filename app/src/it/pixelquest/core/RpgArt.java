@@ -100,7 +100,35 @@ final class RpgArt {
                 "yyyyyyyyyyyy",
                 "gggggggggggg",
         }, 'g', 0xFF4AA04A, 'G', 0xFF8AD87A, 'W', 0xFFFFF8EE, 'y', 0xFFE8C060, 'r', 0xFFE02A3A, 'p', 0xFFF08A2A);
-        items = new Sprite[]{arancino, cannolo, granita, caffe, cassata};
+        Sprite panelle = Art.spr(new String[]{
+                "..bbbbbbbb..",
+                ".bBBBBBBBBb.",
+                "bBBBwBBBBBBb",
+                "yyyyyyyyyyyy",
+                "pPpPpPpPpPpP",
+                "bBBBBBBBBBBb",
+                ".bbbbbbbbbb.",
+        }, 'b', 0xFFB0702A, 'B', 0xFFE0A050, 'w', 0xFFF8E0A0, 'y', 0xFFE8C040, 'p', 0xFFD8B030, 'P', 0xFFF0D060);
+        Sprite brioche = Art.spr(new String[]{
+                "...bbbb...",
+                "..bBBBBb..",
+                ".bBBwBBBb.",
+                "ppPPpPPpp.",
+                "pwPPpPPwPp",
+                "bBBBBBBBBb",
+                ".bbbbbbbb.",
+        }, 'b', 0xFFB0702A, 'B', 0xFFE0A050, 'w', 0xFFFFFFFF, 'p', 0xFFE87AA0, 'P', 0xFFFFC0D0);
+        Sprite marzapane = Art.spr(new String[]{
+                "....rr....",
+                "...rRRr...",
+                "..rRwRRr..",
+                ".rRRRRRRr.",
+                ".rRRRRRRr.",
+                "..rRRRRr..",
+                "...gGGg...",
+                "....gg....",
+        }, 'r', 0xFFC83A2A, 'R', 0xFFFF7A4A, 'w', 0xFFFFE0C0, 'g', 0xFF2A8A2A, 'G', 0xFF6AD05A);
+        items = new Sprite[]{arancino, cannolo, granita, caffe, cassata, panelle, brioche, marzapane};
         flower = Art.raw(new String[]{
                 "..g...g..",
                 ".gGg.gGg.",

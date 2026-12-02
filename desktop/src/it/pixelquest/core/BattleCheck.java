@@ -139,7 +139,7 @@ public final class BattleCheck {
         for (int i = 0; i < 80; i++) g.tick();
         shot.save("bm_0_title");
         // tap BATTAGLIA
-        g.touch.down(1, g.W / 2f + 60, 108);
+        g.touch.down(1, g.W / 2f + 140, 108); // BATTAGLIA, the third button
         g.touch.up(1);
         for (int i = 0; i < 60; i++) g.tick();
         System.out.println("after tapping BATTAGLIA: screen " + g.screen + " (10 = battle setup), step " + g.bmenu.step + " (7 = smash or RPG)");

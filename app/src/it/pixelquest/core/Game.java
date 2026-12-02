@@ -3,7 +3,7 @@ package it.pixelquest.core;
 /** Top-level game: screens, flow between them and persistence. Platform independent. */
 public final class Game {
     public static final int TITLE = 0, SELECT = 1, MAP = 2, PLAY = 3, PAUSE = 4, GAMEOVER = 5, ENDING = 6, MENU = 7, SHOP = 8, STORY = 9,
-            BSETUP = 10, BRESULT = 11, COOP = 12, RSETUP = 13, RPG = 14;
+            BSETUP = 10, BRESULT = 11, COOP = 12, RSETUP = 13, RPG = 14, QUEST = 15;
 
     public int W, H;
     public Gfx gfx;
@@ -42,6 +42,8 @@ public final class Game {
     /** the turn-based (RPG) battle: its menus and the battle being played */
     final RpgMenu rmenu = new RpgMenu(this);
     Rpg rpg;
+    /** the RPG story (made the first time it is opened) */
+    Quest quest;
     private Net.Coop coopHostStart;
     private boolean coopLeave;
 
@@ -116,7 +118,14 @@ public final class Game {
         fadeDir = 1;
     }
 
+    private int touchBeforeQuest = -1;
+
     private void doGo(int scr, int param) {
+        // the RPG story walks in all directions: always the stick there, then back to the player's choice
+        if (scr == QUEST && screen != QUEST) {
+            touchBeforeQuest = touch.mode;
+            touch.mode = TouchControls.STICK;
+        } else if (scr != QUEST && screen == QUEST && touchBeforeQuest >= 0) touch.mode = touchBeforeQuest;
         screen = scr;
         screenT = 0;
         input.consume();
@@ -173,6 +182,11 @@ public final class Game {
                 rpg = null;
                 rmenu.enter(param);
                 audio.music(Music.TITLE);
+                break;
+            case QUEST:
+                level = null;
+                if (quest == null) quest = new Quest(this);
+                quest.enter();
                 break;
             case RPG: {
                 level = null;
@@ -333,8 +347,8 @@ public final class Game {
     public void tick() {
         frame++;
         screenT++;
-        touch.enabled = screen == PLAY || screen == MAP || screen == RPG;
-        touch.showS = screen == PLAY && level != null;
+        touch.enabled = screen == PLAY || screen == MAP || screen == RPG || screen == QUEST;
+        touch.showS = screen == PLAY && level != null || screen == QUEST && quest != null && quest.mode == Quest.M_FIELD;
         if (screen == BSETUP || screen == BRESULT) bmenu.netTick();
         if (coop.net != null && screen != PLAY) coop.netTick();
         touch.sFill = level != null ? level.player.energy / Player.ENERGY_MAX : 0;
@@ -369,6 +383,7 @@ public final class Game {
             case BRESULT: bmenu.updateResults(); break;
             case RSETUP: rmenu.update(); break;
             case RPG: updateRpg(); break;
+            case QUEST: if (quest != null) quest.update(input); break;
             case COOP: coop.update(); break;
             case STORY:
                 if (screenT > 40 && (input.aP || input.bP || !touch.taps.isEmpty() || input.backP)) {
@@ -407,13 +422,13 @@ public final class Game {
         }
         if (screenT <= 20) return;
         if (input.leftP || input.rightP) {
-            titleChoice = 1 - titleChoice;
+            titleChoice = (titleChoice + (input.leftP ? 2 : 1)) % 3;
             Sfx.play(Sfx.SELECT);
         }
         int pick = -1;
         if (input.aP || input.cP) pick = titleChoice;
         for (float[] tp : touch.taps)
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < 3; k++) {
                 int[] r = titleButton(k);
                 if (tp[0] >= r[0] && tp[0] < r[0] + r[2] && tp[1] >= r[1] && tp[1] < r[1] + r[3]) pick = k;
             }
@@ -421,13 +436,14 @@ public final class Game {
         titleChoice = pick;
         Sfx.play(Sfx.CONFIRM);
         if (pick == 0) go(COOP, CoopMenu.S_MODE); // story mode: alone (everything as before) or for two
+        else if (pick == 1) go(QUEST, 0); // the RPG story
         else go(BSETUP, BattleMenu.S_TYPE); // battle mode: smash (as before) or turn-based (RPG)
     }
 
-    /** The STORIA / BATTAGLIA buttons on the title screen. */
+    /** The STORIA / STORIA RPG / BATTAGLIA buttons on the title screen. */
     private int[] titleButton(int k) {
-        int bw = 118, bh = 24;
-        return new int[]{W / 2 + (k == 0 ? -bw - 8 : 8), 96, bw, bh};
+        int bw = W >= 440 ? 132 : (W - 32) / 3, bh = 24;
+        return new int[]{W / 2 - (3 * bw + 16) / 2 + k * (bw + 8), 96, bw, bh};
     }
 
     private void updateSelect() {
@@ -949,6 +965,7 @@ public final class Game {
             case BRESULT: bmenu.renderResults(g); break;
             case RSETUP: rmenu.render(g); break;
             case RPG: if (rpg != null) rpg.render(g); break;
+            case QUEST: if (quest != null) quest.render(g); break;
             case COOP: coop.render(g); break;
             case STORY: renderStory(g); break;
             case GAMEOVER: renderGameOver(g); break;
@@ -1047,18 +1064,20 @@ public final class Game {
         // a slime chasing them, for fun
         g.blit(Art.slime[0][(frame / 12) % 2].scaled(2), W / 2 - (n * gap) / 2 - 44, gy - 22);
         // mode choice
-        String[] modes = {"STORIA", "BATTAGLIA"};
-        for (int k = 0; k < 2; k++) {
+        String[] modes = {"STORIA", "STORIA RPG", "BATTAGLIA"};
+        int[] modeCol = {0xFF2A5AB0, 0xFF2A8A3A, 0xFF8A1A2A};
+        for (int k = 0; k < 3; k++) {
             int[] r = titleButton(k);
             boolean sel = k == titleChoice;
             int pulse = sel ? (int) Math.round(StrictMath.sin(frame * 0.15) * 1) : 0;
             g.fillA(r[0] + 2, r[1] + 3, r[2], r[3], 0xFF000000, 90);
-            g.fillA(r[0], r[1] - pulse, r[2], r[3], k == 0 ? 0xFF2A5AB0 : 0xFF8A1A2A, sel ? 240 : 170);
+            g.fillA(r[0], r[1] - pulse, r[2], r[3], modeCol[k], sel ? 240 : 170);
             g.rect(r[0], r[1] - pulse, r[2], r[3], sel ? 0xFFFFE070 : 0xFFFFFFFF);
             if (sel) g.rect(r[0] + 1, r[1] + 1 - pulse, r[2] - 2, r[3] - 2, 0xFFFFE070);
-            g.textC(modes[k], r[0] + r[2] / 2, r[1] + 5 - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, 2);
+            int ts = Gfx.textW(modes[k], 2) <= r[2] - 6 ? 2 : 1;
+            g.textC(modes[k], r[0] + r[2] / 2, r[1] + (ts == 2 ? 5 : 8) - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, ts);
         }
-        g.text("V2.8", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V2.9", W - 28, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {

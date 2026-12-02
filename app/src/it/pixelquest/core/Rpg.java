@@ -22,9 +22,10 @@ final class Rpg {
             "LA FUNIVIA DI ERICE", "LA SALA DEL KFC"};
 
     // the snacks
-    static final String[] ITEM_NAME = {"ARANCINO", "CANNOLO", "GRANITA AL LIMONE", "CAFFÈ", "CASSATA"};
+    static final String[] ITEM_NAME = {"ARANCINO", "CANNOLO", "GRANITA AL LIMONE", "CAFFÈ", "CASSATA", "PANE E PANELLE",
+            "BRIOCHE COL GELATO", "MARZAPANE"};
     static final String[] ITEM_DESC = {"+20 PV A UN EROE", "+45 PV A UN EROE", "+8 PA A UN EROE", "+20 PA A UN EROE",
-            "RIMETTE IN PIEDI UN EROE KO (METÀ PV)"};
+            "RIMETTE IN PIEDI UN EROE KO (METÀ PV)", "+25 PV A TUTTI E DUE", "PV E PA AL MASSIMO A UN EROE", "+10 PA A TUTTI E DUE"};
     static final int[] ITEM_START = {4, 2, 3, 1, 1};
 
     // the combined attacks
@@ -76,6 +77,9 @@ final class Rpg {
         int[] foes = {0};
         int diff = 1, arena;
         long seed = 1;
+        /** the RPG story: the opponents' level (0 = the party's), a boss (no running away), a first blow (1 jump, 2 hammer, 3 water) */
+        int foeLevel, first;
+        boolean boss;
 
         Config copy() {
             Config c = new Config();
@@ -84,6 +88,9 @@ final class Rpg {
             c.diff = diff;
             c.arena = arena;
             c.seed = seed;
+            c.foeLevel = foeLevel;
+            c.first = first;
+            c.boss = boss;
             return c;
         }
     }
@@ -232,7 +239,10 @@ final class Rpg {
     final ArrayList<Missile> missiles = new ArrayList<>();
     final ArrayList<Pop> pops = new ArrayList<>();
     final ArrayList<Fx> fx = new ArrayList<>();
-    final int[] items = ITEM_START.clone();
+    int[] items = ITEM_START.clone();
+    /** the RPG story: the party (levels, PV and PA that stay from one battle to the next, the snacks), else null */
+    Quest.Party party;
+    int coinGain;
     int t, phase = P_INTRO, phaseT, turn, round;
     Unit cur;
     Act act;
@@ -270,7 +280,13 @@ final class Rpg {
     }
 
     Rpg(Game g, Config cfg) {
+        this(g, cfg, null);
+    }
+
+    Rpg(Game g, Config cfg, Quest.Party party) {
         this.g = g;
+        this.party = party;
+        if (party != null) items = party.items;
         this.cfg = cfg.copy();
         RpgArt.init();
         RpgFoe.init();
@@ -287,12 +303,23 @@ final class Rpg {
             u.slot = i;
             u.alt = i == 1 && cfg.team[0] == cfg.team[1] ? 1 : 0;
             u.name = Hero.ALL[u.id].first();
-            u.lvl = levelOf(g.save.rpgExp[u.id]);
-            u.maxHp = u.hp = stat(u.id, 0, u.lvl);
-            u.maxPa = u.pa = stat(u.id, 1, u.lvl);
-            u.pow = stat(u.id, 2, u.lvl);
-            u.def = stat(u.id, 3, u.lvl);
-            u.spd = stat(u.id, 4, u.lvl);
+            if (party != null) {
+                u.lvl = party.lvl[i];
+                u.maxHp = party.stat(i, 0);
+                u.maxPa = party.stat(i, 1);
+                u.pow = party.stat(i, 2);
+                u.def = party.stat(i, 3);
+                u.spd = party.stat(i, 4);
+                u.hp = Math.max(1, Math.min(u.maxHp, party.hp[i]));
+                u.pa = Math.max(0, Math.min(u.maxPa, party.pa[i]));
+            } else {
+                u.lvl = levelOf(g.save.rpgExp[u.id]);
+                u.maxHp = u.hp = stat(u.id, 0, u.lvl);
+                u.maxPa = u.pa = stat(u.id, 1, u.lvl);
+                u.pow = stat(u.id, 2, u.lvl);
+                u.def = stat(u.id, 3, u.lvl);
+                u.spd = stat(u.id, 4, u.lvl);
+            }
             u.face = 1;
             lvSum += u.lvl;
             heroes.add(u);
@@ -305,8 +332,8 @@ final class Rpg {
             u.foe = f;
             u.slot = i;
             u.name = f.name;
-            u.lvl = partyLv;
-            int L = partyLv - 1;
+            u.lvl = cfg.foeLevel > 0 ? cfg.foeLevel : partyLv;
+            int L = u.lvl - 1;
             u.maxHp = u.hp = Math.max(1, Math.round(f.hp * (1 + 0.15f * L) * hpK));
             u.pow = Math.max(1, Math.round((f.pow + 0.9f * L) * powK));
             u.def = Math.round(f.def + 0.35f * L);
@@ -399,6 +426,7 @@ final class Rpg {
                 if (phaseT == 1) for (Unit f : foes) puff(f.x, f.y - f.z - f.bh() / 2f);
                 if (in0 && phaseT > 50) {
                     for (Unit h : heroes) h.face = 1;
+                    firstBlow();
                     startRound();
                 }
                 break;
@@ -434,7 +462,9 @@ final class Rpg {
                 if (phaseT > 14 && threats.isEmpty() && missiles.isEmpty() && !anyDying()) nextTurn();
                 break;
             default: // the end
-                if (phaseT > 70) updateResults(in);
+                if (party != null) {
+                    if (phaseT > (bot != null ? 2 : 80)) exitChoice = 9;
+                } else if (phaseT > 70) updateResults(in);
                 break;
         }
         updateUnits();
@@ -452,6 +482,20 @@ final class Rpg {
     boolean anyDying() {
         for (Unit f : foes) if (f.hp <= 0 && f.dying > 0 && f.dying <= 40) return true;
         return false;
+    }
+
+    /** the RPG story: the enemy was hit on the map before the battle */
+    void firstBlow() {
+        if (cfg.first <= 0) return;
+        Unit f = foes.get(0), h = heroes.get(0);
+        if (cfg.first == 3) {
+            f.stun = 1;
+            pop("BAGNATO: SALTA UN TURNO", f.x, f.top() - 16, 0xFF8AC8FF);
+            return;
+        }
+        pop(cfg.first == 1 ? "SALTO A SORPRESA!" : "MARTELLATA A SORPRESA!", f.x, f.top() - 16, 0xFFFFE070);
+        hit(h, f, cfg.first == 1 ? 1f : 1.3f);
+        if (cfg.first == 2 && f.hp > 0) f.stun = 1;
     }
 
     void startRound() {
@@ -528,6 +572,15 @@ final class Rpg {
         int sum = 0;
         for (Unit f : foes) sum += f.foe.exp;
         expGain = Math.max(1, Math.round(sum * k * (1 + 0.1f * (partyLv - 1))));
+        if (party != null) { // the story: the experience and the coins go to the party
+            int fl = Math.max(1, cfg.foeLevel > 0 ? cfg.foeLevel : partyLv);
+            expGain = Math.max(1, Math.round(sum * (1 + 0.12f * (fl - 1))));
+            coinGain = 0;
+            for (Unit f : foes) coinGain += 2 + f.foe.exp / 2 + fl;
+            g.audio.music(Music.Q_WIN);
+            Sfx.play(Sfx.LIFE);
+            return;
+        }
         for (Unit h : heroes) {
             int gain = h.ko ? expGain / 2 : expGain;
             int before = g.save.rpgExp[h.id];
@@ -572,6 +625,7 @@ final class Rpg {
                 for (int i = 0; i < items.length; i++) if (items[i] > 0 && itemUsable(i)) return true;
                 return false;
             }
+            case FLEE: return !cfg.boss;
             default: return true;
         }
     }
@@ -645,7 +699,7 @@ final class Rpg {
         if (!blockOk(b)) {
             Sfx.play(Sfx.EMPTY);
             say(b == SPEC ? "PA INSUFFICIENTI: SERVONO " + SPEC_COST[cur.id] + " PA" : b == COMBO ? (partner(cur).ko ? "L'AMICO È KO" : "PA INSUFFICIENTI")
-                    : "NESSUN OGGETTO UTILIZZABILE");
+                    : b == FLEE ? "DA UN BOSS NON SI SCAPPA!" : "NESSUN OGGETTO UTILIZZABILE");
             return;
         }
         Sfx.play(Sfx.CONFIRM);
@@ -751,7 +805,7 @@ final class Rpg {
     }
 
     int[] listRect(int i, int n) {
-        int w = 250, h = 17, x = g.W / 2 - w / 2, y = 30 + i * (h + 2);
+        int w = 250, h = n > 5 ? 16 : 17, x = g.W / 2 - w / 2, y = (n > 5 ? 26 : 30) + i * (h + 2);
         return new int[]{x, y, w, h};
     }
 
@@ -789,7 +843,7 @@ final class Rpg {
         }
         Sfx.play(Sfx.CONFIRM);
         chosenItem = isel;
-        if (heroes.size() == 1) {
+        if (heroes.size() == 1 || isel == 5 || isel == 7) {
             start(new ActItem(cur, cur, isel));
             return;
         }
@@ -2456,6 +2510,9 @@ final class Rpg {
                     case 1: heal(to, 45, 0); break;
                     case 2: heal(to, 0, 8); break;
                     case 3: heal(to, 0, 20); break;
+                    case 5: for (Unit h : heroes) if (!h.ko) heal(h, 25, 0); break;
+                    case 6: heal(to, to.maxHp, to.maxPa); break;
+                    case 7: for (Unit h : heroes) if (!h.ko) heal(h, 0, 10); break;
                     default:
                         to.ko = false;
                         to.hp = Math.max(1, to.maxHp / 2);
@@ -3004,7 +3061,7 @@ final class Rpg {
         if (phase == P_ITEMS) drawItems(gx);
         if (phase == P_COMBOS) drawCombos(gx);
         if (!results) drawControls(gx);
-        else drawResults(gx);
+        else if (party == null) drawResults(gx);
         if (paused) drawPause(gx);
     }
 

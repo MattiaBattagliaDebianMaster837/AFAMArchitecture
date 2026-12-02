@@ -68,8 +68,8 @@ final class RpgFoe {
     }
 
     static RpgFoe[] ROSTER;
-    /** where the bosses start in the roster, and the heroes */
-    static int FIRST_BOSS, FIRST_HERO;
+    /** where the bosses start in the roster, and the heroes; the ones after ARENA_COUNT belong to the RPG story only */
+    static int FIRST_BOSS, FIRST_HERO, ARENA_COUNT;
 
     private static int[] p(int... a) {
         return a;
@@ -77,6 +77,7 @@ final class RpgFoe {
 
     static void init() {
         if (ROSTER != null) return;
+        QuestArt.init();
         java.util.ArrayList<RpgFoe> r = new java.util.ArrayList<>();
         Sprite[] boar = {Bosses.boar(0, false, false), Bosses.boar(1, false, false), Bosses.boar(1, true, false)};
         Sprite[] scarab = {Bosses.scarab(0, false), Bosses.scarab(1, false), Bosses.scarab(0, true)};
@@ -120,6 +121,18 @@ final class RpgFoe {
         int[] spd = {7, 9, 8, 4, 10, 8};
         for (int h = 0; h < Hero.ALL.length; h++)
             r.add(new RpgFoe(r.size(), Hero.ALL[h].name, null, true, 0, false, false, 60, 9, 4, spd[h], 30, hp[h], hs[h], h));
+        ARENA_COUNT = r.size();
+        // the RPG story: the Conte Scirocco, his helper Polverino and the sand they bring
+        Sprite[] sand = Art.slime[1];
+        Sprite[] small = {QuestArt.polverino0, QuestArt.polverino1};
+        Sprite[] polv = {QuestArt.polverino0.scaled(2), QuestArt.polverino1.scaled(2)};
+        Sprite[] conte = {QuestArt.conte0.scaled(2), QuestArt.conte0.scaled(2), QuestArt.conte1.scaled(2)};
+        Sprite[] furioso = {QuestArt.conte1.scaled(2), QuestArt.conte1.scaled(2), QuestArt.conte1.scaled(2)};
+        add(r, "SABBIOLINO", sand, false, 0, false, false, 20, 6, 3, 5, 8, p(CHARGE, POUNCE), null);
+        add(r, "VORTICINO", small, false, 24, false, false, 16, 6, 2, 9, 8, p(DIVE, RAIN), Art.sandBall);
+        add(r, "POLVERINO", polv, false, 22, false, true, 40, 6, 2, 8, 25, p(DIVE, RAIN, BOOMER), Art.sandBall);
+        add(r, "CONTE SCIROCCO", conte, false, 0, false, true, 150, 14, 7, 9, 120, p(MULTI, RAIN, BOOMER, LOB), Art.sandBall);
+        add(r, "CONTE SCIROCCO FURIOSO", furioso, false, 20, false, true, 150, 14, 7, 11, 200, p(DIVE, RAIN, MULTI, BOOMER), Art.fireball[0]);
         ROSTER = r.toArray(new RpgFoe[0]);
     }
 

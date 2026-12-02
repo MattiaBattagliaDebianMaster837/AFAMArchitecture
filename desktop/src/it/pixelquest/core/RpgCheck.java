@@ -69,7 +69,7 @@ public final class RpgCheck {
     static void flow(Game g) {
         g.go(Game.TITLE, 0);
         for (int i = 0; i < 80; i++) g.tick();
-        tap(g, g.W / 2f + 60, 108); // BATTAGLIA
+        tap(g, g.W / 2f + 140, 108); // BATTAGLIA, the third button
         tap(g, g.W / 2f, 40 + 52 + 20); // COMBATTIMENTO RPG
         System.out.println("flow: after RPG screen " + g.screen + " (13 = rpg setup), step " + g.rmenu.step);
         tap(g, 2 + 40 + (g.W / 2f - 40 * 6) + 80 * 4, 80); // Paolo's card: the team is Mattia + Paolo

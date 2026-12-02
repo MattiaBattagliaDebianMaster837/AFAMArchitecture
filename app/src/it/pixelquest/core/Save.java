@@ -22,6 +22,8 @@ public final class Save {
     public long secrets;
     /** experience of each hero in the turn-based (RPG) battles: it sets his level there */
     public final int[] rpgExp = new int[8];
+    /** the RPG story: where you are, the party, what's been done (see Quest.serialize) */
+    public String quest = "";
     /** TouchControls.STICK or TouchControls.ARROWS */
     public int controls = TouchControls.STICK;
     public boolean vibration = true;
@@ -109,6 +111,7 @@ public final class Save {
                 String[] x = p[19].split(",");
                 for (int i = 0; i < rpgExp.length && i < x.length; i++) rpgExp[i] = Math.max(0, Integer.parseInt(x[i]));
             }
+            if (p.length > 20) quest = p[20];
             if (hero < 0 || hero >= Hero.STORY + 1 || hero == Hero.STORY && !giorgioUnlocked()) hero = 0;
         } catch (Exception e) {
             // corrupted save: start fresh
@@ -134,6 +137,6 @@ public final class Save {
         st.put("save", "v1;" + unlocked + ";" + cleared + ";" + g + ";" + lives + ";" + totalCoins + ";" + hero + ";"
                 + (music ? 1 : 0) + ";" + (sfx ? 1 : 0) + ";" + lastNode + ";" + (seenIntro ? 1 : 0) + ";" + controls
                 + ";" + (vibration ? 1 : 0) + ";" + join(upgrades) + ";" + join(grades) + ";" + coinLife
-                + ";" + (seenSpecial ? 1 : 0) + ";" + (seenFork ? 1 : 0) + ";" + secrets + ";" + join(rpgExp));
+                + ";" + (seenSpecial ? 1 : 0) + ";" + (seenFork ? 1 : 0) + ";" + secrets + ";" + join(rpgExp) + ";" + (quest == null ? "" : quest));
     }
 }
