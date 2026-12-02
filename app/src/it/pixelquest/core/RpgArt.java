@@ -319,6 +319,8 @@ final class RpgArt {
             case QuestArt.PALERMO: back = 'H'; obj = 'S'; break;
             case QuestArt.UNIPA: back = '#'; obj = 'B'; break;
             case QuestArt.TORRE: back = '_'; obj = 'T'; break;
+            case QuestArt.CORPO: back = '#'; obj = 'T'; break;
+            case QuestArt.NAVE: back = '#'; obj = 'k'; break;
             default: back = '#'; obj = 'T'; break;
         }
         int bandH = th == QuestArt.BOSCO ? 0 : 24;

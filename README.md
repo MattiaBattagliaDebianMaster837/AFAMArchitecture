@@ -12,9 +12,10 @@ C'è anche la **modalità battaglia**, in stile Smash Bros: scegli il tuo person
 **12 arene** (o quella casuale), e ve le date con le stesse mosse della storia, contro il telefono o contro un amico.
 E c'è il **combattimento RPG**, a turni come nei giochi di ruolo: uno o due eroi contro uno-quattro avversari, con
 blocchi di comando, attacchi da premere al momento giusto, schivate e contrattacchi.
-E poi la **STORIA RPG**, *La leggenda dell'Arancina d'Oro*: un gioco di ruolo d'avventura con Mattia e Giuseppe
-in giro per la Sicilia vista dall'alto, salti, martello, salto in spalla, nemici sulla mappa, battaglie a turni,
-negozi, vestiti, livelli e un cattivo, il Conte Scirocco (vedi [Storia RPG](#storia-rpg-la-leggenda-dellarancina-doro)).
+E poi la **STORIA RPG**, *Il Segnale del Tempo*: un gioco di ruolo d'avventura in cui Mattia e Giuseppe viaggiano
+tra il 2012 e il 2026 insieme a **sé stessi da piccoli**, entrano **dentro Andrea Sapienza diventato gigante** e lo
+guidano da fuori, contro gli alieni di nebbia e un cattivo che vuole il silenzio per sempre (vedi
+[Storia RPG](#storia-rpg-il-segnale-del-tempo)).
 I protagonisti sono i personaggi, disegnati in pixel art a partire dalle loro foto: **Mattia Battaglia**, **Giuseppe Mandanici**,
 **Francesco Inzerillo**, **Andrea Sapienza** e **Paolo Zingales**, più **Andrea Giorgio** (il suo mondo speciale e la battaglia).
 
@@ -417,6 +418,9 @@ servono per le mosse speciali e combinate) di ogni eroe.
 3. **il posto**: 10 scenari (il lungomare di Capo d'Orlando, le saline, la neve, il vulcano di Naso, Unipa di giorno,
    un'aula, i tetti di notte, le mura di Trapani, la funivia di Erice, il KFC), con l'anteprima di chi si sfida.
 
+**La scena** è vista da vicino, sul terreno del posto dove si combatte, e i **blocchi di comando girano in 3D** in
+cerchio sopra la testa dell'eroe (quello davanti, che si sceglie, ruota come un cubo).
+
 **I turni.** A ogni giro tutti agiscono una volta, dal più veloce (VEL) al più lento. Al turno di un eroe, sopra
 la sua testa compaiono i **blocchi**: si girano con le frecce (o toccandoli) e si sceglie con il tasto dell'eroe
 (A o B), oppure toccando di nuovo il blocco scelto. In alto c'è sempre scritto cosa fa il blocco e cosa premere.
@@ -448,71 +452,97 @@ Ogni attacco si può evitare del tutto, e ignorarlo fa male (il test `rpg` lo ve
 più PV, PA, potenza, difesa e velocità. Il livello resta salvato e vale solo per il combattimento RPG; gli
 avversari crescono con il livello della squadra. Il tasto di pausa (o indietro) permette di arrendersi.
 
-## Storia RPG: la leggenda dell'Arancina d'Oro
+## Storia RPG: Il Segnale del Tempo
 Al titolo: **STORIA RPG** (il pulsante verde in mezzo), poi **NUOVA AVVENTURA** o **CONTINUA**. È un gioco di ruolo
-d'avventura nello stile dei giochi di ruolo "a coppia" con i comandi a tempo: la storia, i personaggi, i posti, i
-nemici nuovi e la musica sono originali (scritti e composti per Uniparty), il modo di giocare è quello del genere.
+d'avventura nello stile dei giochi di ruolo "a coppia" con i comandi a tempo: si viaggia tra **due epoche** (il 2012
+e il 2026), si gioca con le **versioni piccole** di Mattia e Giuseppe, si entra **dentro un gigante** e lo si guida da
+fuori. La storia, i personaggi, i posti, i nemici e la musica sono originali (scritti e composti per Uniparty), il
+modo di giocare è quello del genere.
 
 | | |
 |---|---|
-| ![Il titolo](docs/screenshots/storia_rpg_titolo.png) | ![Il Conte Scirocco ruba l'Arancina](docs/screenshots/storia_rpg_conte.png) |
-| ![Il lungomare](docs/screenshots/storia_rpg_lungomare.png) | ![Le pendici dell'Etna](docs/screenshots/storia_rpg_etna.png) |
-| ![Il mercato di Ballarò](docs/screenshots/storia_rpg_palermo.png) | ![Una battaglia](docs/screenshots/storia_rpg_battaglia.png) |
-| ![Un nuovo livello: il bonus](docs/screenshots/storia_rpg_livello.png) | ![Il menu](docs/screenshots/storia_rpg_menu.png) |
+| ![Il titolo](docs/screenshots/segnale_titolo.png) | ![Il Trasformatore di Fourier Temporale va storto](docs/screenshots/segnale_prologo.png) |
+| ![I piccoli Mattia e Giuseppe in spalla](docs/screenshots/segnale_piccoli.png) | ![I piccoli da soli](docs/screenshots/segnale_piccoli_soli.png) |
+| ![Il paese nel 2012](docs/screenshots/segnale_paese2012.png) | ![Lo stesso paese nel 2026, sotto la neve](docs/screenshots/segnale_paese2026.png) |
+| ![Il viaggio nel tempo](docs/screenshots/segnale_viaggio.png) | ![Una battaglia in quattro](docs/screenshots/segnale_battaglia.png) |
+| ![Dentro Andrea: il cervello](docs/screenshots/segnale_dentro_andrea.png) | ![Andrea Gigante](docs/screenshots/segnale_andrea_gigante.png) |
+| ![Battaglia gigante contro la Trivella Brumante](docs/screenshots/segnale_battaglia_gigante.png) | ![Il Bosco Sonnolento](docs/screenshots/segnale_bosco.png) |
+| ![L'Etna ghiacciato del 2026](docs/screenshots/segnale_etna2026.png) | ![La Nave Madre](docs/screenshots/segnale_nave.png) |
+| ![Unipa conquistata, nel 2012](docs/screenshots/segnale_unipa_conquistata.png) | ![La Regina Bruma](docs/screenshots/segnale_regina.png) |
+| ![Rumore Bianco, l'ultima battaglia](docs/screenshots/segnale_rumore_bianco.png) | ![Il piccolo Francesco e le figurine](docs/screenshots/segnale_dialogo.png) |
 
-**La storia.** Ogni fine estate la Sicilia festeggia l'**Arancina d'Oro**, fritta mille anni fa da un cuoco di
-Palermo e diventata d'oro al sole: finché resta intera, l'isola resta unita e serena. Alla festa di Capo d'Orlando
-il **Conte Scirocco**, vanitoso signore del vento caldo, con il suo aiutante **Polverino** (un piccolo turbine con gli
-occhialoni), prova a rubarla: l'Arancina si rompe in **quattro spicchi** che il vento porta lontano. Mattia e Giuseppe
-partono a riprenderli, con **Orlandino**, un piccolo paladino dell'Opera dei Pupi (con i fili!) che li accompagna e
-spiega le cose. Lungo la strada ci sono gli amici: **Paolo** insegna il salto in spalla, **Andrea Sapienza** regala la
-pistola ad acqua, **Francesco** ha la bottega a Paceco, **Andrea Giorgio** il banco a Ballarò, il **Prof. Garbo**
-scopre dov'è la torre del Conte.
+**La storia.** *Palermo, 2026.* Alla festa della matricola il **Prof. Garbo** presenta il **Trasformatore di Fourier
+Temporale**: trasforma un segnale... in un varco nel tempo. Lo manovra il suo assistente, il **Dott. Rumore**, ma la
+manopola finisce su "massimo": dal varco escono i **Brumanti**, alieni fatti di nebbia e brina, Rumore sparisce nella
+nebbia (rapito, sembra) e il segnale finisce nel **2012**. Da quel momento il presente cambia: arriva il freddo, la
+nebbia copre tutto, la gente dimentica l'estate. Mattia e Giuseppe passano nel varco con **Bip**, il drone del
+laboratorio (parla solo in bip, ma si capisce tutto), e arrivano a Capo d'Orlando nel 2012, dove incontrano **sé stessi
+da piccoli**: il piccolo Mattia con il martello giocattolo e il piccolo Giuseppe con la fionda, che da lì viaggiano con
+loro, in spalla.
 
-| Capitolo | Posti | Boss |
-|---|---|---|
-| Prologo: Capo d'Orlando | La piazza della festa, il lungomare (lo scrigno del martello), il molo | Polverino, il Re Cinghialone |
-| 1: Paceco | La strada (Paolo e il salto in spalla), il borgo (la bottega di Francesco), le saline (tre leve, tre chiuse) | lo Scarabeo delle Saline: primo spicchio |
-| 2: Naso e l'Etna | Il bosco in fiamme (Andrea e la pistola ad acqua), le pendici (lava, bersagli, cancelli), il cratere | Polverino e i Vorticini, Lord Magmus: secondo spicchio |
-| 3: Palermo | Il mercato di Ballarò, i corridoi di Unipa (una leva, un bersaglio), la biblioteca | il Prof. Principato: terzo spicchio |
-| 4: Trapani | Le mura sul mare | il Re Tonno: quarto spicchio... che il Conte vi ruba |
-| Finale | La torre di Scirocco sopra le nuvole, la cima | Polverino, il Conte Scirocco (due forme) |
+| Capitolo | Posti (anno) | Cosa succede | Boss |
+|---|---|---|---|
+| Prologo | Il cortile, i corridoi e il laboratorio di Unipa (2026) | la macchina va storta, il martello, la macchina del tempo | due Brumini |
+| 1 | Il faro, la spiaggia, il lido di Nonna Pina, il paese, il molo (2012); il faro e il paese sotto la neve (2026) | i piccoli; un seme piantato nel 2012 è un albero-ponte nel 2026; il phon del Prof. Garbo | il Generale Grandine |
+| 2 | Il Bosco Sonnolento dei Nebrodi (2012); dentro Andrea: polmoni, cervello, braccio, stomaco | il piccolo Paolo rapito in un bozzolo; Andrea Sapienza diventa **Andrea Gigante** e vi inspira | il Mago Sbadiglio, il Re dei Germi, la **Trivella Brumante** (battaglia gigante) |
+| 3 | Le pendici dell'Etna (2012 e 2026, ghiacciato), il cratere | il fiume di lava che nel 2026 è ghiaccio; **il colpo di scena** | il Capitano Nevischio, il **Golem di Brina** (gigante) |
+| 4 | La Nave Madre: l'hangar, le celle, il ponte | salvare i piccoli e il giovane Garbo; il Cristallo del Silenzio | la Regina Bruma |
+| Finale | Unipa nel 2012, conquistata: il cortile, i corridoi, il magazzino (gli stessi posti dell'inizio, cupi e pieni di mostri) | | il **Castello di Nebbia** (gigante), il Dott. Rumore, **Rumore Bianco** |
 
-**Sulla mappa** (vista dall'alto, Mattia davanti e Giuseppe dietro):
+(Il colpo di scena non lo scrivo qui.)
+
+**Sulla mappa** (vista dall'alto, Mattia davanti e Giuseppe dietro, i piccoli sulle spalle):
 - **levetta**: camminare. **A**: salta Mattia. **B**: salta Giuseppe. Ognuno salta col suo tasto: per passare un
   ruscello saltano tutti e due (se Giuseppe resta sul bordo, premi B). **A** davanti a qualcuno: parla.
-- **blocchi "?"**: si colpiscono saltandoci sotto (monete, a volte un oggetto); i **blocchi viola "!"** sono più in
-  alto e ci arriva solo il salto in spalla. Il **libretto universitario rosso** è il punto di salvataggio (saltaci
-  sotto). La **fontana** (A davanti) rimette PV e PA al massimo; ce n'è una prima di ogni boss.
-- **le azioni** (riquadro in alto a sinistra): **S** (o tocca il riquadro) cambia azione, **C** la usa. Si imparano
-  andando avanti: il **martello** (rompe i massi crepati, aziona le leve, colpisce i nemici), il **salto in spalla**
-  (Giuseppe sale su Mattia: supera i fossi larghi due, gli steccati, arriva ai blocchi viola), la **pistola ad acqua**
-  (spegne i cespugli in fiamme, colpisce i bersagli lontani, bagna i nemici che restano fermi).
-- **i nemici si vedono** e vengono verso di voi: toccarli fa iniziare la battaglia. Se gli **saltate sopra** o li
-  prendete col **martello** prima, la battaglia comincia con un colpo gratis; un nemico **bagnato** salta il primo turno.
-  Entrando in una stanza e dopo una battaglia avete un attimo di tregua.
-- **pausa**: la squadra (livello, esperienza, PV, PA, POT, DIF, VEL, vestiti, spicchi trovati, ore di gioco), gli
-  oggetti (si usano anche fuori dalla battaglia), i vestiti, tornare al titolo.
+- **le azioni** (riquadro in alto a sinistra): **S** (o tocca il riquadro) cambia azione, **C** la usa:
+  - **martello**: rompe i massi crepati, aziona le leve (e i nervi, dentro Andrea), colpisce i nemici prima della battaglia;
+  - **saltone**: Giuseppe sale sulle spalle di Mattia e salta altissimo: fossi larghi due, steccati, blocchi viola;
+  - **soffio caldo**: il phon (modificato) del Prof. Garbo: **scioglie il ghiaccio**, **spazza via la nebbia**, libera
+    gli interruttori chiusi nel ghiaccio e stordisce i Brumanti;
+  - **piccoli**: i piccoli scendono e vanno da soli (si comandano come i grandi). Passano nei **cunicoli** dove i
+    grandi non entrano e col **martellino** azionano le leve (i massi però sono troppo duri per un martello
+    giocattolo). Si riuniscono tornando dai grandi o con l'azione **riunitevi**.
+- **i varchi nel tempo** (gli anelli di luce) portano nello stesso posto nell'altra epoca: quello che fate nel 2012
+  resta nel 2026 (un seme piantato vicino al canale è un carrubo enorme i cui rami fanno da ponte), e certe strade
+  chiuse in un'epoca sono aperte nell'altra (la lava del 2012, nel 2026, è ghiacciata e ci si cammina sopra).
+  L'anno in cui siete è scritto in alto a destra.
+- **Andrea Gigante**: dentro di lui si colpiscono i nervi del **cervello** (cammina), del **braccio** (dà pugni) e si
+  sconfigge il Re dei Germi nello **stomaco** (sputa il fuoco del totem). Fuori lo guidate voi, grande come una casa:
+  **A** pugno (spacca i massi), **B** fuoco (scioglie il ghiaccio), **S** torna dentro. Dal posto di guida nel
+  cervello si torna fuori.
+- **blocchi "?"**: si colpiscono saltandoci sotto; i **blocchi viola "!"** ci arriva solo il saltone. Il **libretto
+  universitario rosso** è il punto di salvataggio. **Pausa**: la squadra, gli oggetti, i vestiti, il titolo.
+- **i nemici si vedono** e vengono verso di voi: toccarli fa iniziare la battaglia; saltarci sopra o colpirli col
+  martello dà un colpo gratis, e un nemico stordito dal soffio caldo salta il primo turno.
 
-**In battaglia** si combatte come nel [combattimento RPG](#combattimento-rpg-a-turni) (blocchi, tasti a tempo,
-schivate e martello col C, speciali e attacchi combinati), ma **PV e PA restano** da una battaglia all'altra e gli
-**oggetti sono quelli che avete**: arancino, cannolo, granita, caffè, cassata, e in più **pane e panelle** (+25 PV a
-tutti e due), **brioche col gelato** (PV e PA al massimo) e **marzapane** (+10 PA a tutti e due). Dai boss non si
-scappa; dagli altri sì, ma perdete qualche moneta. Vincendo: esperienza, monete e a volte un oggetto; chi è KO si
-rialza con 1 PV. Se perdete: **riprova la battaglia** (com'era all'inizio), **dall'ultimo salvataggio** o il titolo.
+**In battaglia** si combatte come nel [combattimento RPG](#combattimento-rpg-a-turni), con la scena vista da vicino
+e i **blocchi che girano in 3D** sopra la testa. Quando i piccoli sono con voi si combatte **in quattro**: **A** Mattia,
+**B** Giuseppe, **C** il piccolo Mattia (martello giocattolo), **S** il piccolo Giuseppe (fionda), ognuno con il suo
+blocco rosa e le sue mosse; in difesa i grandi saltano e i piccoli salgono sulla testa e danno la martellata. Le
+**battaglie giganti** sono Andrea Gigante contro un gigante dei Brumanti: pugno gigante, mazzata, speciale e **"da
+dentro"** (premete A e B alternati: Mattia e Giuseppe lo curano da dentro); in difesa **A** pugno, **B** si abbassa.
+PV e PA restano da una battaglia all'altra; dai boss non si scappa. Se perdete: **riprova la battaglia** (riposati,
+con PV e PA al massimo), **dall'ultimo salvataggio** o il titolo.
 
-**Livelli e vestiti.** A ogni nuovo livello aumentano le statistiche e c'è un **bonus**: scegli cosa migliorare
-(PV, PA, POT, DIF o VEL) e ferma la **roulette** con A (da +1 a +3, i PV il doppio). I **vestiti** si comprano nei
-negozi o si trovano negli scrigni: una **maglia** (maglietta della festa, felpa di Unipa, giubbotto da pescatore,
-tuta antifiamma, armatura da pupo) e un **accessorio** (bracciale di corallo, coppola, scarpe da calcetto,
-ciondolo di ceramica, guanti da panettiere, occhiali da sole) per ognuno, dal menu.
+**Missioni secondarie**
+- **Le figurine del piccolo Francesco**: sei figurine volate via, sparse tra il 2012 e il 2026 (e anche più in là).
+  Nel 2026 il Francesco grande vi racconterà di un album mai finito...
+- **Il gelato di Nonna Pina**: la Nonna del 2026 vorrebbe assaggiare di nuovo i gelsi neri; l'albero c'era solo nel 2012.
+- **Il pallone del piccolo Paolo**, perso nel bosco in un angolo dove passano solo i piccoli.
+- **La sfida del bidello** nei corridoi di Unipa (tre round, dopo il capitolo 3).
+- **I cinque cristalli del tempo**, nascosti ovunque: aprono un varco segreto nel laboratorio, con un boss facoltativo.
+- Dopo il finale, nel cortile, il varco per il 2026 resta aperto per finire quello che manca.
 
-**La musica** è nuova e scritta per questa storia: la strada (allegra, in do maggiore), il paese (un valzer col
-mandolino), la battaglia (incalzante, mi minore), i boss, il tema del Conte Scirocco (un vento caldo che arriva dal
-deserto), i posti chiusi (misteriosa), la battaglia finale e la fanfara della vittoria.
+**La musica** è nuova e scritta per questa storia, con un sintetizzatore più ricco (eco, strumenti diversi, una
+seconda melodia): il tema del titolo e del tempo, Unipa al sole, l'estate sulla spiaggia, il presente ghiacciato, la
+ninna nanna del bosco sognante, la passeggiata sulle colline, la montagna di fuoco, il funk dentro Andrea, la marcia di
+Andrea Gigante, la battaglia, la battaglia gigante, gli alieni della nave, Unipa conquistata (il tema di Unipa in
+minore), la battaglia del cattivo, un momento triste e la battaglia finale (con il tema principale).
 
-La storia (stanze, persone, nemici, negozi e dialoghi) sta in `tools/genquest.py`, che controlla anche che ogni
-stanza si possa attraversare con le azioni che si hanno a quel punto, e scrive `levels/quest.txt` e `QuestSrc.java`.
+La storia (stanze, epoche, persone, nemici, negozi e dialoghi) sta in `tools/genquest.py`, che controlla anche che
+ogni stanza si possa attraversare con le azioni che si hanno a quel punto (anche i cunicoli dei piccoli e i passi
+di Andrea Gigante), e scrive `levels/quest.txt` e `QuestSrc.java`. Il test `quest` gioca tutta la storia, missioni
+secondarie comprese, con il bot nelle battaglie.
 
 ## La storia in due (Wi-Fi)
 Al titolo, **STORIA** chiede come vuoi giocare: **DA SOLO** (tutto come sempre) oppure **IN DUE**, ognuno dal suo

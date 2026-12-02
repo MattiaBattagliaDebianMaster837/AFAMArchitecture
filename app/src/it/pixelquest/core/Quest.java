@@ -15,8 +15,10 @@ import java.util.HashSet;
  * bonus to choose and a little roulette. The story, the rooms and the dialogues are in levels/quest.txt.
  */
 final class Quest {
-    static final int AB_HAMMER = 1, AB_SUPER = 2, AB_WATER = 4;
-    static final String[] ACT_NAME = {"MARTELLO", "SALTONE", "ACQUA"};
+    static final int AB_HAMMER = 1, AB_SUPER = 2, AB_BLOW = 4;
+    /** the field actions: the three abilities, the little ones getting off, and (the little ones alone) their toy hammer and going back */
+    static final int A_HAMMER = 0, A_SUPER = 1, A_BLOW = 2, A_KIDS = 3, A_KHAMMER = 4, A_JOIN = 5;
+    static final String[] ACT_NAME = {"MARTELLO", "SALTONE", "SOFFIO CALDO", "PICCOLI", "MARTELLINO", "RIUNITEVI"};
     static final int M_TITLE = 0, M_FIELD = 1, M_BATTLE_IN = 2, M_BATTLE = 3, M_RESULT = 4, M_LEVELUP = 5, M_MENU = 6, M_SHOP = 7,
             M_SAVE = 8, M_GAMEOVER = 9, M_ENDING = 10, M_PAGE = 11;
     static final float SPEED = 1.7f, JUMP_V = 3.0f, JUMP_G = 0.24f, SUPER_V = 4.6f, SUPER_G = 0.22f;
@@ -28,13 +30,26 @@ final class Quest {
     Party party = new Party();
     boolean[] flags = new boolean[256];
     final HashSet<String> used = new HashSet<>();
-    int abilities, pieces, action;
+    /** pieces: the crystals of time; stickers: little Francesco's stickers */
+    int abilities, pieces, action, stickers;
+    /** where Andrea Gigante stands outside while the heroes are inside him */
+    String gRoom;
+    int gX, gY;
     long frames;
     // ------------------------------------------------------------------ the room
     QuestData.Room room;
     int rw, rh;
     final ArrayList<Ent> ents = new ArrayList<>();
     final Walker lead = new Walker(), part = new Walker();
+    /** the map as it is now (the tiles that the story changed included) */
+    char[][] grid;
+    /** the little ones on their own: lead and part are the little Mattia and Giuseppe, the big ones wait here */
+    boolean split, splitAway;
+    int splitT;
+    final Walker bigL = new Walker(), bigP = new Walker();
+    /** a passage through time: the spiral and the year */
+    boolean timeFx;
+    int timeYear;
     float camX, camY;
     boolean camFree;
     /** frames in which the enemies on the map don't come for you (a new room, just after a battle) */
@@ -137,7 +152,7 @@ final class Quest {
     }
 
     String serialize() {
-        StringBuilder b = new StringBuilder("q1/");
+        StringBuilder b = new StringBuilder("q2/");
         b.append(room.id).append('/').append(Math.round(lead.x)).append('/').append(Math.round(lead.y)).append('/').append(lead.dir).append('/');
         b.append(abilities).append('/').append(pieces).append('/').append(party.coins).append('/').append(frames).append('/');
         b.append(join(party.lvl)).append('/').append(join(party.exp)).append('/').append(join(party.hp)).append('/').append(join(party.pa)).append('/');
@@ -155,7 +170,8 @@ final class Quest {
             if (u.length() > 0) u.append(',');
             u.append(k);
         }
-        b.append(u).append('/').append(action);
+        b.append(u).append('/').append(action).append('/').append(stickers).append('/');
+        b.append(gRoom == null ? "-" : gRoom).append(',').append(gX).append(',').append(gY);
         return b.toString();
     }
 
@@ -179,7 +195,7 @@ final class Quest {
     boolean load(String s) {
         try {
             String[] p = s.split("/", -1);
-            if (p.length < 18 || !p[0].equals("q1")) return false;
+            if (p.length < 18 || !p[0].equals("q2")) return false;
             Party pa = new Party();
             abilities = Integer.parseInt(p[5]);
             pieces = Integer.parseInt(p[6]);
@@ -202,6 +218,16 @@ final class Quest {
             used.clear();
             if (p.length > 18 && !p[18].isEmpty()) for (String k : p[18].split(",")) used.add(k);
             action = p.length > 19 ? Integer.parseInt(p[19]) : 0;
+            stickers = p.length > 20 ? Integer.parseInt(p[20]) : 0;
+            gRoom = null;
+            if (p.length > 21) {
+                String[] gg = p[21].split(",");
+                if (!gg[0].equals("-")) {
+                    gRoom = gg[0];
+                    gX = Integer.parseInt(gg[1]);
+                    gY = Integer.parseInt(gg[2]);
+                }
+            }
             party = pa;
             party.clamp();
             enterRoom(p[1], Integer.parseInt(p[2]), Integer.parseInt(p[3]), true);
@@ -218,7 +244,7 @@ final class Quest {
     }
 
     boolean hasSave() {
-        return g.save.quest != null && g.save.quest.startsWith("q1/");
+        return g.save.quest != null && g.save.quest.startsWith("q2/");
     }
 
     // ================================================================== the people on the map
@@ -254,7 +280,7 @@ final class Quest {
         int tx, ty, w = 1, h = 1, ax, ay, need = -1, gone = -1, flag = -1, once = -1, stun, wait, anim, dir;
         String[] alt;
         Sprite[] spr;
-        boolean faceR, dead, fly;
+        boolean faceR, dead, fly, time;
         QuestData.Group grp;
 
         boolean on() {
@@ -277,21 +303,60 @@ final class Quest {
     // ================================================================== rooms
     char at(int tx, int ty) {
         if (tx < 0 || ty < 0 || tx >= rw || ty >= rh) return '#';
-        char c = room.rows[ty].charAt(tx);
-        if ((c == 'r' || c == 'f') && used.contains(room.id + ":" + tx + ":" + ty)) return '.';
+        char c = grid[ty][tx];
+        if ((c == 'r' || c == 'f' || c == 'i' || c == 'n' || c == 'R' && room.giant) && used.contains(room.id + ":" + tx + ":" + ty)) return '.';
         if (c == '?' || c == '!' || c == 'N') return '.';
         return c;
     }
 
     char raw(int tx, int ty) {
         if (tx < 0 || ty < 0 || tx >= rw || ty >= rh) return '#';
-        return room.rows[ty].charAt(tx);
+        return grid[ty][tx];
+    }
+
+    /** the room's tiles, with what the story changed: a seed planted in 2012 is a tree in 2026 */
+    void refreshGrid() {
+        grid = new char[rh][];
+        for (int y = 0; y < rh; y++) grid[y] = room.rows[y].toCharArray();
+        for (int i = 0; i < room.swapAt.size(); i++) {
+            int[] sw = room.swapAt.get(i);
+            if (sw[0] >= 0 ? !flags[sw[0]] : flags[-1 - sw[0]]) continue;
+            String to = room.swapTo.get(i);
+            int x = sw[1], y = sw[2];
+            for (int k = 0; k < to.length(); k++) {
+                char c = to.charAt(k);
+                if (c == '/') {
+                    y++;
+                    x = sw[1];
+                    continue;
+                }
+                if (c != '+' && x < rw && y < rh) grid[y][x] = c;
+                x++;
+            }
+        }
+    }
+
+    void setFlag(int f, boolean v) {
+        flags[f] = v;
+        if (room != null) refreshGrid();
+    }
+
+    /** the little Mattia and Giuseppe are with the big ones (not where Andrea Gigante walks) */
+    boolean kidsHere() {
+        return flags[QuestData.F_KIDS] && !room.giant;
     }
 
     void enterRoom(String id, int px, int py, boolean pixels) {
+        if (room != null && room.giant) { // Andrea Gigante waits outside where he is
+            gRoom = room.id;
+            gX = Math.round(lead.x);
+            gY = Math.round(lead.y);
+        }
         room = QuestData.room(id);
         rw = room.rows[0].length();
         rh = room.rows.length;
+        refreshGrid();
+        split = false;
         ents.clear();
         for (String line : room.ents) ents.add(parseEnt(line));
         float x = pixels ? px : px * 16 + 8, y = pixels ? py : py * 16 + 12;
@@ -399,6 +464,7 @@ final class Quest {
             else if (o.startsWith("once=")) e.once = Integer.parseInt(o.substring(5));
             else if (o.startsWith("alt=")) alts.add(o.substring(4));
             else if (o.startsWith("flag=")) e.flag = Integer.parseInt(o.substring(5));
+            else if (o.equals("time")) e.time = true;
         }
         e.alt = alts.toArray(new String[0]);
         if (e.kind == K_EVENT && e.once < 0) e.once = -1;
@@ -415,8 +481,8 @@ final class Quest {
         mode = M_TITLE;
         modeT = 0;
         titleSel = hasSave() ? 1 : 0;
-        if (room == null) enterRoom(QuestData.FIRST_ROOM, 8, 9, false);
-        g.audio.music(Music.Q_FIELD);
+        if (room == null) enterRoom(QuestData.FIRST_ROOM, 18, 9, false);
+        g.audio.music(Music.Q_TITLE);
     }
 
     void newGame() {
@@ -428,10 +494,12 @@ final class Quest {
         used.clear();
         abilities = 0;
         pieces = 0;
+        stickers = 0;
+        gRoom = null;
         action = 0;
         frames = 0;
         scr = null;
-        enterRoom(QuestData.FIRST_ROOM, 8, 9, false);
+        enterRoom(QuestData.FIRST_ROOM, 18, 9, false);
         mode = M_FIELD;
         runScript(QuestData.START_SCRIPT, -1);
     }
@@ -444,7 +512,7 @@ final class Quest {
         if (noticeT > 0) noticeT--;
         for (int i = pops.size() - 1; i >= 0; i--) if (++pops.get(i).t > 50) pops.remove(i);
         if (fadeDir != 0) {
-            fade += fadeDir * (fast ? 255 : 28);
+            fade += fadeDir * (fast ? 255 : timeFx ? 7 : 28);
             if (fade >= 255) {
                 fade = 255;
                 fadeDir = -1;
@@ -456,6 +524,7 @@ final class Quest {
             } else if (fade <= 0) {
                 fade = 0;
                 fadeDir = 0;
+                timeFx = false;
             }
             if (fadeDir > 0) return;
         }
@@ -541,7 +610,8 @@ final class Quest {
         if (scr != null) {
             stepScript();
             updateActors();
-            updateWalkers(null, true);
+            if (room.giant) updateGiant(null, true);
+            else updateWalkers(null, true);
             updateCam();
             return;
         }
@@ -557,13 +627,23 @@ final class Quest {
         int[] acts = actions();
         boolean tapAct = false;
         for (float[] tp : g.touch.taps) if (acts.length > 0 && tp[0] < 110 && tp[1] < 30) tapAct = true;
+        int ai = indexOf(acts, action);
+        if (acts.length > 0 && ai < 0) action = acts[ai = 0];
         if ((in.sP || tapAct) && acts.length > 1) {
-            action = (action + 1) % 3;
-            while ((abilities & (1 << action)) == 0) action = (action + 1) % 3;
+            action = acts[(ai + 1) % acts.length];
             Sfx.play(Sfx.SELECT);
         }
-        if (acts.length > 0 && (abilities & (1 << action)) == 0) action = acts[0];
-        updateWalkers(in, false);
+        if (room.giant && room.inside != null) { // S: back inside Andrea
+            boolean tapIn = false;
+            for (float[] tp : g.touch.taps) if (tp[0] < 118 && tp[1] < 30) tapIn = true;
+            if (in.sP || tapIn) {
+                Sfx.play(Sfx.SELECT);
+                go(room.inside, room.insideX, room.insideY);
+                return;
+            }
+        }
+        if (room.giant) updateGiant(in, false);
+        else updateWalkers(in, false);
         updateEnts();
         updateDrops();
         updateCam();
@@ -571,21 +651,36 @@ final class Quest {
     }
 
     int[] actions() {
+        if (room.giant) return new int[0];
+        if (split) return new int[]{A_KHAMMER, A_JOIN};
         int n = 0;
-        for (int k = 0; k < 3; k++) if ((abilities & (1 << k)) != 0) n++;
-        int[] o = new int[n];
-        for (int k = 0, j = 0; k < 3; k++) if ((abilities & (1 << k)) != 0) o[j++] = k;
-        return o;
+        int[] o = new int[4];
+        for (int k = 0; k < 3; k++) if ((abilities & (1 << k)) != 0) o[n++] = k;
+        if (kidsHere()) o[n++] = A_KIDS;
+        int[] r = new int[n];
+        System.arraycopy(o, 0, r, 0, n);
+        return r;
+    }
+
+    static int indexOf(int[] a, int v) {
+        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
+        return -1;
     }
 
     // ------------------------------------------------------------------ walking and jumping
     static final float[][] DIRV = {{0, 1}, {0, -1}, {-1, 0}, {1, 0}};
 
     boolean blockedAt(float x, float y, float z, boolean superJ) {
-        float[][] c = {{x - 5, y - 3}, {x + 5, y - 3}, {x - 5, y + 2}, {x + 5, y + 2}};
+        float hw = room.giant ? 11 : 5, top = room.giant ? 7 : 3;
+        float[][] c = {{x - hw, y - top}, {x + hw, y - top}, {x - hw, y + 2}, {x + hw, y + 2}, {x, y - top}, {x, y + 2}};
         for (float[] p : c) {
             int tx = (int) Math.floor(p[0] / 16), ty = (int) Math.floor(p[1] / 16);
             char ch = at(tx, ty);
+            if (ch == 'u') { // a little tunnel: only the little ones get through
+                if (split) continue;
+                return true;
+            }
+            if (room.giant && (ch == '_' || ch == 'F' || ch == 'b')) continue; // Andrea Gigante steps over
             if (ch == '_') {
                 if (z <= 4) return true;
                 continue;
@@ -598,8 +693,8 @@ final class Quest {
         }
         for (Ent e : ents) {
             if (!e.solidEnt()) continue;
-            float hw = e.kind == K_NPC || e.kind == K_SHOP ? 6 : 7;
-            if (Math.abs(x - e.x) < hw + 5 && y > e.y - 7 && y < e.y + 5) return true;
+            float ew = e.kind == K_NPC || e.kind == K_SHOP ? 6 : 7;
+            if (Math.abs(x - e.x) < ew + hw && y > e.y - 7 && y < e.y + 5) return true;
         }
         return false;
     }
@@ -677,6 +772,23 @@ final class Quest {
                 Sfx.play(Sfx.COIN);
                 break;
             }
+            case "sticker":
+                stickers++;
+                pop.s = "FIGURINA " + stickers + "/6";
+                pop.icon = QuestArt.sticker;
+                say(null, "UNA FIGURINA DEL PICCOLO FRANCESCO! (" + stickers + " SU 6)" + (stickers >= 6 ? "\nCI SONO TUTTE: PORTALE AL PICCOLO FRANCESCO, AL LIDO DEL 2012!" : ""));
+                if (stickers >= 6) setFlag(QuestData.F_STICKERS, true);
+                Sfx.play(Sfx.GEM);
+                break;
+            case "crystal":
+                pieces++;
+                pop.s = "CRISTALLO " + pieces + "/5";
+                pop.icon = QuestArt.crystal;
+                say(null, "UN CRISTALLO DEL TEMPO! (" + pieces + " SU 5)\n" + (pieces >= 5 ? "TUTTI E CINQUE! NEL LABORATORIO DI GARBO SI APRIRÀ UN VARCO SEGRETO..."
+                        : "VIBRA... COME SE VOLESSE APRIRE UN VARCO."));
+                if (pieces >= 5) setFlag(QuestData.F_CRYSTALS, true);
+                Sfx.play(Sfx.GEM);
+                break;
             case "item": {
                 int k = Integer.parseInt(p[1]), n = p.length > 2 ? Integer.parseInt(p[2]) : 1;
                 party.items[k] += n;
@@ -710,7 +822,7 @@ final class Quest {
         Sfx.play(Sfx.POWER);
         String[] how = {"C: MATTIA TIRA UNA MARTELLATA. ROMPE I MASSI CREPATI, AZIONA LE LEVE\nE COLPISCE I NEMICI PRIMA DELLA BATTAGLIA.",
                 "C: GIUSEPPE SALE SULLE SPALLE DI MATTIA E... SALTONE! SUPERA I FOSSI\nLARGHI E GLI STECCATI, E ARRIVA AI BLOCCHI VIOLA PIÙ ALTI.",
-                "C: GIUSEPPE SPARA ACQUA. SPEGNE I CESPUGLI IN FIAMME, COLPISCE\nI BERSAGLI LONTANI E BAGNA I NEMICI (RESTANO FERMI UN PO')."};
+                "C: GIUSEPPE ACCENDE IL PHON DEL PROF. GARBO: L'ARIA CALDA SCIOGLIE\nIL GHIACCIO, SPAZZA VIA LA NEBBIA E STORDISCE I BRUMANTI."};
         say(null, "NUOVA AZIONE: " + ACT_NAME[a] + "!\n" + how[a] + "\nS (O IL RIQUADRO IN ALTO) CAMBIA AZIONE.");
     }
 
@@ -814,6 +926,124 @@ final class Quest {
         if (superT < 0) physics(P, JUMP_G);
         L.anim++;
         P.anim++;
+        if (split) {
+            splitT++;
+            float d = Math.min(dist(L.x, L.y, bigL.x, bigL.y), dist(L.x, L.y, bigP.x, bigP.y));
+            if (d > 34) splitAway = true;
+            if (splitAway && d < 13 && !L.air && !scripted) join(false);
+        }
+    }
+
+    static void copyW(Walker from, Walker to) {
+        to.x = from.x;
+        to.y = from.y;
+        to.z = 0;
+        to.vz = 0;
+        to.dir = from.dir;
+        to.air = false;
+        to.moving = false;
+        to.fall = 0;
+        to.sx = from.x;
+        to.sy = from.y;
+    }
+
+    /** the little Mattia and Giuseppe get off the big ones' backs and go on alone */
+    void splitKids() {
+        if (lead.air || part.air || superT >= 0 || lead.fall > 0 || part.fall > 0) return;
+        copyW(lead, bigL);
+        copyW(part, bigP);
+        split = true;
+        splitAway = false;
+        splitT = 0;
+        float[] d = DIRV[lead.dir];
+        float nx = lead.x + d[0] * 14, ny = lead.y + d[1] * 14;
+        if (!blockedAt(nx, ny, 0, false)) {
+            lead.x = nx;
+            lead.y = ny;
+        }
+        part.x = lead.x;
+        part.y = lead.y;
+        lead.air = true;
+        lead.vz = 2.2f;
+        trN = 0;
+        action = A_KHAMMER;
+        Sfx.play(Sfx.JUMP);
+        notice = "I PICCOLI VANNO DA SOLI! S: RIUNITEVI";
+        noticeT = 150;
+    }
+
+    /** back on the big ones' backs: walking to them, or with the action (a puff, and they're there) */
+    void join(boolean puff) {
+        if (!split) return;
+        if (puff) {
+            puffAt(lead.x, lead.y - 10, null);
+            puffAt(part.x, part.y - 10, null);
+        }
+        copyW(bigL, lead);
+        copyW(bigP, part);
+        split = false;
+        trN = 0;
+        swingT = 99;
+        action = A_KIDS;
+        Sfx.play(Sfx.COIN);
+        puffAt(lead.x, lead.y - 40, "INSIEME!");
+    }
+
+    /** Andrea Gigante: he walks (slow, the ground shakes), A punches, B breathes fire; no jumps, no follower */
+    void updateGiant(Input in, boolean scripted) {
+        Walker L = lead;
+        float ax = 0, ay = 0;
+        if (!scripted && in != null) {
+            ax = in.ax;
+            ay = in.ay;
+            float m = (float) Math.sqrt(ax * ax + ay * ay);
+            if (m < 0.25f) ax = ay = 0;
+            else {
+                ax /= Math.max(1, m);
+                ay /= Math.max(1, m);
+            }
+            if (in.aP && !interact()) {
+                if (!flags[QuestData.F_G_PUNCH]) giantCant("ANDREA NON RIESCE ANCORA A MUOVERE LE BRACCIA...");
+                else if (swingT >= 22) {
+                    swingT = 0;
+                    Sfx.play(Sfx.SPIN);
+                }
+            }
+            if (in.bP) {
+                if (!flags[QuestData.F_G_FIRE]) giantCant("ANDREA NON HA ANCORA IL FUOCO DEL TOTEM...");
+                else if (waterCd == 0) {
+                    waterCd = 7;
+                    float[] d = DIRV[L.dir];
+                    drops.add(new float[]{L.x + d[0] * 18, L.y - 4 + d[1] * 10, d[0] * 3.6f, d[1] * 3.6f, 0, 1});
+                    Sfx.play(Sfx.CANNON);
+                }
+            }
+            if (!flags[QuestData.F_G_WALK] && (ax != 0 || ay != 0)) {
+                ax = ay = 0;
+                giantCant("ANDREA È CONFUSO: NON SA DOVE ANDARE...");
+            }
+        }
+        L.moving = (ax != 0 || ay != 0) && swingT > 12;
+        if (L.moving) {
+            if (Math.abs(ax) > Math.abs(ay) + 0.15f) L.dir = ax < 0 ? 2 : 3;
+            else L.dir = ay < 0 ? 1 : 0;
+            moveWalker(L, ax * 1.25f, ay * 1.25f);
+            if (L.anim % 24 == 0) {
+                Sfx.play(Sfx.THUD);
+                shakeT = Math.max(shakeT, 3);
+            }
+        }
+        part.x = L.x;
+        part.y = L.y;
+        part.dir = L.dir;
+        L.anim++;
+    }
+
+    void giantCant(String why) {
+        if (noticeT > 40) return;
+        notice = why;
+        noticeT = 90;
+        Sfx.play(Sfx.EMPTY);
     }
 
     static float dist(float x0, float y0, float x1, float y1) {
@@ -886,11 +1116,12 @@ final class Quest {
 
     boolean interact() {
         float[] d = DIRV[lead.dir];
-        float px = lead.x + d[0] * 14, py = lead.y - 4 + d[1] * 14;
+        float reach = room.giant ? 24 : 14;
+        float px = lead.x + d[0] * reach, py = lead.y - 4 + d[1] * reach;
         for (Ent e : ents) {
             if (!e.on()) continue;
             if (e.kind != K_NPC && e.kind != K_SHOP && e.kind != K_SIGN && e.kind != K_CHEST) continue;
-            if (Math.abs(px - e.x) > 14 || Math.abs(py - (e.y - 4)) > 14) continue;
+            if (Math.abs(px - e.x) > reach || Math.abs(py - (e.y - 4)) > reach) continue;
             if (e.kind == K_CHEST) {
                 if (used.contains(e.key)) return false;
                 used.add(e.key);
@@ -922,27 +1153,29 @@ final class Quest {
     }
 
     void useAction() {
-        if ((abilities & (1 << action)) == 0) {
-            if (abilities == 0) return;
-        }
+        if (indexOf(actions(), action) < 0) return;
         switch (action) {
-            case 0:
-                if (lead.air || swingT < 18 || (abilities & AB_HAMMER) == 0) return;
+            case A_HAMMER:
+            case A_KHAMMER:
+                if (lead.air || swingT < 18) return;
                 swingT = 0;
                 Sfx.play(Sfx.SPIN);
                 break;
-            case 1:
-                if ((abilities & AB_SUPER) == 0 || lead.air || part.air || superT >= 0 || stuck) return;
+            case A_SUPER:
+                if (lead.air || part.air || superT >= 0 || stuck) return;
                 superT = 0;
                 Sfx.play(Sfx.SELECT);
                 break;
-            default:
-                if ((abilities & AB_WATER) == 0 || waterCd > 0 || part.air) return;
-                waterCd = 16;
+            case A_BLOW: { // Garbo's hairdryer: a puff of hot air (melts the ice, blows the fog away)
+                if (waterCd > 0 || part.air) return;
+                waterCd = 9;
                 float[] d = DIRV[lead.dir];
-                drops.add(new float[]{part.x + d[0] * 6, part.y - 12 + d[1] * 4, d[0] * 4.2f, d[1] * 4.2f, 0});
+                drops.add(new float[]{part.x + d[0] * 6, part.y - 12 + d[1] * 4, d[0] * 3.3f, d[1] * 3.3f, 0, 0});
                 Sfx.play(Sfx.SHOOT);
                 break;
+            }
+            case A_KIDS: splitKids(); break;
+            default: join(true); break;
         }
     }
 
@@ -954,27 +1187,28 @@ final class Quest {
         }
         for (int i = drops.size() - 1; i >= 0; i--) {
             float[] d = drops.get(i);
+            boolean fire = d[5] > 0;
             d[0] += d[2];
             d[1] += d[3];
-            d[4] += 4.2f;
-            int tx = (int) Math.floor(d[0] / 16), ty = (int) Math.floor((d[1] + 12) / 16);
+            d[4] += Math.abs(d[2]) + Math.abs(d[3]);
+            int tx = (int) Math.floor(d[0] / 16), ty = (int) Math.floor((d[1] + (fire ? 4 : 12)) / 16);
             char c = at(tx, ty);
-            boolean stop = d[4] > 120;
-            if (c == 'f') {
+            boolean stop = d[4] > (fire ? 130 : 100);
+            if (c == 'i' || c == 'n') { // ice melts, fog goes away
                 used.add(room.id + ":" + tx + ":" + ty);
-                puffAt(tx * 16 + 8, ty * 16 + 6, "PSSS!");
-                Sfx.play(Sfx.THUD);
+                puffAt(tx * 16 + 8, ty * 16 + 6, c == 'i' ? "SSSH!" : "FIUUU!");
+                Sfx.play(c == 'i' ? Sfx.THUD : Sfx.SPIN);
                 stop = true;
-            } else if (QuestArt.solid(c) && c != '~' && c != 'F' && c != 'R' && c != 'b' && c != 'r') stop = true;
+            } else if (QuestArt.solid(c) && c != '~' && c != 'F' && c != 'R' && c != 'b' && c != 'r' && c != 'u') stop = true;
             for (Ent e : ents) {
                 if (!e.on()) continue;
-                if (e.kind == K_TARGET && dist(d[0], d[1] + 8, e.x, e.y - 8) < 10 && !flags[e.flag]) {
-                    flags[e.flag] = true;
+                if (e.kind == K_TARGET && dist(d[0], d[1] + 8, e.x, e.y - 8) < (fire ? 16 : 10) && !flags[e.flag]) {
+                    setFlag(e.flag, true);
                     Sfx.play(Sfx.CHECK);
-                    puffAt(e.x, e.y - 12, "CENTRO!");
+                    puffAt(e.x, e.y - 12, "SCIOLTO!");
                     stop = true;
                 }
-                if (e.kind == K_FOE && dist(d[0], d[1] + 12, e.x, e.y) < 12) {
+                if (e.kind == K_FOE && dist(d[0], d[1] + 12, e.x, e.y) < (fire ? 24 : 12)) {
                     e.stun = 240;
                     Sfx.play(Sfx.HIT);
                     stop = true;
@@ -986,9 +1220,33 @@ final class Quest {
 
     void hammerHit() {
         float[] d = DIRV[lead.dir];
-        float px = lead.x + d[0] * 14, py = lead.y - 3 + d[1] * 12;
+        float reach = room.giant ? 24 : 14;
+        float px = lead.x + d[0] * reach, py = lead.y - 3 + d[1] * (room.giant ? 18 : 12);
         int tx = (int) Math.floor(px / 16), ty = (int) Math.floor(py / 16);
-        if (at(tx, ty) == 'r') {
+        if (room.giant) { // Andrea Gigante's fist: the boulders, big and small, all around the blow
+            boolean broke = false;
+            for (int yy = (int) Math.floor((py - 10) / 16); yy <= (int) Math.floor((py + 10) / 16); yy++)
+                for (int xx = (int) Math.floor((px - 10) / 16); xx <= (int) Math.floor((px + 10) / 16); xx++) {
+                    char c = at(xx, yy);
+                    if (c == 'r' || c == 'R') {
+                        used.add(room.id + ":" + xx + ":" + yy);
+                        puffAt(xx * 16 + 8, yy * 16 + 8, null);
+                        broke = true;
+                    }
+                }
+            if (broke) {
+                Sfx.play(Sfx.BREAK);
+                shakeT = 8;
+                return;
+            }
+        } else if (at(tx, ty) == 'r') {
+            if (split) { // the toy hammer: TOC
+                puffAt(tx * 16 + 8, ty * 16 + 4, "TOC!");
+                Sfx.play(Sfx.BUMP);
+                notice = "TROPPO DURO PER UN MARTELLO GIOCATTOLO!";
+                noticeT = 90;
+                return;
+            }
             used.add(room.id + ":" + tx + ":" + ty);
             puffAt(tx * 16 + 8, ty * 16 + 8, null);
             Sfx.play(Sfx.BREAK);
@@ -998,12 +1256,12 @@ final class Quest {
         for (Ent e : ents) {
             if (!e.on()) continue;
             if (e.kind == K_LEVER && Math.abs(px - e.x) < 12 && Math.abs(py - (e.y - 4)) < 12 && !flags[e.flag]) {
-                flags[e.flag] = true;
+                setFlag(e.flag, true);
                 Sfx.play(Sfx.CHECK);
                 puffAt(e.x, e.y - 14, "CLAC!");
                 return;
             }
-            if (e.kind == K_FOE && dist(px, py + 3, e.x, e.y) < 15) {
+            if (e.kind == K_FOE && dist(px, py + 3, e.x, e.y) < (room.giant ? 26 : 15)) {
                 Sfx.play(Sfx.KICK);
                 battle(e, e.grp, 2);
                 return;
@@ -1060,7 +1318,7 @@ final class Quest {
             // touching the heroes
             if (graceT > 0) continue;
             for (Walker w : new Walker[]{lead, part}) {
-                if (w.fall > 0 || dist(e.x, e.y, w.x, w.y) > 12) continue;
+                if (w.fall > 0 || dist(e.x, e.y, w.x, w.y) > (room.giant ? 22 : 12)) continue;
                 if (w == lead && lead.air && lead.vz < 0 && lead.z < 14) {
                     lead.vz = 2.5f;
                     Sfx.play(Sfx.STOMP);
@@ -1102,6 +1360,18 @@ final class Quest {
             boolean inside = tx >= e.tx && tx < e.tx + e.w && ty >= e.ty && ty < e.ty + e.h;
             if (!inside) continue;
             if (e.kind == K_EXIT && !lead.air) {
+                if (split) {
+                    if (noticeT < 40) {
+                        notice = "I PICCOLI NON VANNO VIA SENZA I GRANDI! S: RIUNITEVI";
+                        noticeT = 100;
+                    }
+                    return;
+                }
+                if (e.time) {
+                    timeFx = true;
+                    timeYear = QuestData.room(e.room2).era;
+                    Sfx.play(Sfx.POWER);
+                }
                 go(e.room2, e.ax, e.ay);
                 return;
             }
@@ -1128,7 +1398,7 @@ final class Quest {
         pc = 0;
         waitT = 0;
         onceFlag = once;
-        if (once >= 0) flags[once] = true;
+        if (once >= 0) setFlag(once, true);
     }
 
     String joinLines() {
@@ -1213,15 +1483,10 @@ final class Quest {
                 modeT = 0;
                 break;
             case "wait": waitT = fast ? 0 : Integer.parseInt(p[1]); break;
-            case "flag": flags[Integer.parseInt(p[1])] = true; break;
-            case "unflag": flags[Integer.parseInt(p[1])] = false; break;
+            case "flag": setFlag(Integer.parseInt(p[1]), true); break;
+            case "unflag": setFlag(Integer.parseInt(p[1]), false); break;
             case "give": give(p[1], lead.x, lead.y - 30); break;
             case "learn": learn(Integer.parseInt(p[1])); break;
-            case "piece":
-                pieces++;
-                Sfx.play(Sfx.LIFE);
-                break;
-            case "takepieces": pieces = 0; break;
             case "heal": party.full(); break;
             case "battle": battle(null, QuestData.group(p[1]), 0); break;
             case "actor": {
@@ -1233,7 +1498,7 @@ final class Quest {
                 a.z = p.length > 5 ? Integer.parseInt(p[5]) : 0;
                 a.visible = true;
                 a.moving = false;
-                a.bob = p[2].equals("conte") || p[2].equals("polverino") || p[2].equals("orlandino") || p[2].equals("arancina");
+                a.bob = p[2].equals("bip") || p[2].equals("foe:REGINA_BRUMA") || p[2].equals("foe:MAGO_SBADIGLIO") || p[2].equals("foe:NEBBIOLO");
                 break;
             }
             case "move": {
@@ -1278,7 +1543,22 @@ final class Quest {
             case "music": g.audio.music(p[1].equals("ROOM") ? room.music : QuestData.music(p[1])); break;
             case "sfx": Sfx.play(QuestData.sfx(p[1])); break;
             case "shake": shakeT = Integer.parseInt(p[1]); break;
+            case "outside": // back to Andrea Gigante, where he was
+                if (gRoom == null) break;
+                for (Actor a : actors.values()) a.visible = false;
+                enterRoom(gRoom, gX, gY, true);
+                if (!fast) {
+                    fade = 255;
+                    fadeDir = -1;
+                }
+                break;
+            case "timewarp": // a warp through time: the rings and the year
             case "warp": {
+                if (p[0].equals("timewarp")) {
+                    timeFx = true;
+                    timeYear = QuestData.room(p[1]).era;
+                    Sfx.play(Sfx.POWER);
+                }
                 for (Actor a : actors.values()) a.visible = false;
                 enterRoom(p[1], Integer.parseInt(p[2]), Integer.parseInt(p[3]), false);
                 if (!fast) {
@@ -1341,6 +1621,7 @@ final class Quest {
     // ================================================================== battles
     void battle(Ent e, QuestData.Group grp, int first) {
         if (mode != M_FIELD || grp == null) return;
+        join(false); // the little ones run back to the big ones
         battleEnt = e;
         battleGrp = grp;
         battleFirst = first;
@@ -1359,6 +1640,10 @@ final class Quest {
         c.boss = battleGrp.boss;
         c.first = battleFirst;
         c.arena = room.arena;
+        c.scene = room.theme;
+        c.kids = kidsHere();
+        c.giant = room.giant || battleGrp.giant;
+        c.giantStats = giantStats();
         c.seed = frames * 7919 + battleGrp.foes[0];
         party.clamp();
         for (int h = 0; h < 2; h++) if (party.hp[h] <= 0) party.hp[h] = 1;
@@ -1374,7 +1659,7 @@ final class Quest {
         int out = rpg.outcome;
         battleExp = rpg.expGain;
         battleCoins = rpg.coinGain;
-        for (Rpg.Unit u : rpg.heroes) {
+        if (!rpg.cfg.giant) for (Rpg.Unit u : rpg.heroes) {
             party.hp[u.slot] = u.ko ? 0 : u.hp;
             party.pa[u.slot] = u.pa;
         }
@@ -1416,6 +1701,12 @@ final class Quest {
     }
 
     int battleExp, battleCoins;
+
+    /** Andrea Gigante grows with the party: PV, PA, POT, DIF, VEL */
+    int[] giantStats() {
+        int L = (party.lvl[0] + party.lvl[1]) / 2;
+        return new int[]{80 + L * 10, 16 + L * 2, 7 + L * 3 / 2, 4 + L * 3 / 4, 5 + L / 2};
+    }
 
     /** the level-ups, one at a time, each with its bonus */
     void nextLevelUp() {
@@ -1499,8 +1790,9 @@ final class Quest {
             for (int k = 0; k < 3; k++) if (in(overBtn(k), tp[0], tp[1])) pick = k;
         if (pick < 0) return;
         Sfx.play(Sfx.CONFIRM);
-        if (pick == 0) { // the same battle again, as it was
+        if (pick == 0) { // the same battle again, rested: PV and PA full
             party = snapshot.copy();
+            party.full();
             mode = M_FIELD;
             battle(battleEnt, battleGrp, battleFirst);
         } else if (pick == 1 && hasSave()) {
@@ -1740,7 +2032,8 @@ final class Quest {
                 if (mode == M_SAVE) renderSave(gx);
                 break;
         }
-        if (fade > 0) gx.fillA(0, 0, gx.w, gx.h, 0xFF000000, fade);
+        if (fade > 0 && timeFx) renderTime(gx);
+        else if (fade > 0) gx.fillA(0, 0, gx.w, gx.h, 0xFF000000, fade);
     }
 
     static final class Draw {
@@ -1799,7 +2092,7 @@ final class Quest {
                 case K_SIGN: s = e.spr[0]; break;
                 case K_CHEST: s = used.contains(e.key) ? QuestArt.chestOpen : QuestArt.chest; break;
                 case K_GATE: if (e.flag < 0 || !flags[e.flag]) s = QuestArt.gate; break;
-                case K_LEVER: s = flags[e.flag] ? QuestArt.leverOn : QuestArt.leverOff; break;
+                case K_LEVER: s = QuestArt.lever(room.theme, flags[e.flag]); break;
                 case K_TARGET: s = flags[e.flag] ? QuestArt.targetHit : QuestArt.target; break;
                 default: break;
             }
@@ -1812,23 +2105,47 @@ final class Quest {
             ds.add(d);
             if (e.kind == K_FOE && e.stun > 0) ds.add(new Draw(e.y + 0.1f, QuestArt.drop, Math.round(e.x) - 1 - cx, Math.round(e.y) - s.h - 6 - cy, false));
         }
-        // Mattia and Giuseppe
-        for (Walker w : new Walker[]{part, lead}) {
-            if (w.fall > 12) continue;
-            Hero h = Hero.ALL[w == lead ? 0 : 1];
-            Sprite s = walkerSprite(h, w);
-            int bob = w.moving && !w.air && w.dir < 2 && (w.anim / 6) % 2 == 0 ? 1 : 0;
-            gx.fillA(Math.round(w.x) - 6 - cx, Math.round(w.y) - 2 - cy, 12, 3, 0xFF000000, w.air ? 50 : 80);
-            ds.add(new Draw(w.y + (w == lead ? 0.05f : 0) + (w == part && superT >= 0 ? 1 : 0), s, Math.round(w.x) - s.w / 2 - cx,
-                    Math.round(w.y - w.z) - s.h - cy + 2 - bob, w.dir == 2));
+        // the heroes: Andrea Gigante alone; or Mattia and Giuseppe (with the little ones on their backs, or the little ones alone)
+        if (room.giant) {
+            Walker w = lead;
+            Sprite[] gf = Rpg.giantFrames();
+            Sprite s = swingT < 14 ? gf[swingT < 5 ? HeroArt.ACT0 : HeroArt.ACT1] : waterCd > 2 ? gf[HeroArt.ACT0] : walkerSprite(gf, w, false);
+            int bob = w.moving && (w.anim / 12) % 2 == 0 ? 1 : 0;
+            gx.fillA(Math.round(w.x) - 14 - cx, Math.round(w.y) - 3 - cy, 28, 5, 0xFF000000, 80);
+            ds.add(new Draw(w.y, s, Math.round(w.x) - s.w / 2 - cx, Math.round(w.y) - s.h - cy + 3 - bob, w.dir == 2));
+        } else {
+            if (split)
+                for (Walker w : new Walker[]{bigP, bigL}) {
+                    Sprite s = walkerSprite(Hero.ALL[w == bigL ? 0 : 1].frames, w, false);
+                    gx.fillA(Math.round(w.x) - 6 - cx, Math.round(w.y) - 2 - cy, 12, 3, 0xFF000000, 80);
+                    ds.add(new Draw(w.y, s, Math.round(w.x) - s.w / 2 - cx, Math.round(w.y) - s.h - cy + 2, w.dir == 2));
+                }
+            boolean ride = kidsHere() && !split;
+            for (Walker w : new Walker[]{part, lead}) {
+                if (w.fall > 12) continue;
+                int id = w == lead ? 0 : 1;
+                Sprite s = walkerSprite(split ? Rpg.kidFrames(id) : Hero.ALL[id].frames, w, w == part && superT >= 0);
+                int bob = w.moving && !w.air && w.dir < 2 && (w.anim / 6) % 2 == 0 ? 1 : 0;
+                gx.fillA(Math.round(w.x) - 6 - cx, Math.round(w.y) - 2 - cy, 12, 3, 0xFF000000, w.air ? 50 : 80);
+                float depth = w.y + (w == lead ? 0.05f : 0) + (w == part && superT >= 0 ? 1 : 0);
+                int sy = Math.round(w.y - w.z) - s.h - cy + 2 - bob;
+                ds.add(new Draw(depth, s, Math.round(w.x) - s.w / 2 - cx, sy, w.dir == 2));
+                if (ride) { // the little one on the back: behind, or in front when they walk away from us
+                    Sprite k = walkerSprite(Rpg.kidFrames(id), w, false);
+                    if (!w.air) k = Rpg.kidFrames(id)[w.dir == 0 ? HeroArt.FRONT : w.dir == 1 ? HeroArt.BACK : HeroArt.IDLE0 + (t / 30 + id) % 2];
+                    int kx = Math.round(w.x) - k.w / 2 - cx + (w.dir == 2 ? 3 : w.dir == 3 ? -3 : 0);
+                    ds.add(new Draw(depth + (w.dir == 1 ? 0.02f : -0.02f), k, kx, sy - (w.dir == 1 ? 7 : 11), w.dir == 2));
+                }
+            }
         }
-        // Orlandino floats near them once he's with them
-        if (flags[QuestData.F_GUIDE] && actors.get("orlandino") == null) {
-            Sprite s = (t / 20) % 2 == 0 ? QuestArt.orlandino0 : QuestArt.orlandino1;
-            float ox = part.x - 14, oy = part.y - 2;
-            int z = 22 + (int) Math.round(Math.sin(t * 0.07) * 3);
+        // Bip, the drone of Garbo's lab, flies near them once he's with them
+        if (flags[QuestData.F_GUIDE] && actors.get("bip") == null) {
+            Sprite s = (t / 6) % 2 == 0 ? QuestArt.drone0 : QuestArt.drone1;
+            Walker w = room.giant ? lead : split ? lead : part;
+            float ox = w.x - (room.giant ? 26 : 14), oy = w.y - 2;
+            int z = (room.giant ? 56 : 24) + (int) Math.round(Math.sin(t * 0.07) * 3);
+            gx.fillA(Math.round(ox) - 3 - cx, Math.round(oy) - 1 - cy, 6, 2, 0xFF000000, 50);
             ds.add(new Draw(oy, s, Math.round(ox) - s.w / 2 - cx, Math.round(oy) - s.h - z - cy, lead.dir == 2));
-            stringLine(gx, ds, Math.round(ox) - cx, Math.round(oy) - s.h - z - cy, oy);
         }
         for (Actor a : actors.values()) {
             if (!a.visible || a.spr == null) continue;
@@ -1847,14 +2164,33 @@ final class Quest {
             if (d.s == null) continue;
             gx.blit(d.s, d.x, d.sy, d.flip, d.alpha, d.flash);
         }
-        // the hammer swing, the water
-        if (swingT < 16) {
+        // the hammer swing, the hot air, the fire
+        if (swingT < 16 && !room.giant) {
             float[] dv = DIRV[lead.dir];
             float a = (lead.dir == 2 ? -1 : 1) * (-0.8f + Math.min(1, swingT / 7f) * 2.4f);
             if (lead.dir < 2) a = -0.8f + Math.min(1, swingT / 7f) * 2.4f;
-            gx.blitEx(RpgArt.hammer, lead.x - cx + dv[0] * 8, lead.y - lead.z - cy - 18 + dv[1] * 4, 1, 1, a, lead.dir == 2, 255, 0);
+            float k = split ? 0.7f : 1;
+            gx.blitEx(RpgArt.hammer, lead.x - cx + dv[0] * 8 * k, lead.y - lead.z - cy - 18 * k + dv[1] * 4, k, k, a, lead.dir == 2, 255, 0);
         }
-        for (float[] d : drops) gx.blit(QuestArt.drop, Math.round(d[0]) - 1 - cx, Math.round(d[1]) - cy);
+        if (swingT < 12 && room.giant) { // the fist's blow
+            float[] dv = DIRV[lead.dir];
+            int bx = Math.round(lead.x + dv[0] * 26) - cx, by = Math.round(lead.y - 22 + dv[1] * 16) - cy;
+            gx.ring(bx, by, 4 + swingT * 2, 2, 0xFFFFFFFF, 200 - swingT * 15);
+        }
+        for (float[] d : drops) {
+            int dx = Math.round(d[0]) - cx, dy = Math.round(d[1]) - cy;
+            if (d[5] > 0) { // fire
+                int r = 4 + (int) (d[4] / 30);
+                gx.circle(dx, dy - 22, r + 1, 0xFFE83A1A, 200);
+                gx.circle(dx, dy - 22, r - 1, 0xFFFFB030, 230);
+                gx.circle(dx, dy - 23, Math.max(1, r - 3), 0xFFFFF0A0, 255);
+            } else { // hot air: little warm swirls
+                int r = 2 + (int) (d[4] / 25);
+                gx.ring(dx, dy, r, 1, 0xFFFFC080, 220 - (int) d[4]);
+                gx.psetA(dx - r, dy, 0xFFFFFFFF, 200);
+                gx.psetA(dx + r - 1, dy - 1, 0xFFFFE0C0, 200);
+            }
+        }
         for (Actor a : actors.values())
             if (a.visible && a.emoteT > 0) gx.textO(a.emote, Math.round(a.x) - 2 - cx, Math.round(a.y - a.z) - 44 - cy, 0xFFFFE070, 0xFF000000, 2);
         for (Pop p : pops) {
@@ -1866,6 +2202,7 @@ final class Quest {
                 gx.textO(p.s, px - w / 2 + (p.icon != null && p.icon.w < 12 ? 8 : 0), py, p.col, 0xFF000000, 1);
             }
         }
+        renderTint(gx, cx, cy);
         renderFieldHud(gx);
         if (talking) renderTalk(gx);
         if (noticeT > 0 && notice != null) {
@@ -1876,9 +2213,82 @@ final class Quest {
         }
     }
 
-    /** the string of the marionette, from the top of the screen down to the puppet */
-    void stringLine(Gfx gx, ArrayList<Draw> ds, int x, int y, float depth) {
-        for (int yy = Math.max(0, y - 40); yy < y; yy += 2) gx.psetA(x, yy, 0xFFE8D8A0, 120);
+    /** the look of the room: the fog of the Brumanti, the snow of the frozen present, Unipa conquered, inside Andrea, the sleepy wood */
+    void renderTint(Gfx gx, int cx, int cy) {
+        int tint = room.tint, W = g.W, H = g.H;
+        switch (tint) {
+            case QuestData.TINT_FOG:
+            case QuestData.TINT_DARK: {
+                boolean dark = tint == QuestData.TINT_DARK;
+                if (dark) gx.fillA(0, 0, W, H, 0xFF12061E, 120);
+                else gx.fillA(0, 0, W, H, 0xFFE8F0FF, 34);
+                for (int i = 0; i < 9; i++) { // big slow puffs of fog, drifting with the camera a bit
+                    float sp = 0.15f + (i % 3) * 0.08f;
+                    int x = (int) (((i * 131 + t * sp - cx * 0.5f) % (W + 160) + W + 160) % (W + 160)) - 80;
+                    int y = (int) ((((i * 67 + (i % 2) * 40) - cy * 0.5f) % (H + 60) + H + 60) % (H + 60)) - 30;
+                    int r = 34 + (i % 4) * 10;
+                    gx.circle(x, y, r, dark ? 0xFF6A3A8A : 0xFFFFFFFF, dark ? 36 : 30);
+                    gx.circle(x + r / 2, y + 6, r * 2 / 3, dark ? 0xFF8A4AAA : 0xFFF0F4FF, dark ? 30 : 26);
+                }
+                if (dark) for (int i = 0; i < 4; i++) { // eyes in the dark, blinking
+                    int x = (i * 173 + 40) % W, y = 30 + (i * 59) % (H - 70);
+                    if (((t / 40 + i * 3) % 7) < 5) {
+                        gx.psetA(x, y, 0xFFFF3A3A, 200);
+                        gx.psetA(x + 4, y, 0xFFFF3A3A, 200);
+                    }
+                }
+                break;
+            }
+            case QuestData.TINT_SNOW:
+                gx.fillA(0, 0, W, H, 0xFFC8E0FF, 36);
+                for (int i = 0; i < 70; i++) {
+                    float fx = i * 37.3f + t * (0.25f + (i % 3) * 0.15f) + (float) Math.sin((t + i * 20) * 0.03) * 6;
+                    float fy = i * 71.7f + t * (0.6f + (i % 4) * 0.25f);
+                    int x = (int) ((fx - cx * 0.3f) % W + W) % W, y = (int) ((fy - cy * 0.3f) % H + H) % H;
+                    if (i % 5 == 0) gx.fillA(x, y, 2, 2, 0xFFFFFFFF, 230);
+                    else gx.psetA(x, y, 0xFFFFFFFF, 210);
+                }
+                break;
+            case QuestData.TINT_BODY: {
+                int a = 22 + (int) Math.round(Math.sin(t * 0.06) * 10); // the heartbeat
+                gx.fillA(0, 0, W, H, 0xFFE83A5A, a);
+                for (int i = 0; i < 14; i++) { // bubbles going up
+                    int x = (int) ((i * 89 - cx * 0.2f) % W + W) % W, y = H - (int) ((t * (0.4f + (i % 3) * 0.2f) + i * 47) % (H + 20));
+                    gx.ring(x, y, 2 + i % 3, 1, 0xFFFFC0D0, 120);
+                }
+                break;
+            }
+            case QuestData.TINT_DREAM:
+                gx.fillA(0, 0, W, H, 0xFF6A4AC8, 30);
+                for (int i = 0; i < 22; i++) { // drifting lights, the wood's dream
+                    float fx = i * 53 + (float) Math.sin((t + i * 37) * 0.012) * 30, fy = i * 31 + (float) Math.cos((t + i * 23) * 0.01) * 20 - t * 0.1f;
+                    int x = (int) ((fx - cx * 0.6f) % W + W) % W, y = (int) ((fy - cy * 0.6f) % H + H) % H;
+                    int a = 120 + (int) Math.round(Math.sin((t + i * 11) * 0.08) * 100);
+                    gx.psetA(x, y, 0xFFFFF0A0, Math.max(0, a));
+                    gx.psetA(x + 1, y, 0xFFFFF0A0, Math.max(0, a / 2));
+                    gx.psetA(x, y + 1, 0xFFFFF0A0, Math.max(0, a / 2));
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** the passage through time: rings of light spinning, the year coming */
+    void renderTime(Gfx gx) {
+        int W = g.W, H = g.H, a = Math.min(255, fade);
+        gx.fillA(0, 0, W, H, 0xFF0A0420, a);
+        for (int k = 0; k < 9; k++) {
+            int r = (int) ((t * 3 + k * 22) % 200);
+            int col = k % 3 == 0 ? 0xFF7AE8FF : k % 3 == 1 ? 0xFFC87AFF : 0xFFFFE070;
+            gx.ring(W / 2 + (int) Math.round(Math.sin((t + k * 30) * 0.05) * 8), H / 2, r, 2, col, Math.max(0, Math.min(a, 220 - r)));
+        }
+        for (int i = 0; i < 24; i++) { // the numbers of the years flying by
+            double an = i * 0.7 + t * 0.03;
+            int r = (int) ((t * 2 + i * 13) % 160);
+            gx.textC("" + (1990 + (i * 7 + t / 3) % 45), W / 2 + (int) (Math.cos(an) * r), H / 2 + (int) (Math.sin(an) * r * 0.6), 0xFF8AA8FF, 0xFF000000, 1);
+        }
+        if (timeYear > 0 && fade > 120) gx.textC("" + timeYear, W / 2, H / 2 - 14, 0xFFFFFFFF, 0xFF3A1A8A, 4);
     }
 
     char floorUnder(int tx, int ty) {
@@ -1891,10 +2301,9 @@ final class Quest {
         return '.';
     }
 
-    Sprite walkerSprite(Hero h, Walker w) {
-        Sprite[] f = h.frames;
+    Sprite walkerSprite(Sprite[] f, Walker w, boolean tuck) {
         if (w.air) return f[w.vz > 0 ? HeroArt.JUMP : HeroArt.FALL];
-        if (w == part && superT >= 0) return f[HeroArt.TUCK];
+        if (tuck) return f[HeroArt.TUCK];
         if (w.dir == 0) return f[HeroArt.FRONT];
         if (w.dir == 1) return f[HeroArt.BACK];
         if (w.moving) return f[HeroArt.WALK0 + (w.anim / 6) % 4];
@@ -1906,28 +2315,53 @@ final class Quest {
         // the action, top left
         int[] acts = actions();
         if (acts.length > 0 && mode == M_FIELD) {
-            int kind = action == 0 ? 1 : action == 1 ? 4 : 2;
-            Sprite ic = action == 0 ? RpgArt.hammerIcon : action == 1 ? RpgArt.combo : QuestArt.drop;
-            gx.fillA(2, 2, 104, 24, 0xFF000000, 120);
+            int kind = action == A_HAMMER ? 1 : action == A_SUPER ? 4 : action == A_BLOW ? 3 : 6;
+            Sprite ic = action == A_HAMMER || action == A_KHAMMER ? RpgArt.hammerIcon : action == A_SUPER ? RpgArt.combo : action == A_BLOW ? QuestArt.phon
+                    : Rpg.kidIcon(action == A_JOIN ? 1 : 0);
+            gx.fillA(2, 2, 114, 24, 0xFF000000, 120);
             RpgArt.block(gx, 5, 5, kind, ic, false, false, t);
             gx.textO(ACT_NAME[action], 28, 6, 0xFFFFFFFF, 0xFF000000, 1);
             gx.textO(acts.length > 1 ? "C USA  S CAMBIA" : "C PER USARLA", 28, 16, 0xFFC0C0D8, 0xFF000000, 1);
+        } else if (room.giant && mode == M_FIELD) {
+            gx.fillA(2, 2, 114, 24, 0xFF000000, 120);
+            gx.textO("ANDREA GIGANTE", 6, 6, 0xFFFFE070, 0xFF000000, 1);
+            gx.textO((flags[QuestData.F_G_PUNCH] ? "A PUGNO " : "") + (flags[QuestData.F_G_FIRE] ? "B FUOCO " : "") + (room.inside != null ? "S DENTRO" : ""),
+                    6, 16, 0xFFC0C0D8, 0xFF000000, 1);
         }
-        // coins and pieces, top right
+        // coins, the crystals of time and the year, top right
         int rx = g.W - 110;
         gx.fillA(rx, 2, 80, 14, 0xFF000000, 120);
         gx.blit(QuestArt.coin0, rx + 4, 6);
         gx.textO("" + party.coins, rx + 13, 5, 0xFFFFE070, 0xFF000000, 1);
-        for (int k = 0; k < 4; k++) gx.blit(QuestArt.spicchio, rx + 44 + k * 9, 5, false, k < pieces ? 255 : 60, 0);
+        if (pieces > 0) {
+            gx.blit(QuestArt.crystal, rx + 46, 4);
+            gx.textO("" + pieces, rx + 56, 5, 0xFF9AE8FF, 0xFF000000, 1);
+        }
+        if (room.era > 0) {
+            int ec = room.era == 2012 ? 0xFFFFC040 : 0xFF7AD8FF;
+            gx.fillA(rx, 18, 36, 12, 0xFF000000, 140);
+            gx.rect(rx, 18, 36, 12, ec);
+            gx.textC("" + room.era, rx + 18, 20, ec, 0xFF000000, 1);
+        }
         if (stuck && stuckT > 50 && field) {
-            gx.fillA(g.W / 2 - 110, 30, 220, 14, 0xFF000000, 150);
-            gx.textC("GIUSEPPE NON PASSA: PREMI B PER FARLO SALTARE!", g.W / 2, 33, 0xFFFFE070, 0xFF000000, 1);
+            gx.fillA(g.W / 2 - 120, 30, 240, 14, 0xFF000000, 150);
+            gx.textC(split ? "IL PICCOLO GIUSEPPE NON PASSA: PREMI B!" : "GIUSEPPE NON PASSA: PREMI B PER FARLO SALTARE!", g.W / 2, 33, 0xFFFFE070, 0xFF000000, 1);
         }
         if (field) {
             TouchControls tc = g.touch;
             tc.visible = true;
-            String cl = acts.length > 0 ? ACT_NAME[action] : "";
-            tc.drawButtons(gx, nearTalk() ? "PARLA" : "MATTIA", "GIUSEPPE", cl);
+            String cl = acts.length > 0 ? ACT_NAME[action] : room.giant ? null : "";
+            if (room.giant) {
+                tc.drawButtons(gx, nearTalk() ? "PARLA" : flags[QuestData.F_G_PUNCH] ? "PUGNO" : "", flags[QuestData.F_G_FIRE] ? "FUOCO" : "", "");
+                if (room.inside != null) {
+                    float[] S = tc.btnS();
+                    gx.circle((int) S[0], (int) S[1], (int) S[2], 0xFFE83A5A, tc.s ? 220 : 140);
+                    gx.ring((int) S[0], (int) S[1], (int) S[2], 2, 0xFFFFFFFF, 140);
+                    gx.text("S", (int) S[0] - 4, (int) S[1] - 6, 0xFFFFFFFF, 2, 200);
+                    gx.textC("DENTRO", (int) S[0], (int) (S[1] - S[2] - 10), 0xFFFFFFFF, 0xFF000000, 1);
+                }
+            }
+            else tc.drawButtons(gx, nearTalk() ? "PARLA" : split ? "PICC. M." : "MATTIA", split ? "PICC. G." : "GIUSEPPE", cl);
             if (acts.length > 1) {
                 float[] S = tc.btnS();
                 gx.circle((int) S[0], (int) S[1], (int) S[2], 0xFF6A4AA8, tc.s ? 220 : 140);
@@ -1940,10 +2374,11 @@ final class Quest {
 
     boolean nearTalk() {
         float[] d = DIRV[lead.dir];
-        float px = lead.x + d[0] * 14, py = lead.y - 4 + d[1] * 14;
+        float reach = room.giant ? 24 : 14;
+        float px = lead.x + d[0] * reach, py = lead.y - 4 + d[1] * reach;
         for (Ent e : ents)
             if (e.on() && (e.kind == K_NPC || e.kind == K_SHOP || e.kind == K_SIGN || e.kind == K_CHEST && !used.contains(e.key))
-                    && Math.abs(px - e.x) <= 14 && Math.abs(py - (e.y - 4)) <= 14) return true;
+                    && Math.abs(px - e.x) <= reach && Math.abs(py - (e.y - 4)) <= reach) return true;
         return raw((int) Math.floor(px / 16), (int) Math.floor(py / 16)) == 'h';
     }
 
@@ -1981,7 +2416,7 @@ final class Quest {
             if (i % 2 == 0) gx.fill(0, i * g.H / 12, w, g.H / 12 + 1, 0xFF000000);
             else gx.fill(g.W - w, i * g.H / 12, w, g.H / 12 + 1, 0xFF000000);
         }
-        if (modeT > 6 && modeT < 30) gx.textC(battleFirst == 1 ? "SALTO A SORPRESA!" : battleFirst == 2 ? "MARTELLATA A SORPRESA!" : battleFirst == 3 ? "NEMICO BAGNATO!" : battleGrp.boss ? "!!!" : "BATTAGLIA!",
+        if (modeT > 6 && modeT < 30) gx.textC(battleFirst == 1 ? "SALTO A SORPRESA!" : battleFirst == 2 ? "MARTELLATA A SORPRESA!" : battleFirst == 3 ? "NEMICO STORDITO!" : battleGrp.boss ? "!!!" : "BATTAGLIA!",
                 g.W / 2, g.H / 2 - 7, 0xFFFFE070, 0xFF000000, 2);
     }
 
@@ -2068,9 +2503,16 @@ final class Quest {
         talking = was;
         mode = m;
         gx.dim(0xFF000010, 110);
-        gx.textC("UNIPARTY RPG", g.W / 2, 18, 0xFFFFD040, 0xFF8A1A2A, 4);
-        gx.textC("LA LEGGENDA DELL'ARANCINA D'ORO", g.W / 2, 56, 0xFFFFFFFF, 0xFF1A1A3A, 1);
-        gx.blit(QuestArt.arancina.scaled(2), g.W / 2 - 12, 72 + (int) Math.round(Math.sin(t * 0.08) * 2));
+        // the rings of time behind the title
+        for (int k = 0; k < 6; k++) {
+            int rr = (int) ((t * 1.5f + k * 26) % 160);
+            gx.ring(g.W / 2, 40, rr, 2, k % 2 == 0 ? 0xFF7AE8FF : 0xFFC87AFF, Math.max(0, 150 - rr));
+        }
+        gx.textC("UNIPARTY RPG", g.W / 2, 14, 0xFFFFD040, 0xFF3A1A8A, 4);
+        gx.textC("IL SEGNALE DEL TEMPO", g.W / 2, 50, 0xFF9AE8FF, 0xFF1A1A3A, 2);
+        gx.textC("2012  -  2026", g.W / 2, 72, 0xFFFFE070, 0xFF000000, 1);
+        Sprite[] portal = QuestData.sprite("varco");
+        gx.blit(portal[(t / 12) % 2], g.W / 2 - 12, 84);
         String[] l = {"NUOVA AVVENTURA", hasSave() ? "CONTINUA" : "CONTINUA (NESSUN SALVATAGGIO)", "INDIETRO"};
         for (int k = 0; k < 3; k++) {
             int[] r = titleBtn(k);
@@ -2079,9 +2521,14 @@ final class Quest {
             gx.rect(r[0], r[1], r[2], r[3], sel ? 0xFFFFE070 : 0xFF8A8AA8);
             gx.textC(l[k], g.W / 2, r[1] + 7, sel ? 0xFFFFE070 : k == 1 && !hasSave() ? 0xFF8A8A9A : 0xFFFFFFFF, 0xFF000000, 1);
         }
-        gx.blit(Hero.ALL[0].frames[HeroArt.IDLE0 + (t / 30) % 2], g.W / 2 - 130, 120);
-        gx.blit(Hero.ALL[1].frames[HeroArt.IDLE0 + (t / 30 + 1) % 2], g.W / 2 - 108, 124);
-        gx.blit(t % 40 < 20 ? QuestArt.orlandino0 : QuestArt.orlandino1, g.W / 2 + 110, 120 + (int) Math.round(Math.sin(t * 0.07) * 3));
+        // the big ones with the little ones on their backs, and Bip
+        for (int h = 0; h < 2; h++) {
+            Sprite big = Hero.ALL[h].frames[HeroArt.IDLE0 + (t / 30 + h) % 2], kid = Rpg.kidFrames(h)[HeroArt.IDLE0 + (t / 30 + h) % 2];
+            int x = g.W / 2 - 150 + h * 26, y = 124 + h * 4;
+            gx.blit(kid, x + 2, y + big.h - 12 - kid.h);
+            gx.blit(big, x, y);
+        }
+        gx.blit((t / 6) % 2 == 0 ? QuestArt.drone0 : QuestArt.drone1, g.W / 2 + 122, 118 + (int) Math.round(Math.sin(t * 0.07) * 3));
     }
 
     void renderFieldTiles(Gfx gx) {
@@ -2128,7 +2575,7 @@ final class Quest {
                     gx.textO("ACCESSORIO:", x + 8, y + 98, 0xFFB0B0C8, 0xFF000000, 1);
                     gx.textO(party.gear[h][1] >= 0 ? QuestData.GEAR_NAME[party.gear[h][1]] : "-", x + 8, y + 108, 0xFFFFFFFF, 0xFF000000, 1);
                 }
-                gx.textC("MONETE " + party.coins + "     SPICCHI DELL'ARANCINA " + pieces + "/4     ORE DI GIOCO " + frames / 216000 + ":" + ((frames / 3600) % 60 < 10 ? "0" : "") + (frames / 3600) % 60,
+                gx.textC("MONETE " + party.coins + "   CRISTALLI " + pieces + "/5   FIGURINE " + stickers + "/6   ORE " + frames / 216000 + ":" + ((frames / 3600) % 60 < 10 ? "0" : "") + (frames / 3600) % 60,
                         g.W / 2, 188, 0xFFFFE070, 0xFF000000, 1);
                 break;
             }
@@ -2250,10 +2697,13 @@ final class Quest {
             if (y < -10 || y > g.H - 64) continue;
             gx.textC(lines[i], g.W / 2, y, i == 0 ? 0xFFFFD040 : 0xFFFFFFFF, 0xFF000000, i == 0 ? 2 : 1);
         }
-        int bx = g.W / 2 - 40;
-        gx.blit(Hero.ALL[0].frames[(endingT / 20) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT], bx, g.H - 44);
-        gx.blit(Hero.ALL[1].frames[(endingT / 20) % 2 == 1 ? HeroArt.VICTORY : HeroArt.FRONT], bx + 24, g.H - 44);
-        gx.blit(QuestArt.arancina, bx + 54, g.H - 60 + (int) Math.round(Math.sin(endingT * 0.08) * 3));
-        gx.blit(QuestArt.orlandino0, bx + 72, g.H - 50);
+        int bx = g.W / 2 - 60;
+        for (int h = 0; h < 2; h++) {
+            Sprite big = Hero.ALL[h].frames[(endingT / 20 + h) % 2 == 0 ? HeroArt.VICTORY : HeroArt.FRONT];
+            gx.blit(big, bx + h * 26, g.H - 44);
+            Sprite kid = Rpg.kidFrames(h)[(endingT / 20 + h) % 2 == 1 ? HeroArt.VICTORY : HeroArt.FRONT];
+            gx.blit(kid, bx + 60 + h * 22, g.H - 16 - kid.h);
+        }
+        gx.blit((endingT / 6) % 2 == 0 ? QuestArt.drone0 : QuestArt.drone1, bx + 112, g.H - 56 + (int) Math.round(Math.sin(endingT * 0.08) * 3));
     }
 }

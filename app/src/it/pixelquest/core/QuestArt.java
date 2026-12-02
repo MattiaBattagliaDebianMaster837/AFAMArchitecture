@@ -2,15 +2,15 @@ package it.pixelquest.core;
 
 /**
  * Drawings of the RPG story: the map seen from above (one set of tiles for each land: Capo d'Orlando, the salt pans,
- * the woods of Naso, the Etna, the market of Palermo, inside Unipa, Trapani, the tower in the sky), the blocks, the
- * chests, the people of the villages, Orlandino (a little paladin of the Sicilian puppet theatre, our guide), the
- * Conte Scirocco and his helper Polverino, the Arancina d'Oro.
+ * the woods of Naso, the Etna, the market of Palermo, inside Unipa, Trapani, the tower in the sky, inside Andrea, the
+ * mother ship of the Brumanti), the ice and the fog, the little tunnels, the blocks, the chests, the people of the
+ * villages, Bip the drone, Garbo's hairdryer, the crystals of time and the stickers, the giants of the Brumanti.
  */
 final class QuestArt {
     static final int T = 16;
-    static final int CAPO = 0, SALINE = 1, BOSCO = 2, ETNA = 3, PALERMO = 4, UNIPA = 5, TRAPANI = 6, TORRE = 7, THEMES = 8;
+    static final int CAPO = 0, SALINE = 1, BOSCO = 2, ETNA = 3, PALERMO = 4, UNIPA = 5, TRAPANI = 6, TORRE = 7, CORPO = 8, NAVE = 9, THEMES = 10;
     static final String[] THEME_NAME = {"CAPO D'ORLANDO", "LE SALINE", "IL BOSCO DI NASO", "L'ETNA", "PALERMO", "UNIPA", "TRAPANI",
-            "LA TORRE DI SCIROCCO"};
+            "LA TORRE DI SCIROCCO", "DENTRO ANDREA", "LA NAVE MADRE"};
     /** per theme: ground, ground2, path, wall, wallTop, water, waterLt, gap, gapDeep, leaf, leafDk, trunk */
     static final int[][] PAL = {
             {0xFF6AB84A, 0xFF5AA83E, 0xFFE2CC94, 0xFFB89A74, 0xFFD8BE96, 0xFF3A8AD8, 0xFF8AC8F8, 0xFF4A9AE0, 0xFF2A6AB0, 0xFF3A9A3A, 0xFF2A6A2A, 0xFF7A4A2A},
@@ -21,11 +21,16 @@ final class QuestArt {
             {0xFFD8D8E2, 0xFFC4C4D2, 0xFFB8A27A, 0xFF8A5A4A, 0xFFAA7A62, 0xFF4A6AB0, 0xFF8AA8E0, 0xFF2A2A3A, 0xFF101018, 0xFF4A9A3A, 0xFF2A6A2A, 0xFF6A3A20},
             {0xFFCAB898, 0xFFBEAC8C, 0xFFE0D0B0, 0xFFA8946E, 0xFFC8B48A, 0xFF2A7AC8, 0xFF7AB8F0, 0xFF3A8AD8, 0xFF1A5AA0, 0xFF5A9A4A, 0xFF3A6A2A, 0xFF7A4A2A},
             {0xFFD8B070, 0xFFCCA464, 0xFFE8C890, 0xFFB08850, 0xFFD0A870, 0xFF8AC8F0, 0xFFE8F6FF, 0xFF9AD0F4, 0xFF6AA8E0, 0xFFC89A5A, 0xFF8A6A3A, 0xFF6A4A2A},
+            // inside Andrea: flesh, a vein, the walls of the body, the acid of the stomach
+            {0xFFE88A9A, 0xFFDA7A8C, 0xFFC84A62, 0xFFA83A52, 0xFFD86A80, 0xFF8AD83A, 0xFFD8FF8A, 0xFF6AB82A, 0xFF3A7A1A, 0xFFF4B0C0, 0xFFC86A80, 0xFF8A2A42},
+            // the mother ship of the Brumanti: cold metal, lines of light, the void of space
+            {0xFF5A6478, 0xFF4E586C, 0xFF7AE8FF, 0xFF2A3044, 0xFF4A5470, 0xFF0A0A1E, 0xFF8A7AFF, 0xFF1A1A3A, 0xFF06060E, 0xFFB07AFF, 0xFF6A3AC8, 0xFF3A3A5A},
     };
 
     private static Sprite[][][] cache = new Sprite[THEMES][128][];
-    static Sprite orlandino0, orlandino1, conte0, conte1, polverino0, polverino1, arancina, spicchio, coin0, coin1, notebook, block, blockHigh,
-            blockUsed, chest, chestOpen, fountain, leverOff, leverOn, target, targetHit, gate, drop, bus;
+    static Sprite coin0, coin1, notebook, block, blockHigh,
+            blockUsed, chest, chestOpen, fountain, leverOff, leverOn, target, targetHit, gate, drop, bus, drone0, drone1, phon, crystal,
+            nerveOff, nerveOn, sticker;
     private static boolean done;
 
     static Gfx canvas(int w, int h) {
@@ -43,7 +48,11 @@ final class QuestArt {
     // ================================================================== tiles
     /** Which tiles are drawn on the floor (everything else is an object drawn with the people, nearest last). */
     static boolean floorTile(char c) {
-        return ".,*_~=cs#HW^D".indexOf(c) >= 0;
+        return ".,*_~=cs#HW^Du".indexOf(c) >= 0;
+    }
+
+    static Sprite lever(int th, boolean on) {
+        return th == CORPO ? on ? nerveOn : nerveOff : on ? leverOn : leverOff;
     }
 
     /** The picture of a tile; water and lava move (frames). */
@@ -61,6 +70,63 @@ final class QuestArt {
     private static Sprite makeTile(int th, char c, int k) {
         int[] p = PAL[th];
         Gfx g;
+        if (c == 'u') { // a little tunnel in the wall: only the little ones get through
+            g = canvas(T, T);
+            Sprite w = makeTile(th, '#', 0);
+            g.blit(w, 0, 0);
+            g.fill(3, 6, 10, 10, 0xFF0A0608);
+            g.fill(4, 4, 8, 2, 0xFF0A0608);
+            g.fill(3, 6, 1, 10, Gfx.shade(p[3], 0.5f));
+            g.fill(12, 6, 1, 10, Gfx.shade(p[3], 0.5f));
+            g.fill(5, 3, 6, 1, Gfx.shade(p[3], 0.5f));
+            return toSprite(g);
+        }
+        if (th == CORPO && (c == '.' || c == '*' || c == ',' || c == '#')) {
+            g = canvas(T, T);
+            if (c == '#') { // folds of the stomach wall
+                g.fill(0, 0, T, T, p[3]);
+                for (int y = 1; y < T; y += 5) {
+                    g.fill(0, y, T, 2, p[4]);
+                    g.fill(0, y + 2, T, 1, Gfx.shade(p[3], 0.75f));
+                }
+                return toSprite(g);
+            }
+            g.fill(0, 0, T, T, c == ',' ? p[2] : p[0]);
+            if (c == ',') { // a vein: the road
+                g.fill(0, 6, T, 4, Gfx.mix(p[2], 0xFFFFFFFF, 0.15f));
+                g.fill(0, 7, T, 1, Gfx.mix(p[2], 0xFFFFFFFF, 0.4f));
+            } else {
+                for (int i = 0; i < 3; i++) { // little veins in the flesh
+                    int x = rnd(i, 3, 8) % 12, y = rnd(i, 4, 8) % 14;
+                    g.fill(x, y, 4, 1, p[1]);
+                    g.fill(x + 3, y + 1, 2, 1, p[1]);
+                }
+                if (c == '*') for (int i = 0; i < 3; i++) g.circle(3 + rnd(i, 7, 8) % 10, 3 + rnd(i, 8, 8) % 10, 1, p[9], 255);
+            }
+            return toSprite(g);
+        }
+        if (th == NAVE && (c == '.' || c == '*' || c == ',' || c == '#' || c == 'c')) {
+            g = canvas(T, T);
+            if (c == '#') { // the hull: panels with lights
+                g.fill(0, 0, T, T, p[3]);
+                g.fill(1, 1, 14, 6, p[4]);
+                g.fill(1, 9, 14, 6, p[4]);
+                g.fill(2, 3, 2, 2, (k + rnd(1, 2, 3)) % 2 == 0 ? 0xFF7AE8FF : 0xFFB07AFF);
+                return toSprite(g);
+            }
+            g.fill(0, 0, T, T, p[0]);
+            g.fill(0, 0, T, 1, p[1]);
+            g.fill(0, 0, 1, T, p[1]);
+            g.fill(T - 1, 0, 1, T, Gfx.shade(p[0], 0.8f));
+            g.pset(2, 2, 0xFF8A94A8);
+            g.pset(13, 13, 0xFF8A94A8);
+            if (c == ',' || c == 'c') { // a line of light: the way
+                g.fill(0, 7, T, 2, c == 'c' ? p[9] : p[2]);
+                g.fill(0, 6, T, 1, Gfx.shade(c == 'c' ? p[9] : p[2], 0.6f));
+                g.fill(0, 9, T, 1, Gfx.shade(c == 'c' ? p[9] : p[2], 0.6f));
+            }
+            return toSprite(g);
+        }
         switch (c) {
             case '.': case '*': case 's': {
                 g = canvas(T, T);
@@ -220,6 +286,95 @@ final class QuestArt {
     private static Sprite makeObject(int th, char c) {
         int[] p = PAL[th];
         Gfx g;
+        if (c == 'i') { // a block of ice of the Brumanti: hot air melts it
+            g = canvas(16, 20);
+            g.fill(1, 4, 14, 16, 0xFF6AB8E8);
+            g.fill(1, 4, 14, 4, 0xFFC8ECFF);
+            g.fill(2, 8, 3, 10, 0xFFA8DCFF);
+            g.fill(11, 9, 2, 9, 0xFF4A98D0);
+            g.fill(1, 4, 1, 16, 0xFF3A78B0);
+            g.fill(14, 4, 1, 16, 0xFF3A78B0);
+            g.fill(1, 19, 14, 1, 0xFF3A78B0);
+            g.pset(4, 5, 0xFFFFFFFF);
+            g.pset(9, 12, 0xFFFFFFFF);
+            return toSprite(g);
+        }
+        if (c == 'n') { // a wall of thick fog: hot air blows it away
+            g = canvas(16, 24);
+            g.circle(8, 16, 8, 0xFFB8C0D0, 255);
+            g.circle(4, 11, 5, 0xFFD0D8E4, 255);
+            g.circle(11, 9, 6, 0xFFE0E6EE, 255);
+            g.circle(7, 6, 5, 0xFFF0F4F8, 255);
+            g.fill(0, 16, 16, 8, 0xFFB8C0D0);
+            g.pset(5, 4, 0xFFFFFFFF);
+            g.pset(12, 7, 0xFFFFFFFF);
+            return toSprite(g);
+        }
+        if (th == CORPO && (c == 'T' || c == 'b' || c == 'R' || c == 'r')) {
+            if (c == 'T') { // a villus: a soft finger of flesh
+                g = canvas(14, 26);
+                g.fill(4, 6, 6, 20, p[4]);
+                g.circle(7, 6, 4, p[9], 255);
+                g.fill(5, 6, 2, 18, p[9]);
+                g.fill(9, 8, 1, 18, p[3]);
+                return toSprite(g);
+            }
+            if (c == 'b') { // a bubble of gas
+                g = canvas(16, 16);
+                g.circle(8, 9, 6, 0xFFB8E8C8, 255);
+                g.circle(8, 9, 5, 0xFF8AD8A8, 255);
+                g.fill(5, 6, 2, 2, 0xFFFFFFFF);
+                return toSprite(g);
+            }
+            g = canvas(16, 16); // a bone / a clot (the hammer breaks it)
+            if (c == 'R') {
+                g.fill(3, 6, 10, 5, 0xFFF4ECD8);
+                g.circle(3, 6, 3, 0xFFF4ECD8, 255);
+                g.circle(3, 11, 3, 0xFFF4ECD8, 255);
+                g.circle(13, 6, 3, 0xFFF4ECD8, 255);
+                g.circle(13, 11, 3, 0xFFF4ECD8, 255);
+                g.fill(3, 10, 10, 1, 0xFFC8BCA0);
+            } else {
+                g.circle(8, 9, 7, 0xFF8A1A2A, 255);
+                g.circle(7, 8, 6, 0xFFB82A3A, 255);
+                g.fill(4, 5, 3, 2, 0xFFE86A7A);
+                g.fill(8, 4, 1, 4, 0xFF5A0A1A);
+                g.fill(7, 8, 3, 1, 0xFF5A0A1A);
+            }
+            return toSprite(g);
+        }
+        if (th == NAVE && (c == 'T' || c == 'b' || c == 'k' || c == 'L')) {
+            if (c == 'T') { // a pillar of crystal
+                g = canvas(14, 30);
+                g.fill(3, 4, 8, 26, p[10]);
+                g.fill(4, 4, 3, 26, p[9]);
+                g.fill(5, 0, 4, 4, p[9]);
+                g.fill(2, 26, 10, 4, p[3]);
+                return toSprite(g);
+            }
+            if (c == 'b') { // a frozen alien plant
+                g = canvas(16, 16);
+                for (int i = 0; i < 4; i++) g.fill(3 + i * 3, 4 + (i % 2) * 3, 2, 12 - (i % 2) * 3, 0xFF8AE8FF);
+                g.fill(2, 13, 12, 3, 0xFF3A4A6A);
+                return toSprite(g);
+            }
+            if (c == 'k') { // a console with screens
+                g = canvas(16, 18);
+                g.fill(0, 6, 16, 12, p[3]);
+                g.fill(1, 2, 14, 7, p[4]);
+                g.fill(2, 3, 12, 5, 0xFF1A2A4A);
+                g.fill(3, 4, 4, 1, 0xFF7AE8FF);
+                g.fill(3, 6, 7, 1, 0xFFB07AFF);
+                g.fill(2, 11, 3, 2, 0xFFFF5A7A);
+                g.fill(7, 11, 3, 2, 0xFF7AFF8A);
+                return toSprite(g);
+            }
+            g = canvas(10, 30); // a pylon of light
+            g.fill(3, 6, 4, 24, p[3]);
+            g.fill(1, 0, 8, 7, p[10]);
+            g.fill(2, 1, 6, 5, p[2]);
+            return toSprite(g);
+        }
         switch (c) {
             case 'T': { // a tree: an olive tree, a pine, a palm on the coast, a column inside
                 if (th == UNIPA || th == TORRE) {
@@ -305,7 +460,7 @@ final class QuestArt {
                 g.circle(8, 4, 2, 0xFFFFE8A0, 255);
                 break;
             }
-            case 'x': return leverOff;
+            case 'x': return lever(th, false);
             case 'X': return target;
             case 'S': { // a market stall with a striped awning
                 g = canvas(16, 26);
@@ -382,156 +537,13 @@ final class QuestArt {
 
     /** Can't be walked on. */
     static boolean solid(char c) {
-        return "#~HW^TbRrFfxXSBkLwhCgP".indexOf(c) >= 0;
+        return "#~HW^TbRrFfxXSBkLwhCgPinu".indexOf(c) >= 0;
     }
 
     // ================================================================== sprites
     static void init() {
         if (done) return;
         done = true;
-        // Orlandino, a paladin of the puppet theatre (with the rods of a marionette over his head)
-        Object[] op = {'s', 0xFFC8D0DC, 'S', 0xFF8A94A8, 'g', 0xFFE8B83A, 'r', 0xFFD83A3A, 'f', 0xFFF0C8A0, 'k', 0xFF1A1418, 'b', 0xFF3A5AC8, 'w', 0xFFFFFFFF};
-        orlandino0 = Art.spr(new String[]{
-                "....rr......",
-                "...rrr......",
-                "...sss......",
-                "..sSSSs.....",
-                "..sfkfs.....",
-                "..sffffs....",
-                "..ssggss....",
-                ".gssbbssw...",
-                "gggsbbsw....",
-                "gbgsbbsw....",
-                "gggsssws....",
-                ".g.sSSs.....",
-                "...s..s.....",
-                "...S..S.....",
-        }, op);
-        orlandino1 = Art.spr(new String[]{
-                "...rr.......",
-                "...rrr......",
-                "...sss......",
-                "..sSSSs.....",
-                "..sfkfs.....",
-                "..sffffs....",
-                "..ssggss....",
-                ".gssbbss....",
-                "gggsbbssw...",
-                "gbgsbbs.w...",
-                "gggsssw.....",
-                ".g.sSSs.....",
-                "..s...s.....",
-                "..S...S.....",
-        }, op);
-        // the Conte Scirocco: a vain nobleman of the hot wind, with his fan
-        Object[] cp = {'h', 0xFF2A1A2A, 'H', 0xFF4A2A4A, 'f', 0xFFE8B592, 'F', 0xFFC98F6C, 'k', 0xFF1A0F10, 'm', 0xFF3A2010, 'c', 0xFFD8A850,
-                'C', 0xFFA87A30, 'r', 0xFFC82A3A, 'w', 0xFFF4F0E0, 'y', 0xFFFFE070, 'p', 0xFF6A3A1A};
-        conte0 = Art.spr(new String[]{
-                "......hhhh......",
-                "......HHHH......",
-                ".....hhhhhh.....",
-                ".....hrrrrh.....",
-                "....hhhhhhhh....",
-                ".....ffffff.....",
-                ".....fkffkf.....",
-                ".....ffFFff.....",
-                "....mmmffmmm....",
-                ".....fffff......",
-                "......fff.......",
-                "....ccwwwwcc....",
-                "...cccwyywccc...",
-                "..cCccwwwwccCc..",
-                "..cCcrrrrrrcCc..",
-                "..cCccwwwwccCc..",
-                "..cCccwwwwccCcf.",
-                "..cCccwwwwccCcf.",
-                "..cCccppppccCc..",
-                "..cCccppppccCc..",
-                ".cCCccppppccCCc.",
-                ".cCccpp..ppccCc.",
-                "cCCcc.pp.pp.cCCc",
-                "cCccc.pp.pp.ccCc",
-                "ccccc.kk.kk.cccc",
-        }, cp);
-        conte1 = Art.spr(new String[]{
-                "......hhhh....yy",
-                "......HHHH...yyy",
-                ".....hhhhhh.yyyy",
-                ".....hrrrrh..yyy",
-                "....hhhhhhhh.ff.",
-                ".....ffffff..ff.",
-                ".....fkffkf..f..",
-                ".....ffFFff.f...",
-                "....mmmffmmmf...",
-                ".....fffff.f....",
-                "......fff.f.....",
-                "....ccwwwwcc....",
-                "...cccwyywccc...",
-                "..cCccwwwwccCc..",
-                "..cCcrrrrrrcCc..",
-                "..cCccwwwwccCc..",
-                "..cCccwwwwccCc..",
-                "..cCccwwwwccCc..",
-                "..cCccppppccCc..",
-                "..cCccppppccCc..",
-                ".cCCccppppccCCc.",
-                ".cCccpp..ppccCc.",
-                "cCCcc.pp.pp.cCCc",
-                "cCccc.pp.pp.ccCc",
-                "ccccc.kk.kk.cccc",
-        }, cp);
-        // Polverino, a little dust devil with goggles
-        Object[] pp = {'d', 0xFFC8A060, 'D', 0xFF9A7438, 'l', 0xFFE8CC90, 'g', 0xFF3A3A44, 'G', 0xFF8AD0F0, 'k', 0xFF1A1418};
-        polverino0 = Art.spr(new String[]{
-                "...llddddl....",
-                "..dddDDdddd...",
-                ".ddgggddgggd..",
-                ".dgGGgddgGGgd.",
-                ".ddgggddgggdd.",
-                "..ddddkkdddd..",
-                "...dDDddDDd...",
-                "....ddlldd....",
-                ".....dDDd.....",
-                "......ldd.....",
-                ".....dd.......",
-                "......d.......",
-        }, pp);
-        polverino1 = Art.spr(new String[]{
-                "....ldddddl...",
-                "...ddddDDddd..",
-                "..dgggddgggdd.",
-                ".dgGGgddgGGgd.",
-                "ddgggddgggdd..",
-                ".dddkkdddddd..",
-                "..dDDddDDdd...",
-                "...ddlldd.....",
-                "....dDDd......",
-                "....ddl.......",
-                "......dd......",
-                ".......d......",
-        }, pp);
-        arancina = Art.spr(new String[]{
-                ".....yy.....",
-                "....yYYy....",
-                "...yYwYYy...",
-                "..yYYYYYYy..",
-                ".yYwYYYYYYy.",
-                ".yYYYYYwYYy.",
-                "yYYYYYYYYYYy",
-                "yYYwYYYYwYYy",
-                "yYYYYYYYYYYy",
-                ".yYYYYwYYYy.",
-                "..yyyyyyyy..",
-        }, 'y', 0xFFC88A10, 'Y', 0xFFFFD040, 'w', 0xFFFFF8C0);
-        spicchio = Art.spr(new String[]{
-                "yy.....",
-                "yYy....",
-                "yYYy...",
-                "yYwYy..",
-                "yYYYYy.",
-                "yYYYYYy",
-                "yyyyyyy",
-        }, 'y', 0xFFC88A10, 'Y', 0xFFFFD040, 'w', 0xFFFFF8C0);
         coin0 = Art.spr(new String[]{".yyy.", "yYwYy", "yYYYy", "yYYYy", ".yyy."}, 'y', 0xFFC88A10, 'Y', 0xFFFFD040, 'w', 0xFFFFFFFF);
         coin1 = Art.spr(new String[]{".y.", "yYy", "yYy", "yYy", ".y."}, 'y', 0xFFC88A10, 'Y', 0xFFFFD040);
         // the blocks: "?" (hit it jumping), a high one (only with the high jump), used, and the student record book (save)
@@ -608,6 +620,90 @@ final class QuestArt {
         g.circle(10, 21, 1, 0xFFB8B8C0, 255);
         g.circle(38, 21, 1, 0xFFB8B8C0, 255);
         bus = toSprite(g);
+        // Bip, the little drone of Garbo's lab: a round body, one eye, two spinning rotors
+        Object[] dp = {'w', 0xFFE8ECF4, 'W', 0xFFB0B8C8, 'k', 0xFF1A1A2A, 'e', 0xFF7AE8FF, 'E', 0xFFFFFFFF, 'r', 0xFF8A94A8, 'y', 0xFFFFC040};
+        drone0 = Art.spr(new String[]{
+                "rrrr....rrrr",
+                "...k....k...",
+                "..kwwwwwwk..",
+                ".kwwwwwwwWk.",
+                ".kwweeeEwWk.",
+                ".kwwekkewWk.",
+                ".kwweeeewWk.",
+                "..kWWWWWWk..",
+                "...ky..yk...",
+                "....k..k....",
+        }, dp);
+        drone1 = Art.spr(new String[]{
+                ".rr......rr.",
+                "...k....k...",
+                "..kwwwwwwk..",
+                ".kwwwwwwwWk.",
+                ".kwweeeEwWk.",
+                ".kwwekkewWk.",
+                ".kwweeeewWk.",
+                "..kWWWWWWk..",
+                "...ky..yk...",
+                "....k..k....",
+        }, dp);
+        // Garbo's hairdryer (the "soffio caldo")
+        phon = Art.spr(new String[]{
+                "..........",
+                ".kkkkkk...",
+                "kppppppkoo",
+                "kpPpppppko",
+                "kppppppkoo",
+                ".kkkpkk...",
+                "...kpk....",
+                "...kpk....",
+                "...kkk....",
+        }, 'k', 0xFF1A1A2A, 'p', 0xFFE86AA8, 'P', 0xFFFFB0D8, 'o', 0xFFFFA040);
+        crystal = Art.spr(new String[]{
+                "..c..",
+                ".cCc.",
+                "cCwCc",
+                "cCCCc",
+                "cCCCc",
+                ".cCc.",
+                "..c..",
+        }, 'c', 0xFF3A7AE8, 'C', 0xFF8AE8FF, 'w', 0xFFFFFFFF);
+        sticker = Art.spr(new String[]{
+                "wwwwwww",
+                "wbbbbbw",
+                "wbyyybw",
+                "wbykybw",
+                "wbyyybw",
+                "wbrrrbw",
+                "wwwwwww",
+        }, 'w', 0xFFFFFFFF, 'b', 0xFF3A6AE8, 'y', 0xFFFFD8A0, 'k', 0xFF2A1A10, 'r', 0xFFE83A3A);
+        // a nerve knot inside Andrea: hit it (hammer) and the giant moves
+        g = canvas(14, 16);
+        g.fill(6, 8, 2, 8, 0xFFE8C040);
+        g.fill(2, 12, 10, 2, 0xFFE8C040);
+        g.circle(7, 6, 5, 0xFFC89A20, 255);
+        g.circle(7, 6, 3, 0xFFFFE070, 255);
+        nerveOff = toSprite(g);
+        g = canvas(14, 16);
+        g.fill(6, 8, 2, 8, 0xFFFFF0A0);
+        g.fill(2, 12, 10, 2, 0xFFFFF0A0);
+        g.circle(7, 6, 6, 0xFFFFFFFF, 255);
+        g.circle(7, 6, 4, 0xFF7AE8FF, 255);
+        nerveOn = toSprite(g);
+        // a switch closed in the ice (hot air frees it) / free
+        g = canvas(14, 18);
+        g.fill(5, 12, 4, 6, 0xFF5A5A66);
+        g.circle(7, 9, 4, 0xFFE83A3A, 255);
+        g.fill(0, 2, 14, 16, 0xFF8AC8F0);
+        g.fill(1, 3, 12, 14, 0xFFB8E4FF);
+        g.circle(7, 10, 3, 0xFFC86A8A, 255);
+        g.fill(2, 4, 3, 2, 0xFFFFFFFF);
+        target = toSprite(g);
+        g = canvas(14, 18);
+        g.fill(5, 12, 4, 6, 0xFF5A5A66);
+        g.circle(7, 9, 4, 0xFF3AE05A, 255);
+        g.circle(6, 8, 1, 0xFFC8FFD0, 255);
+        g.fill(1, 16, 12, 2, 0xFF8AC8F0);
+        targetHit = toSprite(g);
     }
 
     private static Sprite blockSprite(int c, int lt, int dk, String mark) {

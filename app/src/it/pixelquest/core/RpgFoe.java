@@ -122,17 +122,29 @@ final class RpgFoe {
         for (int h = 0; h < Hero.ALL.length; h++)
             r.add(new RpgFoe(r.size(), Hero.ALL[h].name, null, true, 0, false, false, 60, 9, 4, spd[h], 30, hp[h], hs[h], h));
         ARENA_COUNT = r.size();
-        // the RPG story: the Conte Scirocco, his helper Polverino and the sand they bring
-        Sprite[] sand = Art.slime[1];
-        Sprite[] small = {QuestArt.polverino0, QuestArt.polverino1};
-        Sprite[] polv = {QuestArt.polverino0.scaled(2), QuestArt.polverino1.scaled(2)};
-        Sprite[] conte = {QuestArt.conte0.scaled(2), QuestArt.conte0.scaled(2), QuestArt.conte1.scaled(2)};
-        Sprite[] furioso = {QuestArt.conte1.scaled(2), QuestArt.conte1.scaled(2), QuestArt.conte1.scaled(2)};
-        add(r, "SABBIOLINO", sand, false, 0, false, false, 20, 6, 3, 5, 8, p(CHARGE, POUNCE), null);
-        add(r, "VORTICINO", small, false, 24, false, false, 16, 6, 2, 9, 8, p(DIVE, RAIN), Art.sandBall);
-        add(r, "POLVERINO", polv, false, 22, false, true, 40, 6, 2, 8, 25, p(DIVE, RAIN, BOOMER), Art.sandBall);
-        add(r, "CONTE SCIROCCO", conte, false, 0, false, true, 150, 14, 7, 9, 120, p(MULTI, RAIN, BOOMER, LOB), Art.sandBall);
-        add(r, "CONTE SCIROCCO FURIOSO", furioso, false, 20, false, true, 150, 14, 7, 11, 200, p(DIVE, RAIN, MULTI, BOOMER), Art.fireball[0]);
+        // the RPG story "Il Segnale del Tempo": the Brumanti, the sleepy wood, inside Andrea, the Etna, the mother ship, Unipa conquered
+        BrumArt.initShots();
+        add(r, "BRUMINO", BrumArt.foe("BRUMINO"), false, 0, false, false, 16, 5, 1, 5, 6, p(CHARGE, POUNCE), null);
+        add(r, "GHIACCIOLO", BrumArt.foe("GHIACCIOLO"), false, 0, true, false, 18, 6, 3, 4, 7, p(SHOT, CHARGE), Art.icicle);
+        add(r, "NEBBIOLO", BrumArt.foe("NEBBIOLO"), false, 26, false, false, 15, 6, 1, 8, 7, p(DIVE, RAIN), BrumArt.hail);
+        add(r, "SOLDATO BRUMANTE", BrumArt.foe("SOLDATO BRUMANTE"), false, 0, false, false, 26, 7, 4, 6, 10, p(SHOT, MULTI, FEINT), BrumArt.frostBolt);
+        add(r, "FUNGO DORMIGLIONE", BrumArt.foe("FUNGO DORMIGLIONE"), false, 0, false, false, 22, 7, 3, 4, 9, p(POUNCE, LOB), BrumArt.spore);
+        add(r, "PECORA SONNAMBULA", BrumArt.foe("PECORA SONNAMBULA"), false, 0, false, false, 26, 7, 3, 6, 9, p(CHARGE, FEINT), null);
+        add(r, "LUCCIOLA DEL SONNO", BrumArt.foe("LUCCIOLA DEL SONNO"), false, 28, false, false, 16, 7, 2, 10, 9, p(DIVE, MULTI), BrumArt.zzz);
+        add(r, "GERMINO", BrumArt.foe("GERMINO"), false, 0, false, false, 22, 8, 3, 6, 10, p(CHARGE, POUNCE), null);
+        add(r, "VIRUSINO", BrumArt.foe("VIRUSINO"), false, 22, true, false, 18, 8, 2, 9, 10, p(DIVE, RAIN), BrumArt.spore);
+        add(r, "LUPO DI BRINA", BrumArt.foe("LUPO DI BRINA"), false, 0, false, false, 30, 9, 4, 10, 12, p(CHARGE, FEINT, POUNCE), null);
+        add(r, "CRISTALLINO", BrumArt.foe("CRISTALLINO"), false, 0, true, false, 26, 9, 6, 5, 12, p(MULTI, POUNCE), Art.icicle);
+        add(r, "ROBO-BRUMANTE", BrumArt.foe("ROBO-BRUMANTE"), false, 0, false, false, 34, 10, 6, 5, 14, p(SHOT, MULTI, BOOMER), BrumArt.frostBolt);
+        add(r, "OMBRA DI NEBBIA", BrumArt.foe("OMBRA DI NEBBIA"), false, 0, false, false, 30, 11, 4, 8, 14, p(FEINT, CHARGE, RAIN), BrumArt.spore);
+        add(r, "GENERALE GRANDINE", BrumArt.foe("GENERALE GRANDINE"), false, 0, false, true, 120, 10, 5, 5, 60, p(RAIN, CHARGE, LOB), BrumArt.hail);
+        add(r, "MAGO SBADIGLIO", BrumArt.foe("MAGO SBADIGLIO"), false, 0, false, true, 140, 11, 5, 7, 70, p(BOOMER, RAIN, MULTI), BrumArt.zzz);
+        add(r, "RE DEI GERMI", BrumArt.foe("RE DEI GERMI"), false, 0, false, true, 150, 12, 6, 5, 80, p(QUAKE, LOB, POUNCE), BrumArt.spore);
+        add(r, "CAPITANO NEVISCHIO", BrumArt.foe("CAPITANO NEVISCHIO"), false, 0, false, true, 170, 13, 7, 9, 100, p(MULTI, BOOMER, FEINT, RAIN), Art.snowBall);
+        add(r, "REGINA BRUMA", BrumArt.foe("REGINA BRUMA"), false, 16, false, true, 200, 14, 8, 9, 130, p(RAIN, DIVE, MULTI, BOOMER), Art.icicle);
+        add(r, "DOTT. RUMORE", BrumArt.foe("DOTT. RUMORE"), false, 0, false, true, 190, 15, 8, 8, 140, p(BOOMER, MULTI, LOB, RAIN), BrumArt.frostBolt);
+        add(r, "RUMORE BIANCO", BrumArt.foe("RUMORE BIANCO"), false, 14, false, true, 260, 16, 9, 10, 250, p(RAIN, MULTI, DIVE, BOOMER), BrumArt.frostBolt);
+        add(r, "GUARDIANO DEL TEMPO", BrumArt.foe("GUARDIANO DEL TEMPO"), false, 0, false, true, 300, 18, 10, 10, 300, p(QUAKE, RAIN, BOOMER, MULTI, LOB), Art.sandBall);
         // the giants, for the battles of Andrea Gigante
         add(r, "TRIVELLA BRUMANTE", new Sprite[]{QuestArt.giantDrill(0), QuestArt.giantDrill(1), QuestArt.giantDrill(2)}, false, 0, false, true,
                 150, 12, 6, 6, 80, p(CHARGE, SHOT, LOB), Art.icicle);

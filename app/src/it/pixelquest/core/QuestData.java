@@ -8,21 +8,44 @@ import java.util.HashMap;
  * levels/quest.txt, turned into QuestSrc.java by tools/genquest.py), the clothes, the names and faces of who speaks.
  */
 final class QuestData {
-    static final String FIRST_ROOM = "capo_piazza", START_SCRIPT = "start";
-    /** Orlandino goes around with the heroes */
-    static final int F_GUIDE = 2;
+    static final String FIRST_ROOM = "cortile26", START_SCRIPT = "start";
+    /** Bip, the drone of Garbo's lab, flies with the heroes; the little Mattia and Giuseppe ride on the big ones' backs */
+    static final int F_GUIDE = 1, F_KIDS = 2;
+    /** Andrea Gigante: he walks (hit the nerves of his brain), he punches (the arm), he breathes fire (the stomach) */
+    static final int F_G_WALK = 3, F_G_PUNCH = 4, F_G_FIRE = 5;
+    /** the five crystals of time: the secret passage of the lab opens */
+    static final int F_CRYSTALS = 68;
+    /** the six stickers of the little Francesco */
+    static final int F_STICKERS = 59;
+    /** the themes of the map: the places, inside Andrea, the mother ship of the Brumanti */
+    static final String[] THEMES = {"CAPO", "SALINE", "BOSCO", "ETNA", "PALERMO", "UNIPA", "TRAPANI", "TORRE", "CORPO", "NAVE"};
+    static final int TH_CORPO = 8, TH_NAVE = 9;
+    /** the look of a room: none, fog, snow, the dark (Unipa conquered), the warm light inside Andrea */
+    static final String[] TINTS = {"none", "fog", "snow", "dark", "body", "dream"};
+    static final int TINT_NONE = 0, TINT_FOG = 1, TINT_SNOW = 2, TINT_DARK = 3, TINT_BODY = 4, TINT_DREAM = 5;
 
     static final class Room {
         String id, name;
         int theme, music, arena;
         String[] rows;
         final ArrayList<String> ents = new ArrayList<>();
+        /** 2012, 2026 or 0 (no year: inside Andrea, the mother ship) */
+        int era;
+        /** Andrea Gigante walks here; inside Andrea */
+        boolean giant, body;
+        int tint;
+        /** where Andrea Gigante's room takes you when you go back inside him (S) */
+        String inside;
+        int insideX, insideY;
+        /** tiles that change with the story: {flag (negative: while the flag is off), x, y} and the new tiles */
+        final ArrayList<int[]> swapAt = new ArrayList<>();
+        final ArrayList<String> swapTo = new ArrayList<>();
     }
 
     static final class Group {
         String id;
         int level, music;
-        boolean boss;
+        boolean boss, giant;
         int[] foes;
     }
 
@@ -34,8 +57,8 @@ final class QuestData {
     private static boolean done;
 
     // ------------------------------------------------------------------ clothes: PV, PA, POT, DIF, VEL
-    static final String[] GEAR_NAME = {"MAGLIETTA DELLA FESTA", "FELPA DI UNIPA", "GIUBBOTTO DA PESCATORE", "TUTA ANTIFIAMMA", "ARMATURA DA PUPO",
-            "BRACCIALE DI CORALLO", "COPPOLA", "SCARPE DA CALCETTO", "CIONDOLO DI CERAMICA", "GUANTI DA PANETTIERE", "OCCHIALI DA SOLE"};
+    static final String[] GEAR_NAME = {"MAGLIA DELLA MATRICOLA", "FELPA DI UNIPA", "GIUBBOTTO DA PESCATORE", "TUTA TERMICA", "ARMATURA DEL PALADINO",
+            "BRACCIALE DI CORALLO", "COPPOLA", "SCARPE DA CALCETTO", "OROLOGIO DEL TEMPO", "GUANTI DA PANETTIERE", "OCCHIALI DA SOLE"};
     static final int[] GEAR_SLOT = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
     static final int[][] GEAR_STATS = {{2, 0, 0, 1, 0}, {4, 0, 0, 3, 0}, {0, 0, 0, 2, 2}, {0, 0, 0, 5, 0}, {10, 2, 0, 8, 0},
             {0, 0, 2, 0, 0}, {6, 0, 0, 1, 0}, {0, 0, 0, 0, 3}, {0, 5, 0, 0, 0}, {0, 0, 4, 0, 0}, {0, 0, 2, 0, 2}};
@@ -46,10 +69,11 @@ final class QuestData {
         return b.toString();
     }
 
-    static final String[] CREDITS = {"UNIPARTY RPG", "", "LA LEGGENDA DELL'ARANCINA D'ORO", "", "MATTIA BATTAGLIA", "GIUSEPPE MANDANICI", "",
-            "CON", "ORLANDINO, PALADINO DEI PUPI", "FRANCESCO INZERILLO", "ANDREA SAPIENZA", "PAOLO ZINGALES", "ANDREA GIORGIO",
-            "IL PROF. GIOVANNI GARBO", "", "E IL CONTE SCIROCCO", "(CHE ORA FA IL VENTILATORE AL KFC)", "", "GRAZIE PER AVER GIOCATO!", "",
-            "L'ARANCINA... O L'ARANCINO?", "LA SICILIA NON HA ANCORA DECISO.", "", "", "FINE"};
+    static final String[] CREDITS = {"UNIPARTY RPG", "", "IL SEGNALE DEL TEMPO", "", "MATTIA BATTAGLIA", "GIUSEPPE MANDANICI", "",
+            "E I LORO PICCOLI", "IL PICCOLO MATTIA", "IL PICCOLO GIUSEPPE", "", "CON", "ANDREA SAPIENZA (E ANDREA GIGANTE)", "FRANCESCO INZERILLO",
+            "PAOLO ZINGALES", "IL PROF. GIOVANNI GARBO (DI OGGI E DI IERI)", "BIP, IL DRONE", "NONNA PINA (DI OGGI E DI IERI)", "",
+            "LA REGINA BRUMA E IL SUO POPOLO", "(ORA AL CALDO, SU UN PIANETA LONTANO)", "", "E IL DOTT. RUMORE", "(ORA IN BIBLIOTECA. ZITTO.)", "",
+            "GRAZIE PER AVER GIOCATO!", "", "UN CARRUBO VICINO AL CANALE DI CAPO D'ORLANDO", "HA QUATTORDICI ANNI", "E DUE PICCOLI PADRONI.", "", "", "FINE"};
 
     static void init() {
         if (done) return;
@@ -76,6 +100,24 @@ final class QuestData {
                     ROOMS.put(room.id, room);
                     ROOM_ORDER.add(room.id);
                     room = null;
+                } else if (line.startsWith("@mod ")) {
+                    for (String m : line.substring(5).trim().split("\\s+")) {
+                        if (m.startsWith("era=")) room.era = Integer.parseInt(m.substring(4));
+                        else if (m.equals("giant")) room.giant = true;
+                        else if (m.startsWith("inside=")) {
+                            String[] q = m.substring(7).split(",");
+                            room.inside = q[0];
+                            room.insideX = Integer.parseInt(q[1]);
+                            room.insideY = Integer.parseInt(q[2]);
+                        }
+                        else if (m.equals("body")) room.body = true;
+                        else if (m.startsWith("tint=")) room.tint = java.util.Arrays.asList(TINTS).indexOf(m.substring(5));
+                    }
+                } else if (line.startsWith("@swap ")) { // @swap FLAG X Y TILES (FLAG !N: while N is off)
+                    String[] q = line.split("\\s+");
+                    int f = q[1].startsWith("!") ? -1 - Integer.parseInt(q[1].substring(1)) : Integer.parseInt(q[1]);
+                    room.swapAt.add(new int[]{f, Integer.parseInt(q[2]), Integer.parseInt(q[3])});
+                    room.swapTo.add(q[4]);
                 } else if (line.startsWith("@")) room.ents.add(line);
                 else rows.add(raw.trim());
                 continue;
@@ -98,12 +140,14 @@ final class QuestData {
                     scriptId = p[1];
                     scriptLines = new ArrayList<>();
                     break;
-                case "@group": { // @group id level field|boss|final FOE,FOE
+                case "@group": { // @group id level field|boss|final|giant|giantboss|villain FOE,FOE
                     Group gr = new Group();
                     gr.id = p[1];
                     gr.level = Integer.parseInt(p[2]);
-                    gr.boss = !p[3].equals("field");
-                    gr.music = p[3].equals("final") ? Music.Q_FINAL : gr.boss ? Music.Q_BOSS : Music.Q_BATTLE;
+                    gr.boss = !p[3].equals("field") && !p[3].equals("giant");
+                    gr.giant = p[3].startsWith("giant");
+                    gr.music = p[3].equals("final") ? Music.Q_FINAL : gr.giant ? Music.Q_GIANT : p[3].equals("villain") ? Music.Q_VBOSS
+                            : gr.boss ? Music.Q_BOSS : Music.Q_BATTLE;
                     String[] fs = p[4].split(",");
                     gr.foes = new int[fs.length];
                     for (int i = 0; i < fs.length; i++) gr.foes[i] = foe(fs[i].replace('_', ' '));
@@ -128,8 +172,7 @@ final class QuestData {
     }
 
     static int theme(String s) {
-        String[] t = {"CAPO", "SALINE", "BOSCO", "ETNA", "PALERMO", "UNIPA", "TRAPANI", "TORRE"};
-        for (int i = 0; i < t.length; i++) if (t[i].equals(s)) return i;
+        for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(s)) return i;
         return 0;
     }
 
@@ -143,6 +186,20 @@ final class QuestData {
             case "FINAL": return Music.Q_FINAL;
             case "WIN": return Music.Q_WIN;
             case "ENDING": return Music.ENDING;
+            case "TITLE": return Music.Q_TITLE;
+            case "UNIPA": return Music.Q_UNIPA;
+            case "BEACH": return Music.Q_BEACH;
+            case "FROST": return Music.Q_FROST;
+            case "DREAM": return Music.Q_DREAM;
+            case "HILL": return Music.Q_HILL;
+            case "MOUNT": return Music.Q_MOUNT;
+            case "BODY": return Music.Q_BODY;
+            case "GIANTW": return Music.Q_GIANTW;
+            case "GIANT": return Music.Q_GIANT;
+            case "ALIEN": return Music.Q_ALIEN;
+            case "DARK": return Music.Q_DARK;
+            case "VBOSS": return Music.Q_VBOSS;
+            case "SAD": return Music.Q_SAD;
             default: return Music.Q_FIELD;
         }
     }
@@ -200,15 +257,66 @@ final class QuestData {
     static Sprite[] sprite(String key) {
         Sprite[] s = PEOPLE.get(key);
         if (s != null) return s;
+        if (key.startsWith("foe:")) { // an opponent on the map: the drawing at the size of the map
+            String name = key.substring(4).replace('_', ' ');
+            try {
+                Sprite a = Art.spr(BrumArt.grid(name), BrumArt.PAL);
+                s = new Sprite[]{a, BrumArt.breathe(a)};
+            } catch (IllegalArgumentException e) {
+                RpgFoe f = RpgFoe.ROSTER[foe(name)];
+                s = new Sprite[]{f.spr[0], f.spr[Math.min(1, f.spr.length - 1)]};
+            }
+            PEOPLE.put(key, s);
+            return s;
+        }
         switch (key) {
-            case "orlandino": s = new Sprite[]{QuestArt.orlandino0, QuestArt.orlandino1}; break;
-            case "conte": s = new Sprite[]{QuestArt.conte0.scaled(2), QuestArt.conte1.scaled(2)}; break;
-            case "polverino": s = new Sprite[]{QuestArt.polverino0, QuestArt.polverino1}; break;
-            case "arancina": s = new Sprite[]{QuestArt.arancina}; break;
-            case "spicchio": s = new Sprite[]{QuestArt.spicchio}; break;
+            case "bip": s = new Sprite[]{QuestArt.drone0, QuestArt.drone1}; break;
+            case "rumore": s = BrumArt.rumore(); break;
+            case "garbo_giovane": s = BrumArt.garboYoung(); break;
+            case "garbo_svanito": s = QuestProps.fading(UniArt.garbo); break;
+            case "piccolo_mattia": s = kid(0); break;
+            case "piccolo_giuseppe": s = kid(1); break;
+            case "piccolo_francesco": s = kid(2); break;
+            case "piccolo_paolo": s = kid(4); break;
+            case "andrea_gigante": s = new Sprite[]{Rpg.giantFrames()[HeroArt.FRONT], Rpg.giantFrames()[HeroArt.IDLE0]}; break;
+            case "brumante": s = sprite("foe:BRUMINO"); break;
+            case "trivella": s = new Sprite[]{QuestArt.giantDrill(0), QuestArt.giantDrill(1)}; break;
+            case "golem": s = new Sprite[]{QuestArt.giantGolem(0), QuestArt.giantGolem(1)}; break;
+            case "castello": s = new Sprite[]{QuestArt.fogCastle(0), QuestArt.fogCastle(1)}; break;
+            case "macchina": s = new Sprite[]{QuestProps.machine()}; break;
+            case "varco": s = QuestProps.portal(0xFF8A5AE8, 0xFF7AE8FF); break;
+            case "varco_celeste": s = QuestProps.portal(0xFF3A8AE8, 0xFFC8ECFF); break;
+            case "varco_segreto": s = QuestProps.portal(0xFFC89A20, 0xFFFFE070); break;
+            case "faro": s = new Sprite[]{QuestProps.lighthouse(true)}; break;
+            case "faro_spento": s = new Sprite[]{QuestProps.lighthouse(false)}; break;
+            case "astronave": s = new Sprite[]{QuestProps.ship()}; break;
+            case "alberello": s = new Sprite[]{QuestProps.carob(false)}; break;
+            case "carrubo": s = new Sprite[]{QuestProps.carob(true)}; break;
+            case "gelso": s = new Sprite[]{QuestProps.mulberry(false)}; break;
+            case "ceppo": s = new Sprite[]{QuestProps.mulberry(true)}; break;
+            case "ombrellone": s = new Sprite[]{QuestProps.umbrella()}; break;
+            case "bozzolo": s = new Sprite[]{QuestProps.cocoon()}; break;
+            case "totem": s = new Sprite[]{QuestProps.totem()}; break;
+            case "guida": s = new Sprite[]{QuestProps.seat()}; break;
+            case "trono": s = new Sprite[]{QuestProps.throne()}; break;
+            case "trasmettitore": s = new Sprite[]{QuestProps.transmitter()}; break;
+            case "cristallo_nero": s = new Sprite[]{QuestProps.darkCrystal()}; break;
+            case "globulo": s = QuestProps.bloodCell(); break;
+            case "neurone": s = QuestProps.neuron(); break;
+            case "distributore": s = UniArt.vending; break;
+            case "nonna": s = QuestArt.person(0xFFE8C0A0, 0xFF5A3A1A, 3, 0xFFE87AB0, 0xFF2A2A34, 0); break;
+            case "nonna_vecchia": s = QuestArt.person(0xFFE0B8A0, 0xFFF0F0F0, 3, 0xFF6A4A8A, 0xFF2A2A34, 0); break;
+            case "professore": s = QuestArt.person(0xFFE0B090, 0xFFB8B8C0, 2, 0xFF5A4A3A, 0xFF2A2A34, 4); break;
+            case "autista": s = QuestArt.person(0xFFC89070, 0xFF2A1A10, 0, 0xFF2A5AB0, 0xFF2A2A34, 2); break;
+            case "guardiano": s = QuestArt.person(0xFFD8A880, 0xFFE8E8E8, 4, 0xFF2A3A6A, 0xFF2A2A34, 0); break;
+            case "vulcanologo": s = QuestArt.person(0xFFE0B090, 0xFF3A2A1A, 0, 0xFFE87A1A, 0xFF3A3A44, 3); break;
+            case "vulcanologo_vecchio": s = QuestArt.person(0xFFE0B090, 0xFFE8E8E8, 0, 0xFF4A6A8A, 0xFF3A3A44, 3); break;
+            case "contadino_dorme": s = QuestProps.asleep(sprite("contadino")); break;
+            case "contadina_dorme": s = QuestProps.asleep(sprite("venditrice")); break;
+            case "pescatore_ghiacciato": s = QuestProps.frozen(sprite("pescatore")); break;
+            case "studente_ghiacciato": s = QuestProps.frozen(sprite("studente")); break;
+            case "studentessa_ghiacciata": s = QuestProps.frozen(sprite("studentessa")); break;
             case "bus": s = new Sprite[]{QuestArt.bus}; break;
-            case "piedistallo": s = new Sprite[]{pedestal(false)}; break;
-            case "piedistallo_pieno": s = new Sprite[]{pedestal(true)}; break;
             case "mattia": s = heroFront(0); break;
             case "giuseppe": s = heroFront(1); break;
             case "francesco": s = heroFront(2); break;
@@ -221,7 +329,6 @@ final class QuestData {
             case "scarab": s = new Sprite[]{Bosses.scarab(0, false)}; break;
             case "magmus": s = new Sprite[]{Bosses.magmus(false)}; break;
             case "tuna": s = new Sprite[]{Trapani.tuna[0]}; break;
-            case "nonna": s = QuestArt.person(0xFFE8C0A0, 0xFF3A3A44, 3, 0xFF2A2A34, 0xFF2A2A34, 0); break;
             case "turi": s = QuestArt.person(0xFFC89070, 0xFFE8E8E8, 4, 0xFF2A5AA0, 0xFF3A3A44, 2); break;
             case "bimbo": s = QuestArt.person(0xFFF0C8A0, 0xFF5A3A1A, 5, 0xFFE83A3A, 0xFF3A5AA0, 0); break;
             case "bimba": s = QuestArt.person(0xFFF0C8A0, 0xFFE0B040, 1, 0xFFE87AB0, 0xFF8A4AC8, 0); break;
@@ -239,17 +346,9 @@ final class QuestData {
         return s;
     }
 
-    /** the stone pedestal of the festa, with or without the Arancina d'Oro on it */
-    static Sprite pedestal(boolean full) {
-        Gfx g = QuestArt.canvas(18, 30);
-        g.fill(3, 16, 12, 14, 0xFFD8D0C0);
-        g.fill(3, 16, 3, 14, 0xFFF0E8D8);
-        g.fill(12, 16, 3, 14, 0xFFB0A898);
-        g.fill(1, 13, 16, 4, 0xFFC0B8A8);
-        g.fill(1, 27, 16, 3, 0xFFA8A090);
-        g.fill(5, 20, 8, 2, 0xFFC83A3A);
-        if (full) g.blit(QuestArt.arancina, 3, 1);
-        return QuestArt.toSprite(g);
+    static Sprite[] kid(int h) {
+        Sprite[] k = Rpg.kidFrames(h);
+        return new Sprite[]{k[HeroArt.FRONT], k[HeroArt.FRONT]};
     }
 
     static Sprite[] heroFront(int h) {
@@ -257,23 +356,52 @@ final class QuestData {
     }
 
     static boolean facesRight(String key) {
-        return key.equals("garbo") || key.equals("tuna");
+        return key.equals("garbo") || key.equals("tuna") || key.equals("garbo_giovane") || key.equals("garbo_svanito");
     }
 
     static String speakerName(String key) {
         switch (key) {
             case "M": return "MATTIA";
             case "G": return "GIUSEPPE";
-            case "O": return "ORLANDINO";
-            case "C": return "CONTE SCIROCCO";
-            case "P": return "POLVERINO";
-            case "turi": return "ZIO TURI";
-            case "nonna": return "NONNA PINA";
+            case "m": return "PICCOLO MATTIA";
+            case "g": return "PICCOLO GIUSEPPE";
+            case "B": return "BIP";
+            case "R": return "DOTT. RUMORE";
+            case "nonna": case "nonnaV": return "NONNA PINA";
+            case "pfra": return "PICCOLO FRANCESCO";
+            case "paolo": return "PICCOLO PAOLO";
+            case "papa": return "PAPA' DI PAOLO";
             case "andreas": return "ANDREA S.";
-            case "andreag": return "ANDREA G.";
             case "garbo": return "PROF. GARBO";
-            case "principato": return "PROF. PRINCIPATO";
+            case "garbo_giovane": return "GIOVANNI GARBO";
+            case "regina": return "REGINA BRUMA";
+            case "generale": return "GENERALE GRANDINE";
+            case "mago": return "MAGO SBADIGLIO";
+            case "re_germi": return "RE DEI GERMI";
+            case "nevischio": return "CAPITANO NEVISCHIO";
+            case "guardiano_tempo": return "GUARDIANO DEL TEMPO";
+            case "guardiano": return "GUARDIANO DEL FARO";
+            case "vulcanologo_vecchio": return "VULCANOLOGO";
+            case "brumante": return "BRUMANTE BUONO";
             default: return key.toUpperCase();
+        }
+    }
+
+    /** who speaks -> the drawing their face is taken from */
+    static String faceKey(String key) {
+        switch (key) {
+            case "nonnaV": return "nonna_vecchia";
+            case "pfra": return "piccolo_francesco";
+            case "paolo": return "piccolo_paolo";
+            case "papa": return "contadino";
+            case "regina": return "foe:REGINA_BRUMA";
+            case "generale": return "foe:GENERALE_GRANDINE";
+            case "mago": return "foe:MAGO_SBADIGLIO";
+            case "re_germi": return "foe:RE_DEI_GERMI";
+            case "nevischio": return "foe:CAPITANO_NEVISCHIO";
+            case "guardiano_tempo": return "foe:GUARDIANO_DEL_TEMPO";
+            case "contadina": return "venditrice";
+            default: return key;
         }
     }
 
@@ -285,15 +413,15 @@ final class QuestData {
         switch (key) {
             case "M": f = Hero.ALL[0].icon; break;
             case "G": f = Hero.ALL[1].icon; break;
+            case "m": f = Rpg.kidIcon(0); break;
+            case "g": f = Rpg.kidIcon(1); break;
+            case "B": f = QuestArt.drone0; break;
             case "francesco": f = Hero.ALL[2].icon; break;
             case "andreas": f = Hero.ALL[3].icon; break;
             case "paolo": f = Hero.ALL[4].icon; break;
             case "andreag": f = Hero.ALL[5].icon; break;
-            case "O": f = QuestArt.orlandino0.sub(1, 0, 10, 10); break;
-            case "C": f = QuestArt.conte0.sub(2, 0, 14, 12); break;
-            case "P": f = QuestArt.polverino0.sub(0, 0, 14, 10); break;
             default: {
-                Sprite[] s = sprite(key);
+                Sprite[] s = sprite(faceKey(key));
                 Sprite a = s[0];
                 f = a.sub(0, 0, Math.min(16, a.w), Math.min(14, a.h));
                 break;

@@ -1,41 +1,64 @@
 #!/usr/bin/env python3
 """
-The RPG story of Uniparty: rooms (built here with a few helpers), people, enemy groups, shops and scripts.
-Checks that every room can be crossed with the field actions the heroes have at that point of the story, then
-writes levels/quest.txt (readable) and app/src/it/pixelquest/core/QuestSrc.java (read by QuestData).
+The RPG story of Uniparty, "Il Segnale del Tempo": rooms (drawn as text maps), people, enemy groups, shops and
+scripts. Checks that every room can be crossed with the field actions the heroes have at that point of the story,
+then writes levels/quest.txt (readable) and app/src/it/pixelquest/core/QuestSrc.java (read by QuestData).
 
 Map characters:
-  .  ground        ,  path / paving       *  flowers       s  sand        c  carpet
-  #  wall / cliff  ~  deep water or lava  _  stream / hole (a jump; two side by side: the big jump)
-  =  bridge        T  tree / column       b  bush          R  boulder     r  cracked boulder (hammer)
-  F  fence (big jump)   f  burning bush (water)   H W D ^  house: wall, window, door, roof
-  S  market stall  B  bookshelf   k  desk   L  lamp   w  windmill   h  fountain   P  barrel / boat
+  .  ground        ,  path / paving       *  flowers       s  sand        c  carpet / a line of light
+  #  wall / cliff  ~  deep water, lava, acid, the void      _  stream / hole (a jump; two side by side: the big jump)
+  =  bridge        T  tree / column / villus / pillar       b  bush        R  boulder     r  cracked boulder (hammer)
+  F  fence (big jump)   H W D ^  house: wall, window, door, roof     S  market stall   B  bookshelf   k  desk, console
+  L  lamp   w  windmill   h  fountain   P  barrel / boat
+  i  ice (hot air melts it)   n  thick fog (hot air blows it away)   u  a little tunnel (only the little ones)
   ?  block (jump under it)   !  high block (big jump)   N  the student record book (save)
 Entity lines (after the map):
   @npc X Y SPRITE SCRIPT [alt=FLAG:SCRIPT] [need=FLAG] [gone=FLAG]
   @shop X Y SPRITE SCRIPT SHOPID ...      @sign X Y SCRIPT        @decor X Y SPRITE ...
-  @foe X Y GROUP ...    @exit X Y W H ROOM TX TY ...    @event X Y W H SCRIPT once=FLAG ...
-  @chest X Y coins:N|item:K:N|gear:G|ability:A    @blk X Y CONTENT (a "?" block with something special)
-  @gate X Y FLAG   @lever X Y FLAG (hammer)   @target X Y FLAG (water)
+  @foe X Y GROUP ...    @exit X Y W H ROOM TX TY [time] ...    @event X Y W H SCRIPT once=FLAG ...
+  @chest X Y coins:N|item:K:N|gear:G|ability:A|sticker|crystal    @blk X Y CONTENT (a "?" block with something special)
+  @gate X Y FLAG   @lever X Y FLAG (hammer)   @target X Y FLAG (hot air)
+  @mod era=2012|2026 tint=fog|snow|dark|body|dream giant body inside=ROOM,X,Y
+  @swap FLAG X Y TILES (when FLAG is on: the tiles from X,Y; "/" = next row, "+" = leave it; FLAG !N: while N is off)
+Story flags 1-99, the levers and targets of a room 100-199.
 """
 import sys
 from collections import deque
 
 OUT_TXT = "levels/quest.txt"
 OUT_JAVA = "app/src/it/pixelquest/core/QuestSrc.java"
-SOLID = set("#~HW^TbRrFfSBkLwhP")
-VALID = set(".,*sc#~_=TbRrFfHWD^SBkLwhP?!N")
+SOLID = set("#~HW^TbRrFfSBkLwhPinu")
+VALID = set(".,*sc#~_=TbRrFfHWD^SBkLwhP?!Ninu")
 
 
 class Room:
-    def __init__(self, rid, theme, music, arena, w, h, name, ground='.'):
-        self.id, self.theme, self.music, self.arena, self.name = rid, theme, music, arena, name
-        self.w, self.h = w, h
-        self.g = [[ground] * w for _ in range(h)]
+    def __init__(self, rid, theme, music, name, rows, era=0, tint=None, giant=False, body=False, inside=None, ab=""):
+        self.id, self.theme, self.music, self.arena, self.name = rid, theme, music, 0, name
+        if isinstance(rows, tuple):  # (w, h, fill): an empty map to draw on
+            rows = "\n".join(rows[2] * rows[0] for _ in range(rows[1]))
+        rows = [l for l in rows.strip("\n").split("\n")]
+        self.w, self.h = len(rows[0]), len(rows)
+        for i, l in enumerate(rows):
+            if len(l) != self.w:
+                raise SystemExit("%s row %d: %d wide, not %d: %s" % (rid, i, len(l), self.w, l))
+        self.g = [list(l) for l in rows]
         self.ents = []
+        self.mods = []
+        if era:
+            self.mods.append("era=%d" % era)
+        if tint:
+            self.mods.append("tint=" + tint)
+        if giant:
+            self.mods.append("giant")
+        if body:
+            self.mods.append("body")
+        if inside:
+            self.mods.append("inside=" + inside)
+        self.giant = giant
         self.need = []   # things that must be reachable: (kind, x, y)
-        self.abilities = set()
+        self.abilities = set(ab.split())
         self.entries = []
+        self.swaps = []
 
     def set(self, x, y, c):
         if 0 <= x < self.w and 0 <= y < self.h:
@@ -45,6 +68,13 @@ class Room:
         for yy in range(y, y + h):
             for xx in range(x, x + w):
                 self.set(xx, yy, c)
+
+    def box(self, x, y, w, h, c):
+        """the outline of a rectangle"""
+        self.hl(x, y, w, c)
+        self.hl(x, y + h - 1, w, c)
+        self.vl(x, y, h, c)
+        self.vl(x + w - 1, y, h, c)
 
     def hl(self, x, y, w, c):
         self.rect(x, y, w, 1, c)
@@ -57,8 +87,15 @@ class Room:
             if c != ' ':
                 self.set(x + i, y, c)
 
+    def scatter(self, c, pts):
+        for (x, y) in pts:
+            self.set(x, y, c)
+
     def e(self, line):
         self.ents.append(line)
+
+    def swap(self, flag, x, y, tiles):
+        self.swaps.append((flag, x, y, tiles))
 
     def rows(self):
         return ["".join(r) for r in self.g]
@@ -73,1027 +110,1589 @@ def room(*a, **k):
     return r
 
 
-# =====================================================================================================================
-# PROLOGO: Capo d'Orlando
-# =====================================================================================================================
-r = room("capo_piazza", "CAPO", "TOWN", 0, 32, 16, "PIAZZA DELLA FESTA")
-r.hl(0, 0, 32, '#')
-r.hl(0, 1, 32, '^')
-r.put(0, 2, "HWHHDHWHHWHHDHWHHWHHDHWHHWHHDHWH")
-r.hl(0, 3, 32, ',')
-r.put(0, 4, "TL....*......S...S......*....LT")
-r.hl(7, 5, 18, ',')
-r.vl(7, 5, 7, ',')
-r.vl(24, 5, 7, ',')
-r.hl(7, 11, 25, ',')
-r.put(2, 6, "*")
-r.put(29, 6, "*")
-r.set(2, 10, 'h')
-r.set(27, 9, 'N')
-r.put(0, 12, "..*..........*.........*.......")
-r.put(0, 13, "T.....b....*.....b.......T.....")
-r.hl(0, 14, 32, 's')
-r.hl(0, 15, 32, '~')
-r.vl(0, 4, 10, 'T')
-r.vl(31, 4, 7, 'T')
-r.set(31, 13, 'T')
-r.e("@decor 15 8 piedistallo_pieno gone=1")
-r.e("@decor 15 8 piedistallo need=1")
-r.e("@npc 4 7 nonna nonna1 alt=10:nonna2")
-r.e("@npc 21 12 bimbo bimbo1 alt=3:bimbo2")
-r.e("@npc 15 5 venditore venditore1")
-r.e("@npc 11 9 studentessa festa1 alt=3:festa2")
-r.e("@sign 29 10 cartello_lungo")
-r.e("@exit 31 11 1 2 capo_lungomare 1 7 need=3")
-r.entries = [(8, 9)]
-r.need = [("exit", 31, 11), ("npc", 4, 7)]
+def variant(rows, changes):
+    """a copy of a map with some tiles changed: {(x, y): "TILES"}"""
+    g = [list(l) for l in rows.strip("\n").split("\n")]
+    for (x, y), s in changes.items():
+        for i, c in enumerate(s):
+            g[y][x + i] = c
+    return "\n".join("".join(l) for l in g)
 
-r = room("capo_lungomare", "CAPO", "FIELD", 0, 44, 16, "IL LUNGOMARE")
-r.hl(0, 0, 44, '#')
-r.put(0, 1, "TTbTTbTT.TT.TTbTT.TT.TbT.TT.TTbT.TTbT.TT.TT")
-r.hl(0, 7, 44, ',')
-r.hl(0, 8, 44, ',')
-r.hl(0, 12, 44, 's')
-r.hl(0, 13, 44, 's')
-r.hl(0, 14, 44, '~')
-r.hl(0, 15, 44, '~')
-for y in list(range(2, 7)) + list(range(9, 12)):
-    r.set(0, y, 'T')
-    r.set(43, y, 'T')
-r.vl(10, 1, 13, '_')
-r.vl(24, 1, 13, '_')
-r.vl(38, 1, 13, 'R')
-r.set(38, 7, 'r')
-r.set(38, 8, 'r')
-for (x, y) in [(4, 4), (6, 4), (15, 4), (17, 4), (29, 10), (34, 4)]:
+# =====================================================================================================================
+# PROLOGO: Unipa, 2026
+# =====================================================================================================================
+CORTILE = """
+####################################
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+HWHHWHHWHHWHHWHHDHHWHHWHHWHHWHHWHHWH
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+T....b...........,..........b.....T.
+..*..............,..........*.......
+......L....,,,,,,,,,,,.....L........
+...........,.........,..............
+...b.......,...h.....,.......b......
+...........,.........,..............
+..*........,,,,,,,,,,,.........*....
+.................,..................
+T....b...........,...........b....T.
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+####################################
+"""
+r = room("cortile26", "UNIPA", "UNIPA", "IL CORTILE DI UNIPA", CORTILE, era=2026, ab="")
+r.set(30, 5, 'N')
+r.e("@decor 18 7 macchina gone=10")
+r.e("@npc 7 9 studentessa stud1 alt=10:stud1b")
+r.e("@npc 27 11 studente stud2 alt=10:stud2b alt=35:stud2c")
+r.e("@npc 24 4 professore prof1 alt=10:prof1b")
+r.e("@npc 32 10 autista autista1 alt=12:autista2")
+r.e("@decor 33 12 bus")
+r.e("@sign 31 8 cartello_bus")
+r.e("@foe 6 11 g_c26a need=10 gone=42")
+r.e("@foe 28 7 g_c26b need=10 gone=42")
+r.e("@exit 16 2 1 1 corridoio26 1 7")
+r.e("@exit 35 7 1 4 paese26 1 7 need=10")
+r.entries = [(18, 9)]
+r.need = [("exit", 16, 2)]
+
+CORRIDOIO = """
+########################################
+#BBkBBk#BBkBBk#BBBB#BBkBBk#BBkBBk#BBBBB#
+#......#......#....#......#......#.....#
+#......#......#....#......#..b...#.....#
+#......#......#....#......#......#.....#
+###,######,######n######,######,#####,##
+,,,,,,,,,,r,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,r,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+.T........r.T...........T...........T...
+..........r..........b..................
+########################################
+"""
+r = room("corridoio26", "UNIPA", "UNIPA", "I CORRIDOI DI UNIPA", CORRIDOIO, era=2026, ab="blow")
+for (x, y) in [(10, 2), (22, 2), (3, 3)]:
     r.set(x, y, '?')
-r.put(2, 10, "b......*")
-r.put(13, 10, "*...b.....*")
-r.put(30, 2, "b.b")
-r.put(32, 11, "b*")
-r.put(26, 3, "*")
-r.set(20, 10, 'P')
-r.e("@chest 31 2 ability:0")
-r.e("@sign 7 6 cartello_salto")
-r.e("@foe 15 9 g_cap1")
-r.e("@foe 20 4 g_cap2")
-r.e("@foe 28 9 g_cap3")
-r.e("@foe 34 6 g_cap1")
-r.e("@event 5 7 2 2 ev_ruscello once=101")
-r.e("@event 35 7 2 2 ev_massi once=105")
-r.e("@exit 0 7 1 2 capo_piazza 30 11")
-r.e("@exit 43 7 1 2 capo_molo 1 7")
-r.entries = [(1, 7), (42, 7)]
-r.need = [("exit", 43, 7), ("chest", 31, 2)]
-r.abilities = {"hammer"}
+r.e("@blk 22 2 sticker")
+r.e("@chest 4 8 ability:0")
+r.e("@chest 16 3 crystal")
+r.e("@chest 36 3 item:3:2")
+r.e("@npc 29 3 francesco francesco26 alt=61:francesco26b")
+r.e("@npc 35 8 bidello bidello1 alt=35:bidello2 alt=71:bidello3")
+r.e("@npc 4 2 studente stud3")
+r.e("@foe 20 8 g_c26c need=10 gone=42")
+r.e("@foe 30 7 g_c26a need=10 gone=42")
+r.e("@exit 0 6 1 2 cortile26 16 3")
+r.e("@exit 39 6 1 2 lab26 1 6")
+r.need = [("exit", 39, 6), ("chest", 4, 8)]
 
-r = room("capo_molo", "CAPO", "FIELD", 0, 34, 16, "IL MOLO")
-r.hl(0, 0, 34, '#')
-r.rect(13, 1, 21, 15, '~')
-r.put(0, 1, "TTbTT.TTbT.TT")
-r.rect(0, 2, 13, 12, '.')
-r.hl(0, 7, 13, ',')
-r.hl(0, 8, 13, ',')
-r.rect(10, 2, 3, 12, 's')
-r.hl(0, 14, 13, 's')
-r.hl(0, 15, 13, '~')
-r.hl(13, 7, 15, '=')
-r.hl(13, 8, 15, '=')
-r.rect(28, 4, 6, 8, ',')
-r.vl(0, 2, 5, 'T')
-r.vl(0, 9, 5, 'T')
-r.set(4, 4, '?')
+LAB = """
+##############################
+#BBkk#kkBB##########BBkk#kkBB#
+#............................#
+#............................#
+#..........,,,,,,,...........#
+#..........,.....,...........#
+,,,,,,,,,,,,.....,,,,,,,,,,,.#
+,,,,,,,,,,,,.....,...........#
+#..........,,,,,,,...........#
+#..b.....................b...#
+#.......k...k.......k...k....#
+##############################
+"""
+r = room("lab26", "UNIPA", "UNIPA", "IL LABORATORIO DI GARBO", LAB, era=2026, ab="hammer")
+r.set(26, 3, 'N')
+r.e("@decor 14 2 macchina")
+r.e("@npc 19 4 garbo garbo1 alt=12:garbo2 alt=15:garbo3 alt=35:garbo4 alt=42:garbo5 alt=68:garbo6 gone=34")
+r.e("@npc 19 4 garbo_svanito garbo_svanito need=34 gone=42")
+r.e("@npc 19 4 garbo garbo5 need=42")
+r.e("@shop 3 3 distributore distributore1 unipa")
+r.e("@event 12 4 5 4 lab_phon once=12 need=14")
+r.e("@event 12 4 5 4 lab_fading once=35 need=34")
+r.e("@exit 14 6 1 1 faro12 12 5 time need=10")
+r.e("@decor 22 9 varco_celeste need=35 gone=42")
+r.e("@exit 22 8 1 1 nave_hangar 2 7 time need=35 gone=42")
+r.e("@decor 6 9 varco_segreto need=68")
+r.e("@exit 6 8 1 1 segreto 5 7 time need=68")
+r.e("@exit 0 6 1 2 corridoio26 38 6")
+r.need = [("exit", 0, 6), ("npc", 19, 4)]
+
+# =====================================================================================================================
+# CAPITOLO 1: Capo d'Orlando, 2012 (e 2026)
+# =====================================================================================================================
+FARO = """
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~ssssssssssssss~~~~~~~~~~~~~
+~~~ss..R.......*..ss~~~~~~~~~~~~
+~~ss.............b.ss~~~~~~~~~~~
+~~s....*....,.......ss~~~~~~~~~~
+~~s.........,........s~~~~~~~~~~
+~~s..b......,....*...ss~~~~~~~~~
+~~ss........,,,,,,....ss~~~~~~~~
+~~~s.R..*.........,....sss~~~~~~
+~~~ss....b........,,,,...sss~~~~
+~~~~ss...............,.....ssss~
+~~~~~sss.....R.......,,,,,,,,,,,
+~~~~~~~ssss..........b.....sssss
+~~~~~~~~~~sssssssssssssssss~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""
+r = room("faro12", "CAPO", "BEACH", "IL FARO DI CAPO", FARO, era=2012, ab="hammer")
+r.e("@decor 6 4 faro")
+r.e("@decor 12 2 varco")
+r.e("@event 10 4 5 4 faro_arrivo once=11")
+r.e("@exit 12 3 1 1 faro26 12 5 time need=13")
+r.e("@exit 31 11 1 1 spiaggia12 1 7")
+r.e("@foe 16 9 g_f12 need=13 gone=27")
+r.entries = [(12, 5)]
+r.need = [("exit", 31, 11)]
+
+FARO26 = variant(FARO, {(5, 9): "i", (4, 8): "ii", (8, 2): "ii"})
+r = room("faro26", "CAPO", "FROST", "IL FARO DI CAPO", FARO26, era=2026, tint="snow", ab="hammer kids")
+r.e("@decor 6 4 faro_spento")
+r.e("@decor 12 2 varco")
+r.e("@chest 5 8 coins:40")
+r.e("@npc 18 5 guardiano faro26")
+r.e("@exit 12 3 1 1 faro12 12 5 time")
+r.e("@exit 31 11 1 1 paese26 19 1")
+r.e("@foe 15 9 g_f26")
+r.need = [("exit", 31, 11), ("exit", 12, 3)]
+
+SPIAGGIA = """
+TTbTTbTTTbTTbTTTbTTbTTTbTTbT############
+...*.........b..........*...#..........#
+........,,,,,,,,,,,,,,,.....#..........#
+,,,,,,,,,..............,,,,,u..........#
+...b...................b....############
+.................................#......
+..*......................,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....#......
+...........P.....................#..b...
+sssssssssssssssssssssssssssssssss#ssssss
+sssssssssssssssssssssssssssssssss#ssssss
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""
+r = room("spiaggia12", "CAPO", "BEACH", "LA SPIAGGIA DI CAPO", SPIAGGIA, era=2012, ab="hammer kids")
+r.e("@lever 33 2 100")
+r.e("@gate 33 6 100")
+r.e("@chest 37 1 sticker")
+r.e("@event 13 4 5 5 spiaggia_piccoli once=13")
+r.e("@npc 20 1 bimba bimba12")
+r.e("@foe 24 7 g_s12 need=13")
+r.e("@foe 9 2 g_s12b need=13")
+r.e("@exit 0 7 1 1 faro12 30 11")
+r.e("@exit 39 5 1 4 lido12 1 6")
+r.need = [("exit", 39, 5), ("chest", 37, 1)]
+
+LIDO = """
+^^^^^^^^^^^^TbTTbTTbTTbTTbTTTbT.,,.T
+HWHHDHHWHHWHT.................b.,,.T
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.T
+...*.......,.......*.........b....bT
+...........,........................
+.b.........,.......,,,,,,,..........
+,,,,,,,,,,,,,,,,,,,,,....,..........
+,,,,,,,,,,,,,,,,,,,,,....,..........
+....P......,.......,,,,,,,......P...
+sssssssssssssssssssssssssssssssssss.
+sssssssssssssssssssssssssssssssssss.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"""
+r = room("lido12", "CAPO", "BEACH", "IL LIDO DI NONNA PINA", LIDO, era=2012, ab="hammer kids")
+r.set(27, 4, 'N')
+r.set(15, 4, '?')
+r.e("@shop 6 3 nonna nonna12 lido alt=62:nonna12b")
+r.e("@npc 14 6 piccolo_francesco pfra1 alt=60:pfra2 alt=59:pfra3 alt=61:pfra4")
+r.e("@npc 30 7 bimbo bimbo12")
+r.e("@decor 9 9 ombrellone")
+r.e("@decor 17 9 ombrellone")
+r.e("@decor 25 9 ombrellone")
+r.e("@foe 22 4 g_s12 need=13 gone=15")
+r.e("@exit 0 6 1 2 spiaggia12 38 6")
+r.e("@exit 32 0 2 1 paese12 14 14")
+r.need = [("exit", 32, 0), ("npc", 6, 3)]
+
+PAESE = """
+TT....b.....,,,,,,,,,,,,,,......b...TT
+......*.....,............,.....*......
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ss*......b.........*.........b.....TTT
+^^^^^^^......,,,,,,,,,,,......^^^^^TTT
+HWHDHWH......,........,......HWHHDTTTT
+,,,,,,,,,,,,,,...h....,,,,,,,,,,,nn,,,
+,,,,,,,,,,,,,,........,,,,,,,,,,,nn,,,
+^^^^^^^......,........,......^^^^^TTTT
+HWHDHWH......,,,,,,,,,,......HWHHDTTTT
+......*................L...........TTT
+..b.........,,,,,,.......b.........TTT
+TT..........,,,,,,..................TT
+............,,,,,,..................TT
+TTTTTTTTTTTT,,,,,,TTTTTTTTTTTTTTTTTTTT
+"""
+r = room("paese12", "CAPO", "BEACH", "IL PAESE (CAPO D'ORLANDO)", PAESE, era=2012, ab="hammer kids blow")
 r.set(8, 11, '?')
-r.set(3, 11, 'b')
-r.set(31, 5, 'P')
-r.set(31, 10, 'P')
-r.set(2, 3, 'h')
-r.e("@npc 11 5 turi turi1 alt=11:turi2")
-r.e("@foe 6 5 g_molo")
-r.e("@foe 7 11 g_gull")
-r.e("@decor 31 8 boar gone=12")
-r.e("@event 24 7 2 2 ev_boar once=102")
-r.e("@exit 0 7 1 2 capo_lungomare 42 7")
-r.entries = [(1, 7)]
-r.need = [("event", 24, 7)]
-r.abilities = {"hammer"}
+r.e("@blk 8 11 sticker")
+r.e("@npc 6 12 gelso gelso12 alt=62:gelso12b alt=63:gelso12c")
+r.e("@decor 19 4 alberello need=14")
+r.e("@event 12 12 6 3 paese_seme once=14")
+r.e("@npc 24 8 pescatore pesc12 alt=15:pesc12b")
+r.e("@npc 10 7 contadino cont12 alt=15:cont12b")
+r.e("@npc 30 12 bimba bimba12b")
+r.e("@sign 2 8 cartello_nebrodi")
+r.e("@sign 31 9 cartello_molo")
+r.e("@foe 27 12 g_p12 need=13 gone=15")
+r.e("@exit 12 15 6 1 lido12 32 1")
+r.e("@exit 37 7 1 2 molo12 1 2")
+r.e("@exit 0 7 1 2 bosco_ingresso12 20 16 need=15")
+r.entries = [(14, 14)]
+r.need = [("exit", 12, 15), ("npc", 6, 12)]
+
+PAESE26 = variant(PAESE, {(12, 15): "TTTTTT", (33, 7): "TT", (33, 8): "TT", (36, 7): "TT", (36, 8): "TT", (5, 4): "i.i",
+                          (22, 12): "i", (23, 13): "i"})
+r = room("paese26", "CAPO", "FROST", "IL PAESE (CAPO D'ORLANDO)", PAESE26, era=2026, tint="snow", ab="hammer kids blow")
+r.swap(14, 18, 2, "==/==")
+r.swap("!14", 18, 2, "~~/~~")
+r.e("@decor 17 4 carrubo need=14")
+r.e("@npc 6 12 ceppo ceppo26")
+r.e("@npc 20 11 nonna_vecchia nonna26 alt=62:nonna26b alt=63:nonna26c alt=64:nonna26d")
+r.e("@npc 24 8 pescatore pesc26")
+r.e("@npc 10 7 contadino cont26")
+r.e("@npc 3 9 autista autista26")
+r.e("@chest 6 4 crystal")
+r.e("@event 17 1 5 1 paese26_albero once=17 need=14")
+r.e("@foe 28 12 g_p26")
+r.e("@foe 15 0 g_p26 need=14")
+r.e("@exit 12 0 14 1 faro26 30 11")
+r.e("@exit 0 7 1 2 cortile26 34 9")
+r.need = [("exit", 0, 7)]
+
+MOLO = """
+^^^^^^^^^^^^TTbTTbTTbTTbTTbTTbTTbTTTTTTT
+HWHHDHHWHHWH..*.....b........*....b..TTT
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..TTT
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..TT
+....P....ii......P..........i.....P...TT
+ssssssssssssssssssssssssss===sssssssssss
+~~~~~~~~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~=========~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~=========~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~==sss~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~sss.ss~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ss...s~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~sssss~~~
+"""
+r = room("molo12", "CAPO", "BEACH", "IL MOLO", MOLO, era=2012, ab="hammer kids blow")
+r.set(20, 3, '!')
+r.e("@blk 20 3 crystal")
+r.e("@decor 35 12 astronave")
+r.e("@npc 9 3 pescatore_ghiacciato pescg gone=15")
+r.e("@npc 9 3 pescatore pescm need=15")
+r.e("@npc 28 3 marinaio mar12 alt=15:mar12b")
+r.e("@chest 3 4 item:1:2")
+r.e("@foe 14 3 g_m12a")
+r.e("@foe 30 9 g_m12b gone=15")
+r.e("@event 31 10 5 3 molo_boss once=15")
+r.e("@exit 0 2 1 2 paese12 36 7")
+r.need = [("event", 31, 10), ("npc", 28, 3)]
 
 # =====================================================================================================================
-# CAPITOLO 1: Paceco
+# CAPITOLO 2: il Bosco Sonnolento (Nebrodi, 2012) e dentro Andrea
 # =====================================================================================================================
-r = room("paceco_strada", "SALINE", "FIELD", 1, 46, 16, "LA STRADA PER PACECO")
-r.hl(0, 0, 46, '#')
-r.put(0, 1, "TbTTb.TT.bTT.TbT.TTb.TT.bTT.TbT.TTb.TT.bTT.TbT")
-r.hl(0, 7, 46, ',')
-r.hl(0, 8, 46, ',')
-r.hl(0, 13, 46, '~')
-r.hl(0, 14, 46, '~')
-r.hl(0, 15, 46, '#')
-for y in list(range(2, 7)) + list(range(9, 13)):
-    r.set(0, y, 'b')
-    r.set(45, y, 'b')
-r.set(5, 4, 'w')
-r.set(41, 4, 'w')
-r.put(2, 10, "b...*....b")
-# Paolo's fenced corner with the high block
-r.hl(16, 2, 5, 'F')
-r.hl(16, 5, 5, 'F')
-r.vl(16, 2, 4, 'F')
-r.vl(20, 2, 4, 'F')
-r.set(18, 3, '!')
-# the wide canal
-r.vl(23, 1, 12, '_')
-r.vl(24, 1, 12, '_')
-for (x, y) in [(7, 10), (33, 4), (35, 4), (40, 11)]:
-    r.set(x, y, '?')
-r.put(28, 10, "b..*..b")
-r.e("@blk 18 3 gear:7")
-r.e("@npc 13 5 paolo paolo1 alt=20:paolo2")
-r.e("@sign 21 7 cartello_canale")
-r.e("@foe 9 4 g_pac1")
-r.e("@foe 30 9 g_pac2")
-r.e("@foe 36 5 g_pac3")
-r.e("@foe 41 10 g_pac1")
-r.e("@event 2 7 2 2 ev_paceco once=103")
-r.e("@exit 45 7 1 2 paceco_borgo 1 7")
-r.entries = [(2, 8), (44, 7)]
-r.need = [("exit", 45, 7), ("npc", 13, 5), ("block", 18, 3)]
-r.abilities = {"hammer", "super"}
+r = room("bosco_ingresso12", "BOSCO", "HILL", "IL BOSCO SONNOLENTO", (42, 18, '.'), era=2012, tint="dream", ab="hammer kids blow")
+r.box(0, 0, 42, 18, 'T')
+r.hl(19, 0, 4, ',')
+r.hl(19, 1, 4, ',')
+r.hl(1, 2, 40, 'T')
+r.hl(19, 2, 4, 'F')
+r.vl(20, 3, 15, ',')
+r.vl(21, 3, 15, ',')
+r.hl(19, 17, 4, ',')
+r.hl(1, 10, 40, '_')
+r.hl(6, 5, 26, ',')
+r.vl(6, 5, 9, ',')
+r.hl(6, 13, 30, ',')
+# the little ones' corner: through the tunnel
+r.box(32, 4, 10, 6, 'T')
+r.set(32, 6, 'u')
+r.scatter('b', [(3, 4), (10, 7), (15, 12), (26, 8), (28, 15), (3, 15), (12, 3), (36, 13), (39, 15), (24, 4)])
+r.scatter('*', [(4, 8), (13, 15), (25, 12), (30, 3), (9, 16), (37, 11)])
+r.scatter('R', [(16, 3), (17, 7), (2, 12)])
+r.scatter('?', [(11, 4), (29, 12)])
+r.set(37, 15, 'N')
+r.e("@chest 3 6 ability:1")
+r.e("@chest 38 5 sticker")
+r.e("@event 35 7 2 2 bosco_pallone once=66 need=65")
+r.e("@npc 9 14 contadino_dorme dorme1")
+r.e("@npc 30 14 contadina_dorme dorme2")
+r.e("@npc 24 15 contadino papa_paolo alt=27:papa_paolo2")
+r.e("@shop 26 4 venditore venditore_bosco bosco")
+r.e("@event 19 14 4 3 bosco_arrivo once=20")
+r.e("@foe 14 7 g_b1")
+r.e("@foe 27 12 g_b2")
+r.e("@foe 9 3 g_b3")
+r.e("@foe 33 15 g_b1")
+r.e("@exit 19 17 4 1 paese12 1 7")
+r.e("@exit 19 0 4 1 bosco_cuore12 16 14")
+r.need = [("exit", 19, 0), ("chest", 3, 6), ("chest", 38, 5)]
+r.entries = [(20, 16)]
 
-r = room("paceco_borgo", "SALINE", "TOWN", 1, 34, 16, "IL BORGO DI PACECO")
-r.hl(0, 0, 34, '#')
-r.hl(0, 1, 34, '^')
-r.put(0, 2, "HWHDHWHHWHDHWHHWHDHWHHWHDHWHHWHDH")
-r.hl(0, 3, 34, ',')
+r = room("bosco_cuore12", "BOSCO", "DREAM", "IL CUORE DEL BOSCO", (34, 16, '.'), era=2012, tint="dream", ab="hammer kids blow super")
+r.box(0, 0, 34, 16, 'T')
+r.hl(16, 15, 2, ',')
+r.hl(16, 0, 2, ',')
+r.vl(16, 9, 6, ',')
+r.vl(17, 9, 6, ',')
+r.vl(16, 1, 3, ',')
+r.vl(17, 1, 3, ',')
+r.scatter('T', [(5, 4), (8, 9), (27, 5), (25, 11), (4, 12), (29, 13), (11, 3)])
+r.scatter('b', [(3, 7), (30, 8), (12, 13), (22, 13), (7, 2), (26, 2)])
+r.scatter('*', [(14, 5), (20, 5), (13, 9), (21, 9), (10, 6), (23, 7)])
+r.rect(2, 13, 4, 2, '~')
+r.e("@decor 17 4 bozzolo need=20 gone=27")
+r.e("@npc 17 5 piccolo_paolo ppaolo1 alt=65:ppaolo2 alt=66:ppaolo3 alt=67:ppaolo4 need=27")
+r.e("@event 13 6 9 3 bosco_boss once=21")
+r.e("@exit 16 15 2 1 bosco_ingresso12 20 1")
+r.e("@exit 16 0 2 1 etna_pendici12 19 16 need=27")
+r.need = [("event", 13, 6)]
+r.entries = [(16, 14)]
+
+# --------------------------------------------------------------------------------------------- inside Andrea
+r = room("corpo_polmoni", "CORPO", "BODY", "I POLMONI DI ANDREA", (36, 14, '.'), tint="body", body=True, ab="hammer kids blow super")
+r.box(0, 0, 36, 14, '#')
+r.rect(1, 1, 34, 1, '#')
+r.hl(1, 7, 34, ',')
+r.scatter('T', [(4, 3), (8, 4), (12, 3), (20, 4), (26, 3), (30, 5), (6, 10), (15, 11), (23, 10), (31, 11)])
+r.scatter('b', [(10, 9), (18, 2), (28, 9), (33, 3)])
+r.vl(13, 2, 5, '#')
+r.vl(13, 8, 5, '#')
+r.set(13, 7, 'r')
+r.vl(24, 2, 11, '_')
+r.scatter('?', [(9, 3), (29, 4)])
+r.e("@chest 33 11 item:4:1")
+r.e("@foe 18 9 g_c1")
+r.e("@foe 29 6 g_c2")
+r.e("@npc 3 4 globulo globulo1")
+r.e("@exit 35 6 1 3 corpo_cervello 1 7")
+r.entries = [(3, 7)]
+r.need = [("exit", 35, 6)]
+
+r = room("corpo_cervello", "CORPO", "BODY", "IL CERVELLO DI ANDREA", (34, 15, '.'), tint="body", body=True, ab="hammer kids blow super")
+r.box(0, 0, 34, 15, '#')
 r.hl(0, 7, 34, ',')
-r.hl(0, 8, 34, ',')
-r.vl(16, 3, 11, ',')
-r.vl(17, 3, 11, ',')
-r.hl(0, 13, 34, ',')
-r.hl(0, 14, 34, ',')
-r.hl(0, 15, 34, '#')
-r.put(7, 4, "S.S")
-r.set(13, 5, 'h')
-r.set(22, 5, 'N')
-r.put(2, 10, "b.*.b")
-r.put(25, 10, "*.b.*")
-r.put(1, 5, "L")
-r.put(31, 5, "L")
-for y in [4, 5, 6, 9, 10, 11, 12]:
-    r.set(0, y, 'b')
-    r.set(33, y, 'b')
-r.e("@shop 8 5 francesco francesco1 paceco")
-r.e("@npc 24 10 contadino contadino1 alt=26:contadino2")
-r.e("@npc 11 11 bimba bimba1")
-r.e("@npc 28 5 studente studente1")
-r.e("@decor 21 14 bus need=26")
-r.e("@event 16 12 8 3 ev_bus_naso need=26")
-r.e("@exit 0 7 1 2 paceco_strada 44 7")
-r.e("@exit 33 7 1 2 saline 1 8")
-r.entries = [(1, 7), (32, 7)]
-r.need = [("exit", 33, 7), ("shop", 8, 5)]
-r.abilities = {"hammer", "super"}
+r.vl(16, 1, 13, ',')
+r.vl(17, 1, 13, ',')
+# three rooms of nerves, one after the other
+r.box(2, 1, 10, 5, '#')
+r.set(6, 5, ',')
+r.box(22, 1, 10, 5, '#')
+r.set(26, 5, ',')
+r.box(2, 9, 10, 5, '#')
+r.set(6, 9, ',')
+r.scatter('T', [(14, 3), (19, 3), (14, 11), (20, 11), (25, 10), (29, 12)])
+r.e("@lever 4 3 101")
+r.e("@gate 26 5 101")
+r.e("@lever 28 3 102")
+r.e("@gate 6 9 102")
+r.e("@lever 8 11 103")
+r.e("@decor 17 1 guida")
+r.e("@event 15 2 4 2 cervello_cammina once=3 need=103")
+r.e("@npc 22 8 neurone guida_npc need=3")
+r.e("@exit 0 6 1 3 corpo_polmoni 34 7")
+r.e("@exit 33 6 1 3 corpo_braccio 1 6 need=23")
+r.e("@exit 16 14 2 1 corpo_stomaco 18 1 need=25")
+r.entries = [(1, 7), (16, 10)]
+r.need = [("event", 15, 2)]
 
-r = room("saline", "SALINE", "DUNGEON", 1, 50, 18, "LE SALINE")
-r.hl(0, 0, 50, '#')
-r.hl(0, 17, 50, '#')
-r.vl(0, 1, 16, '#')
-r.vl(49, 1, 16, '#')
-r.hl(1, 8, 48, ',')
-r.hl(1, 9, 48, ',')
-# section A: salt piles to break, the first lever
-r.rect(7, 1, 1, 16, '~')
-r.set(7, 8, 'r')
-r.set(7, 9, 'r')
-for y in [3, 5, 12, 14]:
-    r.put(2, y, "r.r")
-r.set(4, 13, '?')
-r.vl(15, 1, 16, '~')
-# section B: canals to jump
-for x in [18, 22, 26]:
-    r.vl(x, 1, 16, '_')
-r.hl(16, 4, 14, '_')
-r.hl(16, 13, 14, '_')
-r.set(20, 2, '?')
-r.set(24, 15, '?')
-r.vl(31, 1, 16, '~')
-# section C: a wide canal, a fenced corner with the third lever
-r.vl(35, 1, 16, '_')
-r.vl(36, 1, 16, '_')
-r.hl(39, 2, 5, 'F')
-r.hl(39, 6, 5, 'F')
-r.vl(39, 2, 5, 'F')
-r.vl(43, 2, 5, 'F')
-r.vl(45, 1, 16, '~')
-r.rect(46, 1, 3, 16, ',')
-r.set(38, 12, 'N')
-r.set(41, 14, '?')
-r.set(44, 13, 'h')
-r.e("@lever 11 3 23")
-r.e("@gate 15 8 23")
-r.e("@gate 15 9 23")
-r.e("@lever 28 15 24")
-r.e("@gate 31 8 24")
-r.e("@gate 31 9 24")
-r.e("@lever 41 4 25")
-r.e("@gate 45 8 25")
-r.e("@gate 45 9 25")
-r.e("@chest 28 2 item:1:2")
-r.e("@foe 11 12 g_sal1")
-r.e("@foe 20 10 g_sal2")
-r.e("@foe 28 6 g_sal3")
-r.e("@foe 40 11 g_sal2")
-r.e("@event 9 8 2 2 ev_saline once=106")
-r.e("@decor 48 9 scarab gone=26")
-r.e("@event 46 8 1 2 ev_scarab once=104")
-r.e("@exit 0 8 1 2 paceco_borgo 32 7")
+r = room("corpo_braccio", "CORPO", "BODY", "IL BRACCIO DI ANDREA", (40, 12, '.'), tint="body", body=True, ab="hammer kids blow super")
+r.box(0, 0, 40, 12, '#')
+for y in (2, 4, 8, 10):  # the fibres of the muscle
+    r.hl(1, y, 38, 'T')
+r.hl(1, 6, 38, ',')
+r.scatter('.', [(8, 2), (8, 4), (8, 8), (8, 10), (30, 2), (30, 4), (30, 8), (30, 10)])
+r.vl(14, 1, 10, '#')
+r.set(14, 6, 'r')
+r.set(20, 4, '.')
+r.vl(26, 1, 10, '#')
+r.set(26, 9, 'u')
+r.box(27, 7, 6, 4, '#')
+r.set(30, 7, 'u')
+r.set(26, 9, '#')
+r.set(26, 3, 'u')
+r.e("@lever 29 9 105")
+r.e("@gate 26 6 105")
+r.e("@lever 37 6 104")
+r.e("@event 35 5 3 3 braccio_pugno once=4 need=104")
+r.e("@foe 20 6 g_c3")
+r.e("@foe 33 3 g_c2")
+r.e("@chest 3 9 item:5:2")
+r.e("@exit 0 5 1 3 corpo_cervello 32 7")
+r.entries = [(1, 6)]
+r.need = [("event", 35, 5)]
+
+r = room("corpo_stomaco", "CORPO", "BODY", "LO STOMACO DI ANDREA", (38, 16, '.'), tint="body", body=True, ab="hammer kids blow super")
+r.box(0, 0, 38, 16, '#')
+r.rect(4, 6, 30, 7, '~')
+for x in range(3, 35):  # stepping stones in the acid: one jump each
+    r.set(x, 9, '.' if x % 2 == 1 else '_')
+r.rect(15, 8, 8, 3, '.')
+r.vl(18, 1, 5, ',')
+r.vl(19, 1, 5, ',')
+r.hl(1, 3, 36, ',')
+r.vl(2, 3, 11, ',')
+r.vl(35, 3, 11, ',')
+r.hl(2, 13, 34, ',')
+r.vl(18, 13, 1, ',')
+r.scatter('b', [(8, 2), (28, 2), (6, 14), (31, 14)])
+r.e("@decor 19 9 totem")
+r.e("@event 16 8 7 3 stomaco_boss once=26")
+r.e("@foe 10 14 g_c3")
+r.e("@foe 27 3 g_c1")
+r.e("@chest 36 14 item:1:2")
+r.e("@exit 18 0 2 1 corpo_cervello 16 13")
+r.entries = [(18, 1)]
+r.need = [("event", 16, 8)]
+
+# --------------------------------------------------------------------------------------------- Andrea Gigante
+r = room("gigante_bosco", "BOSCO", "GIANTW", "I NEBRODI", (48, 22, '.'), era=2012, giant=True, inside="corpo_cervello,16,10", ab="giant punch fire")
+r.box(0, 0, 48, 22, 'T')
+r.hl(1, 10, 46, ',')
+r.hl(1, 11, 46, ',')
+# toy houses and toy trees: Andrea is as big as a house
+for (x, y) in [(4, 3), (10, 15), (27, 4), (30, 16)]:
+    r.put(x, y, "^^^")
+    r.put(x, y + 1, "HDH")
+r.scatter('T', [(9, 4), (13, 6), (5, 17), (15, 18), (24, 7), (36, 4), (40, 17), (25, 18), (34, 15), (43, 5)])
+r.scatter('b', [(7, 7), (17, 15), (22, 3), (38, 7), (44, 14)])
+# the boulders (fist), then the ice of the Trivella (fire)
+r.vl(20, 1, 20, 'R')
+r.vl(21, 1, 20, 'R')
+r.vl(34, 1, 20, 'i')
+r.vl(35, 1, 20, 'i')
+r.e("@chest 27 13 crystal")
+r.e("@decor 42 10 trivella")
+r.e("@event 16 8 3 6 gigante_braccia once=23")
+r.e("@event 30 8 3 6 gigante_ghiaccio once=25 need=4")
+r.e("@event 38 8 3 6 gigante_trivella once=27 need=5")
+r.entries = [(6, 11)]
+r.need = [("event", 16, 8)]
+
+# =====================================================================================================================
+# CAPITOLO 3: il Monte Fumoso (Etna, 2012 e 2026)
+# =====================================================================================================================
+def etna(r, frozen):
+    r.box(0, 0, 40, 18, '#')
+    r.rect(1, 6, 38, 2, 's' if frozen else '~')  # the river of lava (in 2026: frozen)
+    r.vl(19, 8, 10, ',')
+    r.vl(20, 8, 10, ',')
+    r.hl(6, 12, 30, ',')
+    r.vl(19, 1, 5, ',')
+    r.vl(20, 1, 5, ',')
+    r.scatter('R', [(4, 3), (9, 10), (14, 15), (27, 9), (31, 15), (36, 3), (11, 2)])
+    r.scatter('r', [(6, 14), (26, 14)])
+    r.scatter('b', [(3, 9), (24, 3), (35, 10), (8, 16)])
+    r.scatter('_', [(12, 9), (13, 9), (28, 11), (28, 13)])
+
+
+r = room("etna_pendici12", "ETNA", "MOUNT", "LE PENDICI DELL'ETNA", (40, 18, '.'), era=2012, ab="hammer kids blow super")
+etna(r, False)
+r.set(16, 15, '?')
+r.e("@decor 33 11 varco")
+r.e("@exit 33 12 1 1 etna_pendici26 33 13 time")
+r.e("@event 18 14 4 3 etna_arrivo once=30")
+r.e("@npc 8 13 vulcanologo vulc12")
+r.e("@foe 12 11 g_e1")
+r.e("@foe 27 15 g_e2")
+r.e("@foe 24 9 g_e1")
+r.e("@exit 19 17 2 1 bosco_cuore12 16 1")
+r.entries = [(19, 16)]
+r.need = [("exit", 33, 12)]
+
+r = room("etna_pendici26", "ETNA", "FROST", "LE PENDICI DELL'ETNA", (40, 18, '.'), era=2026, tint="snow", ab="hammer kids blow super")
+etna(r, True)
+r.hl(1, 5, 38, 'i')
+r.scatter('#', [(5, 5), (12, 5), (27, 5), (33, 5)])
+r.box(30, 1, 9, 4, '#')
+r.set(30, 3, 'u')
+r.e("@chest 36 2 sticker")
+r.e("@decor 33 11 varco")
+r.e("@decor 20 2 varco")
+r.e("@exit 33 12 1 1 etna_pendici12 33 13 time")
+r.e("@exit 20 3 1 1 etna_cratere12 18 14 time")
+r.e("@npc 8 13 vulcanologo_vecchio vulc26")
+r.e("@foe 12 11 g_e26a")
+r.e("@foe 26 3 g_e26b")
+r.e("@foe 9 15 g_e26a")
+r.entries = [(33, 13)]
+r.need = [("exit", 20, 3), ("chest", 36, 2)]
+
+r = room("etna_cratere12", "ETNA", "MOUNT", "IL CRATERE", (36, 16, '.'), era=2012, ab="hammer kids blow super")
+r.box(0, 0, 36, 16, '#')
+r.rect(10, 2, 16, 4, '~')
+r.rect(12, 1, 12, 1, '~')
+r.hl(2, 8, 32, ',')
+r.vl(18, 8, 7, ',')
+r.scatter('R', [(3, 3), (31, 3), (6, 12), (29, 12), (4, 6)])
+r.scatter('b', [(8, 10), (27, 10)])
+r.set(32, 12, 'N')
+r.e("@decor 30 13 varco")
+r.e("@exit 30 14 1 1 etna_pendici26 20 4 time")
+r.e("@event 14 7 9 3 cratere_boss once=32")
+r.entries = [(18, 14)]
+r.need = [("event", 14, 7), ("exit", 30, 14)]
+
+r = room("gigante_etna", "ETNA", "GIANTW", "IL CRATERE", (40, 18, '.'), era=2012, giant=True, ab="giant punch fire")
+r.box(0, 0, 40, 18, '#')
+r.hl(1, 8, 38, ',')
+r.hl(1, 9, 38, ',')
+r.rect(14, 1, 3, 16, 'R')
+r.rect(24, 1, 3, 16, 'i')
+r.scatter('b', [(5, 3), (8, 14), (20, 4), (19, 13), (31, 3), (33, 14)])
+r.rect(30, 2, 6, 3, '~')
+r.e("@decor 35 9 golem")
+r.e("@event 31 7 3 4 gigante_golem once=33")
+r.entries = [(4, 9)]
+r.need = [("event", 31, 7)]
+
+# =====================================================================================================================
+# CAPITOLO 4: la Nave Madre dei Brumanti
+# =====================================================================================================================
+r = room("nave_hangar", "NAVE", "ALIEN", "LA NAVE MADRE: L'HANGAR", (42, 16, '.'), ab="hammer blow super")
+r.box(0, 0, 42, 16, '#')
+r.hl(1, 7, 40, ',')
+r.hl(1, 8, 40, ',')
+r.rect(6, 2, 6, 3, '~')
+r.rect(28, 11, 8, 3, '~')
+r.scatter('T', [(4, 11), (15, 3), (22, 12), (33, 3), (38, 11)])
+r.scatter('k', [(9, 12), (17, 12), (25, 3), (37, 4)])
+r.vl(14, 1, 14, 'i')
+r.vl(27, 1, 14, 'n')
+r.rect(17, 1, 9, 6, '_')
+r.rect(19, 2, 5, 3, '.')
+r.e("@chest 21 3 sticker")
+r.e("@chest 3 13 item:6:1")
+r.e("@foe 20 8 g_n1")
+r.e("@foe 33 7 g_n2")
+r.e("@foe 9 9 g_n1")
+r.e("@event 1 6 2 4 nave_arrivo once=36")
+r.e("@exit 41 7 1 2 nave_prigioni 1 8")
+r.e("@decor 1 11 varco_celeste")
+r.e("@exit 1 12 1 1 lab26 22 10 time")
+r.entries = [(2, 7)]
+r.need = [("exit", 41, 7)]
+
+r = room("nave_prigioni", "NAVE", "ALIEN", "LA NAVE MADRE: LE CELLE", (40, 16, '.'), ab="hammer kids blow super")
+r.box(0, 0, 40, 16, '#')
+r.hl(1, 8, 38, ',')
+r.hl(1, 9, 38, ',')
+# the cells: the little ones, the young Garbo, the people of Capo
+for x in (3, 13, 23):
+    r.box(x, 1, 9, 6, '#')
+r.e("@gate 7 6 101")
+r.e("@gate 17 6 102")
+r.e("@gate 27 6 103")
+r.e("@lever 9 10 101")
+# the vents: only the little ones get through
+r.box(31, 10, 8, 5, '#')
+r.set(31, 12, 'u')
+r.box(33, 1, 6, 5, '#')
+r.set(35, 5, 'u')
+r.e("@lever 36 3 102")
+r.e("@lever 36 12 103")
+r.e("@chest 34 12 crystal")
+r.e("@event 5 3 5 3 prigione_piccoli once=40")
+r.e("@event 15 2 5 4 prigione_garbo once=41")
+r.e("@npc 26 3 pescatore celle_pesc")
+r.e("@npc 29 4 bimba celle_bimba")
+r.e("@shop 25 4 brumante mercante nave")
+r.e("@foe 22 12 g_n2")
+r.e("@foe 12 12 g_n3")
+r.e("@exit 0 8 1 2 nave_hangar 40 7")
+r.e("@exit 39 8 1 2 nave_ponte 1 7 need=41")
 r.entries = [(1, 8)]
-r.need = [("event", 46, 8), ("chest", 28, 2)]
-r.abilities = {"hammer", "super"}
+r.need = [("event", 5, 3), ("event", 15, 2), ("exit", 39, 8)]
+
+r = room("nave_ponte", "NAVE", "ALIEN", "LA NAVE MADRE: IL PONTE", (34, 14, '.'), ab="hammer kids blow super")
+r.box(0, 0, 34, 14, '#')
+r.hl(1, 7, 32, ',')
+r.hl(10, 3, 14, 'c')
+r.rect(2, 1, 6, 3, '~')
+r.rect(26, 1, 6, 3, '~')
+r.scatter('k', [(4, 11), (12, 11), (21, 11), (29, 11)])
+r.scatter('T', [(9, 5), (24, 5)])
+r.set(3, 9, 'N')
+r.e("@decor 17 2 trono")
+r.e("@event 14 4 7 4 ponte_regina once=42")
+r.e("@exit 0 6 1 3 nave_prigioni 38 8")
+r.entries = [(1, 7)]
+r.need = [("event", 14, 4)]
 
 # =====================================================================================================================
-# CAPITOLO 2: Naso e l'Etna
+# FINALE: Unipa, 2012, conquistata
 # =====================================================================================================================
-r = room("naso_bosco", "BOSCO", "FIELD", 3, 44, 18, "IL BOSCO DI NASO")
-r.hl(0, 0, 44, '#')
-r.hl(0, 17, 44, '#')
-r.hl(0, 1, 44, 'T')
-r.hl(0, 16, 44, 'T')
-r.vl(0, 1, 16, 'T')
-r.vl(43, 1, 16, 'T')
-r.hl(1, 8, 42, ',')
-r.hl(1, 9, 42, ',')
-for x in range(3, 41, 3):
-    for y in [3, 5, 12, 14]:
-        if (x + y) % 2 == 0:
-            r.set(x, y, 'T')
-r.vl(14, 2, 14, '_')
-r.vl(21, 1, 16, 'T')
-r.set(21, 8, 'f')
-r.set(21, 9, 'f')
-r.vl(30, 1, 16, 'T')
-r.set(30, 8, 'f')
-r.set(30, 9, 'f')
-r.rect(32, 3, 4, 3, '.')
-r.put(32, 6, "f")
-r.set(9, 11, '?')
-r.set(17, 4, '?')
-r.set(25, 12, '?')
-r.set(38, 5, '?')
-r.e("@npc 7 6 andreas andreas1 alt=30:andreas2")
-r.e("@chest 34 3 item:6:1")
-r.e("@foe 17 11 g_bos1")
-r.e("@foe 25 5 g_bos2")
-r.e("@foe 34 12 g_bos3")
-r.e("@event 2 8 2 2 ev_naso once=107")
-r.e("@exit 43 8 1 2 etna_pendici 1 8")
-r.entries = [(2, 9)]
-r.need = [("exit", 43, 8), ("npc", 7, 6), ("chest", 34, 3)]
-r.abilities = {"hammer", "super", "water"}
+r = room("cortile12", "UNIPA", "DARK", "IL CORTILE DI UNIPA", CORTILE, era=2012, tint="dark", ab="hammer kids blow super")
+r.set(30, 5, 'N')
+r.scatter('i', [(9, 7), (26, 9)])
+r.scatter('n', [(3, 12), (32, 6)])
+r.e("@decor 18 7 cristallo_nero gone=52")
+r.e("@npc 7 9 studente_ghiacciato ghiaccio12")
+r.e("@npc 27 11 studentessa_ghiacciata ghiaccio12")
+r.e("@event 15 10 7 3 cortile12_arrivo once=50")
+r.e("@foe 6 11 g_u1")
+r.e("@foe 28 7 g_u2")
+r.e("@foe 12 4 g_u1")
+r.e("@exit 16 2 1 1 corridoio12 17 7 need=51")
+r.e("@decor 33 5 varco need=52")
+r.e("@exit 33 6 1 1 cortile26 18 9 time need=52")
+r.entries = [(18, 12)]
+r.need = [("exit", 16, 2)]
 
-r = room("etna_pendici", "ETNA", "FIELD", 3, 46, 18, "LE PENDICI DELL'ETNA")
-r.hl(0, 0, 46, '#')
-r.hl(0, 17, 46, '#')
-r.vl(0, 1, 16, '#')
-r.vl(45, 1, 16, '#')
+r = room("gigante_unipa", "UNIPA", "GIANTW", "UNIPA", (46, 18, '.'), era=2012, tint="dark", giant=True, ab="giant punch fire")
+r.box(0, 0, 46, 18, '#')
 r.hl(1, 8, 44, ',')
 r.hl(1, 9, 44, ',')
-r.rect(1, 1, 44, 2, '~')
-r.rect(1, 15, 44, 2, '~')
-r.vl(8, 3, 12, '_')
-r.vl(15, 3, 12, '_')
-r.vl(16, 3, 12, '_')
-r.vl(22, 3, 12, 'R')
-r.set(22, 8, 'f')
-r.set(22, 9, 'f')
-r.vl(28, 3, 12, '~')
-r.vl(34, 3, 12, '_')
-r.vl(35, 3, 12, '_')
-r.vl(39, 3, 12, '~')
-r.put(10, 4, "R.b")
-r.put(10, 13, "b.R")
-r.set(25, 4, 'N')
-r.set(24, 6, 'h')
-r.set(12, 11, '?')
-r.set(19, 4, '?')
-r.set(31, 12, '!')
-r.hl(23, 11, 5, 'F')
-r.hl(23, 14, 5, 'F')
-r.vl(23, 11, 4, 'F')
-r.vl(27, 11, 4, 'F')
-r.e("@chest 25 12 gear:3")
-r.e("@target 26 4 31")
-r.e("@gate 28 8 31")
-r.e("@gate 28 9 31")
-r.e("@target 41 12 32")
-r.e("@gate 39 8 32")
-r.e("@gate 39 9 32")
-r.e("@foe 11 6 g_etna1")
-r.e("@foe 19 11 g_etna2")
-r.e("@foe 32 5 g_etna3")
-r.e("@event 30 8 2 2 ev_polv2 once=108")
-r.e("@exit 0 8 1 2 naso_bosco 42 8")
-r.e("@exit 45 8 1 2 etna_cratere 1 8")
-r.entries = [(1, 8)]
-r.need = [("exit", 45, 8), ("chest", 25, 12), ("event", 30, 8)]
-r.abilities = {"hammer", "super", "water"}
+for (x, y) in [(3, 2), (9, 3), (3, 13), (11, 14), (24, 2), (24, 13)]:
+    r.put(x, y, "^^^^")
+    r.put(x, y + 1, "HWDH")
+r.rect(17, 1, 3, 16, 'R')
+r.rect(30, 1, 3, 16, 'i')
+r.scatter('T', [(16, 5), (21, 12), (28, 4), (35, 14), (36, 3)])
+r.e("@decor 41 8 castello")
+r.e("@event 36 7 3 4 gigante_castello once=51")
+r.entries = [(4, 9)]
+r.need = [("event", 36, 7)]
 
-r = room("etna_cratere", "ETNA", "BOSS", 3, 34, 16, "IL CRATERE")
-r.rect(0, 0, 34, 16, '~')
-r.rect(2, 3, 30, 10, '.')
-r.hl(0, 7, 6, ',')
-r.hl(0, 8, 6, ',')
-r.rect(10, 4, 14, 8, ',')
-r.put(4, 4, "R")
-r.put(28, 11, "R")
-r.put(27, 4, "b")
-r.set(3, 5, 'h')
-r.set(3, 10, 'N')
-r.e("@decor 22 7 magmus gone=34")
-r.e("@event 13 6 2 4 ev_magmus once=109")
-r.e("@exit 0 7 1 2 etna_pendici 44 8")
-r.entries = [(1, 8)]
-r.need = [("event", 13, 6)]
-r.abilities = {"hammer", "super", "water"}
+CORR12 = variant(CORRIDOIO, {(17, 5): ",", (10, 6): ",", (10, 7): ",", (10, 8): "r", (10, 9): "r"})
+r = room("corridoio12", "UNIPA", "DARK", "I CORRIDOI DI UNIPA", CORR12, era=2012, tint="dark", ab="hammer kids blow super")
+r.scatter('n', [(24, 6), (24, 7), (24, 9)])
+r.scatter('i', [(31, 8), (31, 9)])
+r.set(16, 3, 'N')
+r.e("@foe 6 8 g_u2")
+r.e("@foe 20 7 g_u3")
+r.e("@foe 34 8 g_u3")
+r.e("@chest 36 3 item:4:2")
+r.e("@chest 3 3 item:1:3")
+r.e("@exit 0 6 1 2 cortile12 16 3")
+r.e("@exit 39 6 1 2 lab12 1 6")
+r.need = [("exit", 39, 6)]
+
+r = room("lab12", "UNIPA", "VILLAIN", "IL MAGAZZINO DI UNIPA", LAB, era=2012, tint="dark", ab="hammer kids blow super")
+r.e("@decor 14 2 trasmettitore")
+r.e("@event 11 4 7 5 finale once=52")
+r.e("@exit 0 6 1 2 corridoio12 38 6")
+r.entries = [(1, 6)]
+r.need = [("event", 11, 4)]
 
 # =====================================================================================================================
-# CAPITOLO 3: Palermo e Unipa
+# IL SEGRETO: il varco dei cristalli
 # =====================================================================================================================
-r = room("palermo_ballaro", "PALERMO", "TOWN", 4, 40, 18, "IL MERCATO DI BALLARÒ")
-r.hl(0, 0, 40, '#')
-r.hl(0, 1, 40, '^')
-r.put(0, 2, "HWHHWHHWHHWHHWHHWHDDHWHHWHHWHHWHHWHHWHH")
-r.hl(0, 3, 40, ',')
-r.rect(0, 4, 40, 12, ',')
-r.hl(0, 16, 40, '#')
-r.hl(0, 17, 40, '#')
-for x in [3, 9, 27, 33]:
-    r.put(x, 6, "SSS")
-    r.put(x, 11, "SSS")
-r.set(20, 9, 'h')
-r.set(14, 5, 'N')
-r.put(1, 4, "L")
-r.put(38, 4, "L")
-r.put(1, 14, "T")
-r.put(38, 14, "T")
-r.e("@shop 10 7 andreag andreag1 palermo")
-r.e("@npc 4 12 venditrice venditrice1")
-r.e("@npc 28 7 venditore ballaro1")
-r.e("@npc 34 12 studentessa ballaro2")
-r.e("@npc 24 10 bimbo ballaro3")
-r.e("@event 18 4 4 2 ev_palermo once=110")
-r.e("@exit 18 2 2 1 unipa_corridoi 19 16")
-r.entries = [(19, 14)]
-r.need = [("exit", 18, 2), ("shop", 10, 7)]
-r.abilities = {"hammer", "super", "water"}
-
-r = room("unipa_corridoi", "UNIPA", "DUNGEON", 5, 40, 18, "UNIPA: I CORRIDOI")
-r.rect(0, 0, 40, 18, '#')
-r.rect(1, 13, 38, 4, '.')     # the entrance hall
-r.rect(2, 2, 36, 10, '.')
-r.vl(19, 12, 6, ',')
-r.vl(20, 12, 6, ',')
-r.hl(2, 7, 36, ',')
-r.hl(2, 6, 36, ',')
-r.rect(1, 12, 38, 1, '#')
-r.set(19, 12, ',')
-r.set(20, 12, ',')
-# west wing: holes, a lever; east wing: a wide hole, a target far away
-r.vl(9, 2, 10, '_')
-r.vl(30, 2, 10, '_')
-r.vl(31, 2, 10, '_')
-for x in [4, 13, 25, 35]:
-    r.put(x, 3, "BB")
-for x in [4, 13, 25, 35]:
-    r.put(x, 10, "kk")
-r.hl(12, 2, 16, '#')
-r.hl(17, 1, 6, '#')
-r.set(19, 2, ',')
-r.set(20, 2, ',')
-r.set(5, 15, 'N')
-r.set(15, 9, '?')
-r.set(33, 9, '?')
-r.set(24, 4, '!')
-r.e("@lever 3 8 42")
-r.e("@target 37 3 43")
-r.e("@gate 19 3 42")
-r.e("@gate 20 3 43")
-r.e("@chest 36 9 gear:1")
-r.e("@foe 6 5 g_uni1")
-r.e("@foe 16 9 g_uni2")
-r.e("@foe 26 8 g_uni3")
-r.e("@foe 34 5 g_uni4")
-r.e("@npc 33 14 bidello bidello1")
-r.e("@event 19 14 2 2 ev_unipa once=111")
-r.e("@exit 19 17 2 1 palermo_ballaro 19 4")
-r.e("@exit 19 2 2 1 unipa_biblioteca 14 13")
-r.entries = [(19, 16)]
-r.need = [("exit", 19, 2), ("chest", 36, 9)]
-r.abilities = {"hammer", "super", "water"}
-
-r = room("unipa_biblioteca", "UNIPA", "DUNGEON", 5, 30, 16, "LA BIBLIOTECA")
-r.rect(0, 0, 30, 16, '#')
-r.rect(2, 2, 26, 13, '.')
-r.vl(14, 9, 7, ',')
-r.vl(15, 9, 7, ',')
-for x in range(3, 27, 4):
-    r.put(x, 3, "BB")
-r.rect(8, 6, 14, 4, 'c')
-r.set(3, 12, 'h')
-r.set(26, 12, 'N')
-r.e("@decor 15 6 principato gone=44")
-r.e("@event 13 9 4 2 ev_principato once=112")
-r.e("@exit 14 15 2 1 unipa_corridoi 19 3")
-r.entries = [(14, 13)]
-r.need = [("event", 13, 9)]
-r.abilities = {"hammer", "super", "water"}
+r = room("segreto", "TORRE", "TITLE", "IL VARCO DEI CRISTALLI", (30, 14, '~'), tint="dream", ab="hammer kids blow super")
+r.rect(2, 2, 26, 10, '.')
+r.hl(2, 7, 26, ',')
+r.scatter('T', [(5, 3), (24, 3), (5, 10), (24, 10)])
+r.e("@decor 3 6 varco")
+r.e("@exit 3 7 1 1 lab26 6 10 time")
+r.e("@event 18 5 5 5 segreto_boss once=69")
+r.entries = [(5, 7)]
+r.need = [("event", 18, 5)]
 
 # =====================================================================================================================
-# CAPITOLO 4: Trapani
-# =====================================================================================================================
-r = room("trapani_mura", "TRAPANI", "FIELD", 7, 48, 18, "LE MURA DI TRAPANI")
-r.rect(0, 0, 48, 18, '~')
-r.rect(0, 6, 48, 5, ',')
-r.rect(0, 2, 8, 4, ',')
-r.put(0, 1, "^^^^^^^^")
-r.put(0, 2, "HWHDHWHH")
-r.vl(12, 6, 5, '_')
-r.vl(19, 6, 5, '_')
-r.vl(20, 6, 5, '_')
-r.rect(24, 3, 6, 3, ',')
-r.rect(24, 11, 6, 3, ',')
-r.vl(33, 6, 5, '~')
-r.vl(38, 6, 5, '_')
-r.vl(39, 6, 5, '_')
-r.vl(40, 6, 5, '_')
-r.rect(41, 3, 7, 11, ',')
-r.hl(22, 6, 10, 'F')
-r.set(22, 7, 'F')
-r.set(22, 9, 'F')
-r.set(22, 10, 'F')
-r.hl(22, 10, 10, 'F')
-r.set(5, 4, 'N')
-r.set(16, 8, '?')
-r.set(27, 4, '!')
-r.set(26, 12, '?')
-r.set(46, 4, 'h')
-r.e("@shop 3 4 marinaio marinaio1 trapani")
-r.e("@target 35 4 50")
-r.e("@gate 33 8 50")
-r.e("@chest 28 12 gear:10")
-r.e("@foe 15 8 g_tra1")
-r.e("@foe 26 4 g_tra2")
-r.e("@foe 36 9 g_tra3")
-r.e("@foe 27 8 g_tra1")
-r.e("@decor 45 8 tuna gone=52")
-r.e("@event 42 7 2 3 ev_tonno once=113")
-r.e("@event 1 7 2 2 ev_trapani once=114")
-r.entries = [(2, 8)]
-r.need = [("event", 42, 7), ("chest", 28, 12), ("shop", 3, 4)]
-r.abilities = {"hammer", "super", "water"}
-
-# =====================================================================================================================
-# FINALE: la Torre di Scirocco
-# =====================================================================================================================
-r = room("torre", "TORRE", "DUNGEON", 6, 40, 20, "LA TORRE DI SCIROCCO")
-r.rect(0, 0, 40, 20, '_')
-r.rect(2, 16, 10, 3, ',')     # the cable car arrives here
-r.rect(4, 11, 4, 5, ',')
-r.rect(2, 7, 12, 4, '.')
-r.vl(14, 7, 4, '_')
-r.rect(15, 7, 8, 4, '.')
-r.vl(23, 7, 4, '_')
-r.vl(24, 7, 4, '_')
-r.rect(25, 7, 10, 4, '.')
-r.rect(28, 2, 6, 5, '.')
-r.rect(28, 11, 6, 6, '.')
-r.put(25, 8, "f")
-r.put(25, 9, "f")
-r.put(29, 11, "F")
-r.hl(28, 13, 6, 'F')
-r.rect(17, 1, 6, 4, '.')
-r.vl(19, 5, 2, '.')
-r.vl(20, 5, 2, '.')
-r.put(3, 8, "T")
-r.put(12, 8, "T")
-r.set(6, 17, 'N')
-r.set(9, 17, 'h')
-r.set(8, 9, '?')
-r.set(20, 9, '?')
-r.set(31, 4, '!')
-r.e("@lever 32 3 60")
-r.e("@target 31 15 61")
-r.e("@gate 19 5 60")
-r.e("@gate 20 5 61")
-r.e("@chest 30 15 gear:4")
-r.e("@foe 6 9 g_tor1")
-r.e("@foe 18 9 g_tor2")
-r.e("@foe 30 9 g_tor3")
-r.e("@event 16 8 2 2 ev_polv3 once=115")
-r.e("@exit 19 1 2 1 torre_cima 14 13")
-r.entries = [(6, 17)]
-r.need = [("exit", 19, 1), ("chest", 30, 15)]
-r.abilities = {"hammer", "super", "water"}
-
-r = room("torre_cima", "TORRE", "VILLAIN", 6, 30, 16, "LA CIMA DELLA TORRE")
-r.rect(0, 0, 30, 16, '_')
-r.rect(3, 3, 24, 12, '.')
-r.rect(8, 5, 14, 8, 'c')
-r.put(3, 3, "T")
-r.put(26, 3, "T")
-r.put(3, 14, "T")
-r.put(26, 14, "T")
-r.e("@event 12 10 6 3 ev_finale once=116")
-r.entries = [(14, 13)]
-r.need = [("event", 12, 10)]
-r.abilities = {"hammer", "super", "water"}
-
-# =====================================================================================================================
-# enemy groups: id, level, field|boss|final, opponents
+# enemy groups: id level field|boss|giant|giantboss|villain|final FOE,FOE (spaces in names as _)
 # =====================================================================================================================
 GROUPS = """
-g_polv1 1 boss POLVERINO
-g_cap1 1 field GELATINA,GELATINA
-g_cap2 1 field GRANCHIO
-g_cap3 2 field GELATINA,GRANCHIO
-g_molo 2 field GRANCHIO,GRANCHIO
-g_gull 2 field GABBIANO,GELATINA
-g_boar 3 boss RE_CINGHIALONE
-g_pac1 3 field LUCERTOLA,GELATINA
-g_pac2 3 field RICCIO,GELATINA
-g_pac3 4 field LUCERTOLA,RICCIO
-g_sal1 4 field GRANCHIO,SABBIOLINO
-g_sal2 4 field SABBIOLINO,SABBIOLINO,VORTICINO
-g_sal3 5 field CACTUS,SABBIOLINO
-g_scarab 5 boss SCARABEO_DELLE_SALINE
-g_bos1 5 field PIPISTRELLO,RANA
-g_bos2 6 field RANA,RANA
-g_bos3 6 field SPIRITO_DI_FUOCO,PIPISTRELLO
-g_etna1 6 field SPIRITO_DI_FUOCO,PIPISTRELLO
-g_etna2 7 field GOLEM_DI_PIETRA
-g_etna3 7 field VORTICINO,SPIRITO_DI_FUOCO
-g_polv2 7 boss POLVERINO,VORTICINO,VORTICINO
-g_magmus 8 boss LORD_MAGMUS
-g_uni1 8 field LIBRO_VOLANTE,LIBRO_VOLANTE
-g_uni2 8 field DISTRIBUTORE
-g_uni3 9 field DRONE,LIBRO_VOLANTE
-g_uni4 9 field TARTARUGA,DISTRIBUTORE
-g_principato 10 boss PROF._PRINCIPATO
-g_tra1 10 field GABBIANO,GABBIANO
-g_tra2 10 field GRANCHIO,GALLINA
-g_tra3 11 field GABBIANO,GRANCHIO,GRANCHIO
-g_tonno 12 boss RE_TONNO
-g_tor1 12 field VORTICINO,SABBIOLINO,SABBIOLINO
-g_tor2 12 field CACTUS,VORTICINO
-g_tor3 13 field GOLEM_DI_PIETRA,SABBIOLINO
-g_polv3 13 boss POLVERINO,SABBIOLINO,VORTICINO
-g_conte1 13 final CONTE_SCIROCCO
-g_conte2 14 final CONTE_SCIROCCO_FURIOSO
+g_intro 1 field BRUMINO,BRUMINO
+g_c26a 2 field BRUMINO,NEBBIOLO
+g_c26b 2 field NEBBIOLO,BRUMINO
+g_c26c 3 field GHIACCIOLO,BRUMINO
+g_f12 2 field GRANCHIO,BRUMINO
+g_kids 2 field BRUMINO,GHIACCIOLO
+g_s12 3 field GHIACCIOLO,BRUMINO
+g_s12b 3 field GABBIANO,NEBBIOLO
+g_p12 3 field NEBBIOLO,NEBBIOLO
+g_f26 4 field GHIACCIOLO,NEBBIOLO
+g_p26 4 field GHIACCIOLO,GHIACCIOLO,BRUMINO
+g_m12a 4 field SOLDATO_BRUMANTE
+g_m12b 5 field SOLDATO_BRUMANTE,GHIACCIOLO
+g_grandine 7 boss GENERALE_GRANDINE,BRUMINO
+g_b1 6 field FUNGO_DORMIGLIONE,PECORA_SONNAMBULA
+g_b2 7 field PECORA_SONNAMBULA,LUCCIOLA_DEL_SONNO
+g_b3 7 field LUCCIOLA_DEL_SONNO,FUNGO_DORMIGLIONE,LUCCIOLA_DEL_SONNO
+g_sbadiglio 9 boss MAGO_SBADIGLIO,LUCCIOLA_DEL_SONNO
+g_c1 8 field GERMINO,GERMINO
+g_c2 8 field VIRUSINO,GERMINO
+g_c3 9 field VIRUSINO,VIRUSINO,GERMINO
+g_germi 10 boss RE_DEI_GERMI
+g_trivella 13 giantboss TRIVELLA_BRUMANTE
+g_e1 10 field SPIRITO_DI_FUOCO,SOLDATO_BRUMANTE
+g_e2 10 field GOLEM_DI_PIETRA,SPIRITO_DI_FUOCO
+g_e26a 11 field LUPO_DI_BRINA,CRISTALLINO
+g_e26b 11 field PINGUINO,LUPO_DI_BRINA,PINGUINO
+g_nevischio 13 boss CAPITANO_NEVISCHIO,SOLDATO_BRUMANTE
+g_golem 15 giantboss GOLEM_DI_BRINA
+g_n1 12 field ROBO-BRUMANTE,SOLDATO_BRUMANTE
+g_n2 13 field ROBO-BRUMANTE,DRONE
+g_n3 13 field SOLDATO_BRUMANTE,SOLDATO_BRUMANTE,NEBBIOLO
+g_regina 15 boss REGINA_BRUMA
+g_u1 15 field OMBRA_DI_NEBBIA,LIBRO_VOLANTE
+g_u2 15 field OMBRA_DI_NEBBIA,ROBO-BRUMANTE
+g_u3 16 field OMBRA_DI_NEBBIA,OMBRA_DI_NEBBIA,DISTRIBUTORE
+g_castello 17 giantboss CASTELLO_DI_NEBBIA
+g_rumore 18 villain DOTT._RUMORE
+g_bianco 19 final RUMORE_BIANCO
+g_guardiano 20 boss GUARDIANO_DEL_TEMPO
+g_bid1 13 field DISTRIBUTORE,LIBRO_VOLANTE,DRONE
+g_bid2 14 field TARTARUGA,DISTRIBUTORE,TARTARUGA
+g_bid3 15 boss PROF._PRINCIPATO
 """
 
 SHOPS = """
-paceco i0:10 i2:12 i1:25 g6:60 g2:80 g5:90
-palermo i0:10 i1:25 i3:30 i5:40 i7:45 i6:60 i4:50 g1:120 g8:150 g9:280
-trapani i1:25 i3:30 i5:40 i6:60 i7:45 i4:50 g8:150 g9:280
+unipa i0:10 i2:12 i1:25 i3:30
+lido i0:10 i2:12 i1:25 i3:30 g0:40 g6:60 g2:80
+bosco i1:25 i3:30 i5:40 i7:45 g5:90 g3:140
+nave i1:25 i3:30 i5:40 i6:60 i7:45 i4:50 g1:150
 """
 
 # =====================================================================================================================
-# the scripts: say WHO text (| = new line), note, page, wait, flag, unflag, give, learn, piece, takepieces, heal,
-# battle, actor NAME SPRITE X Y [Z], move NAME X Y [SPEED], hide, face, emote, music, sfx, shake, warp, cam, shop,
-# save, ending. WHO: M G O C P (Mattia, Giuseppe, Orlandino, the Conte, Polverino) or the name of someone.
+# the scripts: say WHO text (| = new line), note, page, wait, flag, unflag, give, learn, heal, battle, actor NAME SPRITE
+# X Y [Z], move NAME X Y [SPEED], hide, face, emote, music, sfx, shake, warp, timewarp, outside, cam, shop, save, ending.
+# WHO: M G (Mattia, Giuseppe), m g (the little ones), B (Bip), R (Dott. Rumore) or the name of someone.
 # =====================================================================================================================
 SCRIPTS = r"""
 @script start
-page UNIPARTY RPG|LA LEGGENDA DELL'ARANCINA D'ORO
-page TANTO TEMPO FA|UN CUOCO DI PALERMO FRISSE UN'ARANCINA COSI' BUONA|CHE IL SOLE IN PERSONA LA FECE DIVENTARE D'ORO.|FINCHE' L'ARANCINA D'ORO RESTA INTERA,|LA SICILIA RESTA UNITA, ALLEGRA E SOLEGGIATA.
-page OGNI FINE ESTATE|L'ARANCINA VIENE PORTATA IN UN PAESE DIVERSO PER LA FESTA.|QUEST'ANNO TOCCA A CAPO D'ORLANDO...|E MATTIA E GIUSEPPE, APPENA AMMESSI A UNIPA,|NON SE LA PERDEREBBERO PER NIENTE AL MONDO.
-actor orlandino orlandino 16 7 14
-music TOWN
-say O BENVENUTI ALLA FESTA DELL'ARANCINA D'ORO! IO SONO ORLANDINO, PALADINO DEI PUPI E CUSTODE DELL'ARANCINA.
-say M CIAO ORLANDINO! MA... SEI UN PUPO? CON I FILI E TUTTO?
-say O UN PUPO CON I FILI, SI'. E CON LA SPADA. NON FARMI ARRABBIARE: HO SCONFITTO TRECENTO SARACENI DI CARTAPESTA.
-say G NOI VENIAMO DA LONTANO PER VEDERE L'ARANCINA. E' VERO CHE PROFUMA ANCORA, DOPO MILLE ANNI?
-say O PROFUMA DI ZAFFERANO E DI SOLE. GUARDATELA PURE, MA NIENTE MORSI. L'ANNO SCORSO UN BAMBINO CI HA PROVATO E SI E' ROTTO UN DENTE D'ORO.
+page UNIPARTY RPG|IL SEGNALE DEL TEMPO
+page PALERMO, 2026|FESTA DELLA MATRICOLA NEL CORTILE DI UNIPA.|IL PROF. GARBO HA PROMESSO UNA DIMOSTRAZIONE|CHE "CAMBIERA' LA STORIA". LETTERALMENTE.
+music UNIPA
+actor garbo garbo 16 7
+actor rumore rumore 20 7
+actor bip bip 18 5 16
+say garbo SIGNORE E SIGNORI, MATRICOLE, COLLEGHI! ECCO A VOI IL TRASFORMATORE DI FOURIER TEMPORALE!
+say garbo FOURIER TRASFORMA UN SEGNALE NEL TEMPO IN UN SEGNALE IN FREQUENZA. IO, MODESTAMENTE, TRASFORMO UN SEGNALE... IN UN VARCO NEL TEMPO.
+say M GIUSEPPE, HAI CAPITO QUALCOSA?
+say G HO CAPITO CHE C'E' IL BUFFET DOPO. MI BASTA.
+say garbo IL MIO ASSISTENTE, IL DOTT. RUMORE, CI MANDERA' UN SEGNALINO NEL PASSATO. NIENTE DI PERICOLOSO. DOTTORE, PREGO!
+say R ...CERTO, PROFESSORE. NIENTE DI PERICOLOSO.
+emote rumore ...
 sfx POWER
-shake 30
-music VILLAIN
-say nonna MADONNA, CHE VENTO! E' SCIROCCO! LE MIE LENZUOLA!
-actor conte conte 25 6 10
-actor polverino polverino 27 7 6
-emote orlandino !
-say C AH-AH-AH! BUONASERA, POPOLO DI CAPO D'ORLANDO! INCHINATEVI DAVANTI AL CONTE SCIROCCO, SIGNORE DEL VENTO CALDO!
-say C L'ARANCINA D'ORO SARA' MIA! CON LEI LA SICILIA AVRA' UNA SOLA STAGIONE: LO SCIROCCO ETERNO! SABBIA OVUNQUE! UMIDITA' AL CENTO PER CENTO!
-say P SI', CONTE! SABBIA NEI CANNOLI! SABBIA NELLE GRANITE! SABBIA... DENTRO LE SCARPE, CHE E' LA COSA PIU' FASTIDIOSA DEL MONDO!
-say O GIU' LE MANI DALL'ARANCINA, MASCALZONE!
-move conte 16 7 3
-sfx ROAR
-shake 20
-flag 1
-say C TROPPO TARDI, PUPAZZETTO! ...EHI, CHE SUCCEDE? SCOTTA!
-sfx THUD
-say O NO! L'ARANCINA SI E' ROTTA IN QUATTRO SPICCHI! IL VENTO LI STA PORTANDO VIA!
-say C NON IMPORTA. DOVE VOLA UNO SPICCHIO, ARRIVA IL MIO VENTO. LI RIPRENDERO' UNO PER UNO! POLVERINO, PENSA TU A QUESTI DUE MOCCIOSI.
-move conte 34 1 4
-hide conte
-say P CON PIACERE, CONTE! VOI DUE: PREPARATEVI A MANGIARE... POLVERE!
-say O RAGAZZI, ASCOLTATEMI! LA BATTAGLIA SI FA A TURNI. QUANDO TOCCA A VOI, SOPRA LA TESTA COMPAIONO I BLOCCHI: MATTIA SCEGLIE CON A, GIUSEPPE CON B.
-say O OGNI ATTACCO HA UN MOMENTO GIUSTO: PREMETE IL TASTO QUANDO SI CHIUDE L'ANELLO E COLPIRETE PIU' FORTE. QUANDO ATTACCA LUI, SALTATE CON IL VOSTRO TASTO!
-battle g_polv1
-say P AHIA! MI AVETE SPOLVERATO TUTTO! ...ME NE VADO, MA TORNERO' PIU' SPORCO DI PRIMA!
-move polverino 33 2 4
-hide polverino
-music TOWN
-move orlandino 12 8
-say O BRAVI! SIETE PIU' FORTI DI QUANTO SEMBRIATE. E SEMBRAVATE MOLTO DEBOLI.
-say G GRAZIE... CREDO.
-say O GLI SPICCHI SONO VOLATI VERSO PACECO, L'ETNA, PALERMO E TRAPANI. SE IL CONTE LI RIUNISCE, ADDIO SICILIA: SOLO SABBIA E AFA PER SEMPRE.
-say M E ALLORA LI TROVIAMO PRIMA NOI! VERO, GIUSEPPE?
-say G ...C'E' L'ALTERNATIVA DI TORNARE A CASA E FARE UN PISOLINO?
-say O NO. VENGO CON VOI: UN PALADINO NON ABBANDONA MAI LA SUA ARANCINA. E POI QUI DA SOLO MI SI INGARBUGLIANO I FILI.
-hide orlandino
-flag 2
-note ORLANDINO SI UNISCE A VOI!|LEVETTA: CAMMINATE. A: SALTA MATTIA. B: SALTA GIUSEPPE.|I BLOCCHI "?" SI COLPISCONO SALTANDOCI SOTTO.
-note A, DAVANTI A QUALCUNO: PARLA. LA FONTANA RIDA' TUTTE LE FORZE.|IL LIBRETTO UNIVERSITARIO ROSSO: SALTACI SOTTO PER SALVARE.|PAUSA: LA SQUADRA, GLI OGGETTI, I VESTITI.
-say O IL LUNGOMARE E' A DESTRA, OLTRE LA PIAZZA. ANDIAMO!
-flag 3
-@end
-
-@script nonna1
-say nonna GIOVANOTTI, AVETE MANGIATO? NO? SI VEDE, SIETE TUTTI OSSA.
-say nonna TENETE, DUE ARANCINI CALDI CALDI. FATTI CON LE MIE MANI, MICA CON IL VENTO.
-give item:0:2
-flag 10
-@end
-
-@script nonna2
-say nonna QUANDO TORNATE VI FACCIO LA PASTA CON LE SARDE. E NON SI DICE DI NO ALLA NONNA.
-@end
-
-@script bimbo1
-say bimbo IO DA GRANDE VOGLIO FARE IL PALADINO COME ORLANDINO! PERO' SENZA FILI, CHE POI TI SI ATTORCIGLIANO.
-@end
-
-@script bimbo2
-say bimbo QUEL SIGNORE CON IL MANTELLO SOFFIAVA COSI' FORTE CHE MI HA PORTATO VIA IL GELATO. VOGLIO GIUSTIZIA. E UN ALTRO GELATO.
-@end
-
-@script venditore1
-say venditore ARANCINE! ARANCINI! QUI A CAPO LI CHIAMIAMO TUTTI E DUE I MODI, COSI' NON SI ARRABBIA NESSUNO.
-say venditore CHE COSA? SE E' MASCHIO O FEMMINA? SE E' TONDA E' FEMMINA, SE E' A PUNTA E' MASCHIO. FINE DELLA DISCUSSIONE.
-@end
-
-@script festa1
-say studentessa CHE BELLA FESTA! QUEST'ANNO HANNO PORTATO PURE I PUPI.
-@end
-
-@script festa2
-say studentessa SENZA L'ARANCINA LA FESTA E' FINITA. ANCHE I FUOCHI D'ARTIFICIO SONO SCAPPATI COL VENTO.
-@end
-
-@script cartello_lungo
-note → IL LUNGOMARE|← LA PIAZZA DELLA FESTA
-@end
-
-@script cartello_salto
-note IL RUSCELLO SI SALTA!|A FA SALTARE MATTIA, B FA SALTARE GIUSEPPE: OGNUNO DEVE SALTARE.|SE GIUSEPPE RESTA INDIETRO, PREMI B QUANDO E' SUL BORDO.
-@end
-
-@script ev_ruscello
-say O UN RUSCELLO! SALTATELO TUTTI E DUE: MATTIA CON A, GIUSEPPE CON B. IO VOLO, CHE NON HO LE GAMBE BUONE.
-say O E OCCHIO AI NEMICI SUL CAMMINO: SE CI SALTATE SOPRA PRIMA DI TOCCARLI, LA BATTAGLIA COMINCIA CON UN COLPO GRATIS!
-@end
-
-@script ev_massi
-say O MASSI CREPATI... CI VORREBBE UN MARTELLO. FORSE NELLO SCRIGNO LASSU', DOPO IL SECONDO RUSCELLO?
-@end
-
-@script turi1
-say turi AH, I RAGAZZI DELLA FESTA! IO SONO ZIO TURI, PESCATORE DA SESSANT'ANNI. QUEL CINGHIALE IN FONDO AL MOLO MI HA MANGIATO LE RETI.
-say turi SE LO MANDATE VIA, VI PERDONO PURE DI ESSERE DI CITTA'. INTANTO PRENDETE QUESTO: VI TIENE ASCIUTTI E LEGGERI.
-give gear:2
-flag 11
-@end
-
-@script turi2
-say turi IL MARE OGGI E' NERVOSO. COLPA DI QUESTO SCIROCCO. IL MARE, COME LE PERSONE, CON LO SCIROCCO DIVENTA SUSCETTIBILE.
-@end
-
-@script ev_boar
-music BOSS
-say O ATTENTI! IL RE CINGHIALONE! GLI SPICCHI LO HANNO SFIORATO E IL VENTO DEL CONTE LO HA FATTO IMPAZZIRE!
-say M NON E' QUELLO CHE ABBIAMO GIA' BATTUTO AL CASTELLO? LO RICONOSCO DALLA CORONA STORTA.
-say O LUI DICE DI NO. E' MOLTO ORGOGLIOSO. QUANDO CARICA, SE E' TROPPO ALTO DA SALTARE... ASPETTATELO COL MARTELLO, TASTO C!
-battle g_boar
-flag 12
-music FIELD
-say O FATTO! E' TORNATO NEL BOSCO, TUTTO CONFUSO. HA DETTO "SCUSATE" IN CINGHIALESE.
-say G GUARDA, ARRIVA L'AUTOBUS! C'E' SCRITTO... PACECO!
-actor bus bus 6 8
-say O LO SPICCHIO PIU' VICINO E' VOLATO VERSO LE SALINE DI PACECO. SALIAMO!
-warp paceco_strada 2 8
-@end
-
-@script ev_paceco
-say O PACECO! SENTITE CHE ARIA SALATA? LE SALINE SONO A EST, DOPO IL BORGO.
-say G E QUEL CANALE LARGO IN MEZZO ALLA STRADA? CON UN SALTO NORMALE NON CI ARRIVIAMO.
-say O QUEL RAGAZZO CON IL PALLONE... NON E' UN VOSTRO AMICO?
-@end
-
-@script paolo1
-say paolo MATTIA! GIUSEPPE! CHE CI FATE A PACECO? IO STAVO PALLEGGIANDO, MA IL VENTO MI PORTA IL PALLONE DA TUTTE LE PARTI.
-say M HANNO RUBATO L'ARANCINA D'ORO! DOBBIAMO PASSARE IL CANALE, MA E' TROPPO LARGO.
-say paolo FACILE: GIUSEPPE SALE SULLE SPALLE DI MATTIA E... TUM! SALTONE! COME QUANDO FACEVAMO LA PIRAMIDE PER PRENDERE IL PALLONE SUL TETTO DELLA SCUOLA.
-say G E COME QUANDO SIAMO CADUTI SUL TETTO DELLA MACCHINA DEL PRESIDE?
-say paolo ESATTO. MA STAVOLTA RIUSCITE. FIDATEVI.
-learn 1
-say paolo E LO VEDETE QUEL BLOCCO VIOLA DENTRO LO STECCATO? CON IL SALTONE ARRIVATE PURE LI'. CI HO MESSO UN REGALINO.
-flag 20
-@end
-
-@script paolo2
-say paolo CON IL SALTONE PASSATE I FOSSI LARGHI E GLI STECCATI, E ARRIVATE AI BLOCCHI VIOLA. E SE VEDETE IL MIO PALLONE, E' MIO.
-@end
-
-@script cartello_canale
-note CANALE DELLE SALINE|LARGO DUE PASSI: CON UN SALTO NORMALE NON SI PASSA.
-@end
-
-@script francesco1
-say francesco BENVENUTI ALLA BOTTEGA DI FRANCESCO! VENDO DI TUTTO, E TUTTO CON LO SCONTO STUDENTI. CIOE' AL PREZZO NORMALE, MA DETTO CON UN SORRISO.
-shop paceco
-@end
-
-@script contadino1
-say contadino IL SALE DELLE SALINE STA DIVENTANDO SABBIA. SABBIA! IO METTO LA SABBIA SUI POMODORI? NO!
-say contadino DICONO CHE IN FONDO ALLE SALINE CI SIA UNO SCARABEO GIGANTE CHE BRILLA COME L'ORO. BRILLARE, BRILLA. MA GIGANTE E' GIGANTE.
-@end
-
-@script contadino2
-say contadino IL SALE E' TORNATO SALE! STASERA FACCIO LE SARDE SALATE E VI PENSO.
-@end
-
-@script bimba1
-say bimba MIO NONNO DICE CHE I MULINI GIRANO PER FARE IL VENTO. IO DICO CHE E' IL VENTO CHE FA GIRARE I MULINI. LITIGHIAMO OGNI GIORNO.
-@end
-
-@script studente1
-say studente IO STUDIO INGEGNERIA A PALERMO. LO SAPETE CHE LO SCIROCCO PORTA LA SABBIA DAL DESERTO? PERO' QUESTO SCIROCCO HA UNA RISATA STRANA.
-@end
-
-@script ev_saline
-say O LE SALINE. VEDETE I MUCCHI DI SALE CREPATI? COL MARTELLO SI ROMPONO. E LE LEVE APRONO LE CHIUSE DEI CANALI: MARTELLATA ANCHE LI'.
-@end
-
-@script ev_scarab
-music BOSS
-say O LO SCARABEO DELLE SALINE! HA LO SPICCHIO INCASTRATO NEL GUSCIO: E' PER QUESTO CHE BRILLA!
-say G SCUSI, SIGNOR SCARABEO, CI RESTITUIREBBE LO SPICCHIO? E' UNA QUESTIONE DI PATRIMONIO REGIONALE.
-say O NON MI PARE MOLTO D'ACCORDO. VOLA: IL MARTELLO NON LO PRENDE, MA I VOSTRI ATTACCHI SI'!
-battle g_scarab
-flag 26
-piece
-music TOWN
-say O IL PRIMO SPICCHIO! CHE PROFUMO DI ZAFFERANO...
-say M UNO SU QUATTRO! IL PROSSIMO?
-say O L'ETNA. L'AUTOBUS PER NASO PASSA DAL BORGO: TORNIAMO INDIETRO A OVEST, VERSO IL BORGO, E PRENDIAMOLO. SI FERMA IN FONDO ALLA PIAZZA.
-@end
-
-@script ev_bus_naso
-say O L'AUTOBUS PER NASO! PRONTI? DA LI' SI SALE VERSO L'ETNA.
-warp naso_bosco 2 9
-@end
-
-@script ev_naso
-music FIELD
-say O IL BOSCO DI NASO... SENTITE ODORE DI BRUCIATO? QUALCUNO HA DATO FUOCO AI CESPUGLI.
-say G CE N'E' UNO PROPRIO IN MEZZO AL SENTIERO. E NOI NON ABBIAMO ACQUA, A PARTE QUELLA DELLA BORRACCIA. CHE E' FINITA.
-say O LAGGIU' C'E' QUALCUNO CON UN ANNAFFIATOIO... NON E' ANDREA?
-@end
-
-@script andreas1
-say andreas RAGAZZI! VI GIURO CHE NON SONO STATO IO. ERO QUI CHE ANNAFFIAVO L'ORTO DI MIA ZIA E E' PASSATO UN TURBINE CHE RIDEVA E HA ACCESO TUTTO.
-say M POLVERINO! LAVORA PER IL CONTE SCIROCCO. DOBBIAMO ARRIVARE ALL'ETNA.
-say andreas ALLORA VI SERVE QUESTA: LA PISTOLA AD ACQUA DEL MIO CUGINO. TIENE DIECI LITRI E HA IL MIRINO. GIUSEPPE, TU HAI GIA' LA MIRA BUONA.
-learn 2
-say G IO HO LA MIRA BUONA SOLO CON LE PATATINE NEL CESTINO. MA CI PROVO.
-say andreas E SE VEDETE UN BERSAGLIO ROSSO, SPARATECI: IN QUESTA ZONA APRONO I CANCELLI. NON CHIEDETEMI PERCHE', QUI FUNZIONA COSI'.
-flag 30
-@end
-
-@script andreas2
-say andreas IO RESTO A SPEGNERE I CESPUGLI. CON IL TOTEM. CHE NON SERVE A SPEGNERE NIENTE, MA FA SCENA.
-@end
-
-@script ev_polv2
-music BOSS
-actor polverino polverino 34 8 6
-say P EH, EH, EH! RIECCOMI! E QUESTA VOLTA HO PORTATO I MIEI CUGINI VORTICINI!
-say M POLVERINO! SEI TU CHE HAI DATO FUOCO AL BOSCO!
-say P IO? MA FIGURATI. IO HO SOLO... SOFFIATO SUL FUOCO. E' DIVERSO. AVANTI, VORTICINI, A TURBINE!
-hide polverino
-battle g_polv2
-music FIELD
-say P GRRR... IL CONTE MI FARA' SPOLVERARE I SUOI MANTELLI PER UN MESE. ADDIO, MOCCIOSI!
-say O CORAGGIO, IL CRATERE E' VICINO. SENTO LO SPICCHIO: FA CALDO... ANCHE PIU' DEL SOLITO.
-@end
-
-@script ev_magmus
-music BOSS
-say O LORD MAGMUS! LO SPICCHIO E' CADUTO NEL SUO CRATERE E LUI CI SI E' AFFEZIONATO.
-say G E' QUELLO DEL VULCANO DI NASO? CI SIAMO GIA' CONOSCIUTI, NELL'ALTRA STORIA.
-say O NELL'ALTRA STORIA? NON SO DI COSA PARLI. PREPARATEVI: TIRA PALLE DI FUOCO, SALTATELE!
-battle g_magmus
-flag 34
-piece
-music FIELD
-say O IL SECONDO SPICCHIO! MAGMUS SI E' CALMATO: HA DETTO CHE SI ERA SOLO ACCESO UN PO'.
-say O IL TERZO SPICCHIO E' VOLATO VERSO PALERMO. IL TRENO PARTE DALLA STAZIONE QUI SOTTO. ANDIAMO!
-warp palermo_ballaro 19 14
-@end
-
-@script ev_palermo
-music TOWN
-say O PALERMO! IL MERCATO DI BALLARO'! SENTITE CHE VOCI?
-say venditore "PANE E PANELLE! ARANCINE CALDE! PESCE FRESCO CHE ANCORA PARLA!"
-say M LO SPICCHIO E' VOLATO A UNIPA, LA NOSTRA UNIVERSITA'. L'INGRESSO E' IN FONDO ALLA PIAZZA.
-say G PRIMA FACCIAMO SCORTA. NON SI VA A LEZIONE A STOMACO VUOTO. E' IL REGOLAMENTO.
-@end
-
-@script andreag1
-say andreag ANDREA GIORGIO, KFC DI TRAPANI, TRASFERTA SPECIALE A BALLARO'! POLLO FRITTO NO, MA ROBA BUONA SI'. E VESTITI, CHE IL CAPO NON SA.
-shop palermo
-@end
-
-@script venditrice1
-say venditrice ASSAGGIATE LE PANELLE! CECI, ACQUA, SALE E AMORE. IL SEGRETO E' L'AMORE. E LA FRIGGITRICE.
-@end
-
-@script ballaro1
-say venditore A UNIPA STAMATTINA SONO VOLATI VIA TUTTI I COMPITI DI ANALISI. GLI STUDENTI HANNO FESTEGGIATO, I PROFESSORI NO.
-@end
-
-@script ballaro2
-say studentessa IL PROF. PRINCIPATO SI E' CHIUSO IN BIBLIOTECA CON UNA COSA CHE BRILLA E NON VUOLE USCIRE. DICE CHE E' "ENERGIA POTENZIALE GRAVITAZIONALE".
-@end
-
-@script ballaro3
-say bimbo LO SAPETE CHE A PALERMO SI DICE ARANCINA? A CATANIA ARANCINO. IO DICO "QUELLA COSA TONDA BUONA". COSI' VADO D'ACCORDO CON TUTTI.
-@end
-
-@script ev_unipa
-music DUNGEON
-say O UNIPA... SEMBRA VUOTA. I CORRIDOI SONO PIENI DI LIBRI CHE VOLANO E DISTRIBUTORI ARRABBIATI.
-say G I DISTRIBUTORI SONO SEMPRE ARRABBIATI. MI HANNO MANGIATO DUE EURO L'ANNO SCORSO.
-say O IL PASSAGGIO VERSO LA BIBLIOTECA HA DUE CANCELLI: UNO SI APRE CON UNA LEVA, L'ALTRO CON UN BERSAGLIO. CERCHIAMOLI.
-@end
-
-@script bidello1
-say bidello IO SONO IL BIDELLO. VEDO TUTTO, SO TUTTO, NON DICO NIENTE. ...LA LEVA E' A OVEST, DOPO IL BUCO. IL BERSAGLIO A EST, OLTRE IL BUCO LARGO. NON VE L'HO DETTO IO.
-@end
-
-@script ev_principato
-music BOSS
-say principato FERMI LI'! QUESTA E' UN'AULA STUDIO. E QUESTO SPICCHIO MI SERVE PER UN ESPERIMENTO SULLA CADUTA DEI GRAVI.
-say M PROFESSORE, QUELLO SPICCHIO E' DI TUTTA LA SICILIA! IL VENTO DEL CONTE L'HA CONFUSA!
-say principato CONFUSO IO? HO PUBBLICATO TRECENTO ARTICOLI! ...E UNO SOLO SUL VENTO. ALLORA VEDIAMO SE SUPERATE L'ESAME!
-battle g_principato
-flag 44
-piece
-music DUNGEON
-say principato ...UHM. MI GIRAVA LA TESTA. COME SE QUALCUNO MI AVESSE SOFFIATO NELLE ORECCHIE. PRENDETE PURE LO SPICCHIO. E RIPASSATE LA CINEMATICA.
-actor garbo garbo 20 5
-say garbo UN MOMENTO, RAGAZZI. SONO IL PROF. GARBO, TEORIA DEI SEGNALI. HO ANALIZZATO IL VENTO DI QUESTI GIORNI: NON E' UN VENTO NATURALE.
-say garbo E' UN SEGNALE PERIODICO, CON UNA SORGENTE PRECISA: UNA TORRE DI SABBIA SOPRA LE NUVOLE, ALL'ALTEZZA DI ERICE. LI' C'E' IL VOSTRO CONTE.
-say G PROFESSORE, LEI CHE DI SOLITO CI DA' I SEGNALI ALEATORI ALL'ESAME... STAVOLTA CI AIUTA?
-say garbo UNA VOLTA OGNI TANTO. NON ABITUATEVI. L'ULTIMO SPICCHIO E' CADUTO SULLE MURA DI TRAPANI. ANDATE.
-hide garbo
-warp trapani_mura 2 8
-@end
-
-@script ev_trapani
-music FIELD
-say O TRAPANI! LE MURA SUL MARE, E LASSU' ERICE TRA LE NUVOLE.
-say O LO SPICCHIO E' IN FONDO ALLE MURA. SERVIRANNO TUTTI I NOSTRI TRUCCHI: SALTONE, ACQUA E MARTELLO.
-@end
-
-@script marinaio1
-say marinaio AHOY! IO VENDO ROBA PER IL VIAGGIO. E VE LO DICO: IL RE TONNO STAMATTINA NUOTAVA CON UNA COSA D'ORO IN BOCCA.
-shop trapani
-@end
-
-@script ev_tonno
-music BOSS
-say O IL RE TONNO! HA LO SPICCHIO IN BOCCA E NON LO MOLLA.
-say G VOSTRA MAESTA' TONNINA, CI DAREBBE QUELLO SPICCHIO? LE OFFRIAMO IN CAMBIO... UN PANINO?
-say O NON GLI PIACE IL PANE. SALTA FUORI DALL'ACQUA E VI CADE ADDOSSO: MARTELLO!
-battle g_tonno
-flag 52
-piece
-say O L'ULTIMO SPICCHIO! CE LI ABBIAMO TUTTI E QUATTRO! ORA LI RIMETTIAMO INSIEME E...
-music VILLAIN
-shake 30
-actor conte conte 38 7 12
-say C AH-AH-AH! GRAZIE MILLE, MOCCIOSI! AVETE FATTO TUTTO IL LAVORO PER ME!
-say M IL CONTE SCIROCCO!
-say C CHI PENSATE CHE ABBIA SOFFIATO GLI SPICCHI PROPRIO DOVE C'ERANO I MOSTRI PIU' FORTI? IO VOLEVO SOLO CHE QUALCUNO LI RACCOGLIESSE. E VOI SIETE STATI BRAVISSIMI.
-sfx POWER
-takepieces
-say O NO! IL VENTO CI HA STRAPPATO GLI SPICCHI!
-say C ADESSO VADO NELLA MIA TORRE A RIUNIRLI. QUANDO L'ARANCINA SARA' INTERA E MIA, SULLA SICILIA SOFFIERA' SOLO LO SCIROCCO. PER SEMPRE! ADDIO!
-move conte 47 0 4
-hide conte
-music FIELD
-say G E ADESSO? LA TORRE E' SOPRA LE NUVOLE. NON SI VOLA, CON IL SALTONE.
-say O LA FUNIVIA DI ERICE! ARRIVA FINO ALLE NUVOLE. E DA LI', SALTO DOPO SALTO, ALLA TORRE. ANDIAMO, PALADINI!
-say M PALADINI? NOI?
-say O SE AVETE IL CORAGGIO DI ANDARE LASSU', SI'. PALADINI DELLA SICILIA.
-warp torre 6 17
-@end
-
-@script ev_polv3
-music BOSS
-actor polverino polverino 18 7 6
-say P ALT! QUI NON SI PASSA! IL CONTE STA RIUNENDO L'ARANCINA E NON VUOLE ESSERE DISTURBATO!
-say G POLVERINO, PERCHE' LAVORI PER LUI? NON TI PAGA NEMMENO. TI TRATTA COME UNO STRACCIO.
-say P ...MI DA' UNA STANZA TUTTA PER ME. E' UN RIPOSTIGLIO, MA E' MIA. BASTA CHIACCHIERE! ALL'ATTACCO!
-hide polverino
-battle g_polv3
-music DUNGEON
-actor polverino polverino 18 7 6
-say P ...AVETE RAGIONE. IL CONTE NON MI HA MAI DETTO GRAZIE. NEMMENO UNA VOLTA. NEMMENO A NATALE.
-say P LA CIMA E' OLTRE I DUE CANCELLI: UNA LEVA SOPRA LO STECCATO E UN BERSAGLIO SOTTO. IO... IO VADO A FARE IL VENTILATORE AL KFC. HO SENTITO CHE PAGANO.
-hide polverino
-@end
-
-@script ev_finale
-say O PRIMA DELL'ULTIMA BATTAGLIA... UN PO' DELLA MIA FORZA DA PALADINO. PV E PA AL MASSIMO!
-heal
-sfx LIFE
-music VILLAIN
-actor conte conte 15 6 10
-actor arancina arancina 15 4 24
-say C SIETE ARRIVATI FIN QUASSU'? CHE TESTARDI. GUARDATE: L'ARANCINA D'ORO, DI NUOVO INTERA. E MIA!
-say M NON E' TUA! E' DI TUTTA LA SICILIA! DI CAPO D'ORLANDO, DI PACECO, DI NASO, DI PALERMO, DI TRAPANI...
-say G ...E ANCHE DI CATANIA, ANCHE SE LA CHIAMANO ARANCINO.
-say C BASTA! CON IL SUO POTERE IL MIO SCIROCCO NON FINIRA' MAI! VI SPAZZERO' VIA COME GRANELLI DI SABBIA!
-say O E' L'ULTIMA BATTAGLIA, RAGAZZI. RICORDATE TUTTO: I TEMPI, I SALTI, IL MARTELLO. IO FACCIO IL TIFO!
-battle g_conte1
-music VILLAIN
 shake 40
-say C IMPOSSIBILE! IO... SONO IL VENTO! IL VENTO NON SI PUO' FERMARE!
+music VILLAIN
+say garbo EHM... DOTTORE? PERCHE' LA MANOPOLA E' SU "MASSIMO"?
+say R OPS.
 sfx ROAR
-say C ARANCINA D'ORO, DAMMI TUTTO IL TUO POTERE!
-say O STA USANDO L'ARANCINA! ...RAGAZZI, PRENDETE LE MIE ULTIME FORZE DA PALADINO: VI RIMETTO IN PIEDI!
-heal
+shake 30
+actor b1 foe:BRUMINO 14 9
+actor b2 foe:BRUMINO 22 9
+say B BIP! BIP-BIP! (ATTENZIONE: CREATURE NON IDENTIFICATE! TEMPERATURA IN CALO!)
+say garbo DAL VARCO ESCONO... ALIENI?! FATTI DI NEBBIA E DI BRINA! RAGAZZI, AIUTO!
+say M GIUSEPPE, IL BUFFET PUO' ASPETTARE!
+say G IL BUFFET NON ASPETTA MAI NESSUNO! FACCIAMO PRESTO!
+say B BIP! (MANUALE DI BATTAGLIA: QUANDO TOCCA A VOI, SOPRA LA TESTA GIRANO I BLOCCHI. MATTIA SCEGLIE CON A, GIUSEPPE CON B.)
+say B BIP-BIP! (OGNI MOSSA HA UN MOMENTO GIUSTO: PREMETE QUANDO SI CHIUDE L'ANELLO. QUANDO ATTACCANO LORO, SALTATE CON IL VOSTRO TASTO!)
+battle g_intro
+hide b1
+hide b2
+music VILLAIN
+say garbo BRAVISSIMI! MA... DOV'E' IL DOTT. RUMORE?
+sfx THUD
+move rumore 18 1 3
+hide rumore
+say G E' SPARITO NELLA NEBBIA! L'HANNO RAPITO!
+say garbo POVERO RUMORE... E IL SEGNALE? IL SEGNALE E' FINITO NEL... 2012! E' DA LI' CHE ARRIVANO QUESTE CREATURE!
+say garbo SE CAMBIANO IL PASSATO, CAMBIA ANCHE IL PRESENTE. GUARDATE: LA NEBBIA STA GIA' COPRENDO TUTTO. E A LUGLIO FA FREDDO!
+say M NEL 2012 AVEVAMO NOVE ANNI. ERAVAMO IN VACANZA A CAPO D'ORLANDO...
+say garbo ALLORA SIETE LE PERSONE GIUSTE! ANDATE NEL MIO LABORATORIO, IN FONDO AI CORRIDOI. LA MACCHINA PUO' MANDARVI LI'.
+say garbo E PORTATE BIP, IL MIO DRONE. E' MOLTO INTELLIGENTE. PARLA SOLO IN BIP, MA SI CAPISCE TUTTO.
+say B BIP! (PIACERE. IO SONO BIP. VOI SIETE IN RITARDO.)
+hide garbo
+hide bip
+flag 10
+flag 1
+music ROOM
+note IL LABORATORIO DI GARBO E' IN FONDO AI CORRIDOI: LA PORTA DEL PALAZZO, IN ALTO.
+@end
+
+@script stud1
+say studentessa IL PROF. GARBO HA DETTO CHE OGGI FAREMO LA STORIA. IO SPERAVO NELLO STUZZICHINO.
+@end
+@script stud1b
+say studentessa HO FREDDO... E NON MI RICORDO PIU' COM'E' FATTA L'ESTATE. IL MARE ERA... CALDO? STRANO.
+@end
+@script stud2
+say studente DICONO CHE IL DOTT. RUMORE NON SORRIDA MAI. L'ANNO SCORSO HA STACCATO LA CORRENTE ALLA FESTA PERCHE' LA MUSICA ERA TROPPO ALTA.
+@end
+@script stud2b
+say studente IL DOTT. RUMORE RAPITO DAGLI ALIENI... POVERINO. ANCHE SE ALMENO ADESSO C'E' SILENZIO IN BIBLIOTECA.
+@end
+@script stud2c
+say studente IL PROF. GARBO STA... SVANENDO? L'HO VISTO TRASPARENTE COME UN LUCIDO DA PROIETTORE!
+@end
+@script prof1
+say professore FOURIER APPLICATO AL TEMPO. E POI COSA? LAPLACE APPLICATO AL PRANZO?
+@end
+@script prof1b
+say professore QUEGLI ALIENI SONO FATTI DI NEBBIA. LA NEBBIA E' ACQUA FREDDA. SERVIREBBE QUALCOSA DI CALDO... UN PHON, PER ESEMPIO.
+@end
+@script autista1
+say autista L'AUTOBUS PER CAPO D'ORLANDO PARTE QUANDO VOLETE. TANTO OGGI NON C'E' NESSUNO: FA TROPPO FREDDO PER IL MARE.
+@end
+@script autista2
+say autista CAPO D'ORLANDO? SALITE! DICONO CHE LASSU' NEVICHI DA GIORNI. A LUGLIO. MAH.
+@end
+@script cartello_bus
+note FERMATA: AUTOBUS PER CAPO D'ORLANDO (VERSO DESTRA).
+@end
+@script stud3
+say studente STAVO STUDIANDO ANALISI. POI E' ENTRATA LA NEBBIA E HO DIMENTICATO TUTTO. ...NO, ASPETTA, QUELLO ERA GIA' SUCCESSO PRIMA.
+@end
+@script francesco26
+say francesco MATTIA! GIUSEPPE! SAPETE CHE DA PICCOLO A CAPO D'ORLANDO FACEVO L'ALBUM DELLE FIGURINE? MI MANCAVANO SEI FIGURINE. SEI!
+say francesco NON L'HO MAI FINITO. E' IL GRANDE RIMPIANTO DELLA MIA VITA. ...INSIEME A QUELLA VOLTA CHE HO PRESO 18 AD ANALISI.
+@end
+@script francesco26b
+say francesco RAGAZZI! STAMATTINA HO TROVATO IL MIO VECCHIO ALBUM... ED E' COMPLETO! NON MI RICORDO COME, MA E' COMPLETO!
+say francesco NELL'ULTIMA PAGINA C'E' SCRITTO, CON UNA CALLIGRAFIA DA BAMBINO: "GRAZIE AI DUE SIGNORI CON I PICCOLI IN SPALLA". CHISSA' CHI ERANO.
+@end
+@script bidello1
+say bidello I CORRIDOI PIENI DI NEBBIA, I MOSTRI NELLE AULE... E POI CHI PULISCE? SEMPRE IO.
+@end
+@script bidello2
+say bidello VOI DUE! AVETE L'ARIA DI CHI SA MENARE LE MANI. NELLO SCANTINATO SI SONO RIFUGIATI UN PO' DI MOSTRI. LA SFIDA DEL BIDELLO: TRE ROUND. CI STATE?
+say M SFIDA ACCETTATA!
+battle g_bid1
+say bidello NON MALE! SECONDO ROUND!
+battle g_bid2
+say bidello E ADESSO IL BOSS DELLO SCANTINATO... CHE IN REALTA' E' UN PROFESSORE CHE NON VOLEVA ANDARE IN PENSIONE.
+battle g_bid3
+say bidello CAMPIONI! ECCO IL MIO TESORO: L'OROLOGIO CHE HO TROVATO NEL CORRIDOIO NEL 2012. FA TIC TAC AL CONTRARIO.
+give gear:8
+flag 71
+@end
+@script bidello3
+say bidello CAMPIONI DEL CORRIDOIO! SE PASSATE DI QUI, PULITEVI LE SCARPE.
+@end
+
+@script garbo1
+say garbo LA MACCHINA E' PRONTA. ENTRATE NEL CERCHIO DI LUCE E VI RITROVERETE NEL 2012, NEL POSTO DOVE E' ARRIVATO IL SEGNALE: IL FARO DI CAPO D'ORLANDO.
+say garbo BIP RESTERA' IN CONTATTO CON ME. E RICORDATE: NON TOCCATE NIENTE NEL PASSATO. ...TRANNE GLI ALIENI. QUELLI TOCCATELI FORTE.
+@end
+@script garbo2
+say garbo IL PHON FUNZIONA? E' QUELLO DI MIA MOGLIE. SE TORNA A CASA E NON LO TROVA, NEL 2026 SI APRE UN ALTRO TIPO DI VARCO.
+@end
+@script garbo3
+say garbo UNA NAVE ALIENA NEL MARE DI CAPO, NEL 2012! E LA SUA MAPPA PORTA AI NEBRODI... LA', NEL BOSCO SONNOLENTO, LA NEBBIA E' PIU' FITTA CHE MAI.
+@end
+@script garbo4
+say garbo NON... NON MI SENTO BENE. MI VEDO LE MANI E NON LE VEDO. SALVATE IL ME DI ALLORA, RAGAZZI. LA CHIAVE CELESTE VI PORTERA' SULLA LORO NAVE.
+@end
+@script garbo5
+say garbo SONO DI NUOVO... INTERO! AVETE SALVATO IL ME DEL 2012. E COMUNQUE DA GIOVANE ERO PROPRIO UN BEL RAGAZZO, VERO?
+@end
+@script garbo6
+say garbo I CINQUE CRISTALLI DEL TEMPO! HANNO APERTO UN VARCO TUTTO LORO, LI' IN BASSO A SINISTRA. NON SO DOVE PORTI. E NON SO SE VOGLIO SAPERLO.
+@end
+@script garbo_svanito
+say garbo SONO... ANCORA... QUI... PIU' O MENO. ANDATE SULLA NAVE, PRESTO!
+@end
+@script distributore1
+say distributore BZZT. BENVENUTI AL DISTRIBUTORE AUTOMATICO DI UNIPA. ACCETTIAMO MONETE. NON RESTITUIAMO IL RESTO DAL 2009.
+shop unipa
+@end
+
+@script lab_phon
+music UNIPA
+actor garbo2 garbo 15 3
+say garbo SIETE TORNATI! E... CHI SONO QUESTI DUE CHE AVETE IN SPALLA?!
+say m SIAMO NOI! CIOE' LORO! CIOE'... SIAMO NOI DA PICCOLI!
+say g LO SAI CHE NEL FUTURO MATTIA HA ANCORA LO STESSO TAGLIO DI CAPELLI? CHE TRISTEZZA.
+say garbo UN PARADOSSO TEMPORALE CON LE GAMBE CORTE. BENE, BENE. E LA NEBBIA? AVETE DETTO CHE BLOCCA LA STRADA PER IL MOLO?
+say M SI', PROF. UN MURO DI NEBBIA SPESSA. NON SI PASSA.
+say garbo LA NEBBIA E' ACQUA FREDDA. CI VUOLE ARIA CALDA. E IO HO... QUESTO!
+sfx POWER
+learn 2
+say garbo IL PHON DI MIA MOGLIE, MODIFICATO DA ME: SCIOGLIE IL GHIACCIO, SPAZZA VIA LA NEBBIA E STORDISCE I BRUMANTI. SI', LI CHIAMO COSI'. "BRUMANTI". BELLO, NO?
+say garbo LA MACCHINA PUO' DI NUOVO RIPORTARVI AL FARO. ANDATE: IL MOLO VI ASPETTA.
+hide garbo2
+@end
+
+@script faro_arrivo
+music BEACH
+say B BIP-BIP! (ARRIVO COMPLETATO. ANNO: 2012. LUOGO: IL FARO DI CAPO D'ORLANDO. TEMPERATURA: TROPPO BASSA PER LUGLIO.)
+say M CAPO D'ORLANDO... NEL 2012! GUARDA, GIUSEPPE: LE BARCHE, IL FARO... E' TUTTO COME ALLORA!
+say G IO DA PICCOLO VENIVO QUI A PESCARE. NON PRENDEVO MAI NIENTE, PERO' MI DIVERTIVO.
+say B BIP. (QUEL VARCO DIETRO DI VOI E' NATO CON IL SEGNALE: COLLEGA QUESTO FARO NEL 2012 E LO STESSO FARO NEL 2026. PER ORA E' INSTABILE.)
+say B BIP-BIP! (RILEVO GRIDA DI BAMBINI SULLA SPIAGGIA. ANDATE A DESTRA!)
+@end
+@script faro26
+say guardiano IL FARO E' SPENTO DA QUANDO E' ARRIVATA LA NEBBIA. LE NAVI NON VEDONO NIENTE... E IO NON MI RICORDO PIU' PERCHE' LO ACCENDEVO.
+say guardiano DA QUELLA PARTE C'E' IL PAESE. UNA VOLTA CI SI ARRIVAVA DALLA SPIAGGIA, MA ORA IL MARE E' GHIACCIATO E LA STRADA E' CHIUSA.
+@end
+
+@script spiaggia_piccoli
+music BATTLE
+actor pm piccolo_mattia 16 6
+actor pg piccolo_giuseppe 17 6
+actor b1 foe:BRUMINO 19 6
+actor b2 foe:GHIACCIOLO 20 5
+say m VATTENE, MOSTRO DI GELATO! HO UN MARTELLO E NON HO PAURA DI USARLO!
+say g E IO HO UNA FIONDA! ...E UN PANINO, SE SERVE.
+say M QUEI DUE BAMBINI... GIUSEPPE, MA QUELLO SONO IO!
+say G E QUELLO CON LA FIONDA SONO IO! NON MI RICORDAVO DI ESSERE COSI' CORAGGIOSO. NE' COSI' BASSO.
+say M FORZA, AIUTIAMOLI!
+battle g_kids
+hide b1
+hide b2
+music BEACH
+say m GRAZIE, SIGNORI! MA... TU SEI UGUALE A ME! SEI MIO ZIO?
+say M SONO... UN TUO PARENTE MOLTO STRETTO. MOLTO, MOLTO STRETTO.
+say g E TU HAI I MIEI STESSI OCCHI! E LA MIA STESSA FAME. TI SENTO LO STOMACO DA QUI.
+say B BIP-BIP! (ATTENZIONE: NON DITE AI PICCOLI CHI SIETE. RISCHIO DI PARADOSSO. E DI DOMANDE IMBARAZZANTI.)
+say m QUEI MOSTRI SONO ARRIVATI CON LA COMETA CHE E' CADUTA IN MARE, VICINO AL MOLO. VENIAMO CON VOI! CI METTIAMO IN SPALLA, COSI' FACCIAMO PRIMA!
+say G IN SPALLA? ...VA BENE. MA NIENTE SABBIA NELLE ORECCHIE.
+hide pm
+hide pg
+flag 2
+sfx POWER
+note I PICCOLI VIAGGIANO CON VOI!|IN BATTAGLIA: C FA ATTACCARE IL PICCOLO MATTIA, S IL PICCOLO GIUSEPPE (IL BLOCCO ROSA SOPRA LA TESTA).|IN DIFESA, QUANDO VEDI LAMPEGGIARE UN PICCOLO, PREMI IL SUO TASTO: SALE SULLA TESTA E COLPISCE COL MARTELLO.
+note SULLA MAPPA: L'AZIONE "PICCOLI" (S PER SCEGLIERLA, C PER USARLA) FA SCENDERE I PICCOLI.|DA SOLI PASSANO NEI CUNICOLI, DOVE I GRANDI NON ENTRANO, E COL MARTELLINO AZIONANO LE LEVE.|PER RIUNIRVI: TORNATE DAI GRANDI, OPPURE AZIONE "RIUNITEVI".
+say B BIP! (IL CANCELLO A DESTRA SI APRE CON UNA LEVA. LA LEVA E' OLTRE QUEL MURETTO... C'E' UN BUCO PICCOLO PICCOLO.)
+music ROOM
+@end
+@script bimba12
+say bimba LA SETTIMANA SCORSA E' CADUTA UNA COMETA IN MARE. DA ALLORA L'ACQUA E' GELATA. MIO PAPA' DICE CHE E' COLPA DEL GOVERNO.
+@end
+@script nonna12
+say nonna BENVENUTI AL LIDO DI NONNA PINA! ...SI', SONO NONNA ANCHE SE HO SOLO CINQUANT'ANNI: HO COMINCIATO PRESTO. GRANITA, ARANCINI, CANNOLI!
+shop lido
+@end
+@script nonna12b
+say nonna I GELSI? QUELLO DELLA PIAZZA E' IL PIU' BUONO DEL PAESE. CI FACCIO IL GELATO DA QUANDO ERO RAGAZZA. LO FARO' FINCHE' CAMPO!
+shop lido
+@end
+@script pfra1
+say pfra CIAO! IO SONO FRANCESCO, HO OTTO ANNI E MEZZO. STO FACENDO L'ALBUM DEI CALCIATORI E MI MANCANO SEI FIGURINE!
+say pfra IL VENTO GELATO MI HA FATTO VOLARE VIA LE BUSTINE. SONO FINITE DAPPERTUTTO... SE LE TROVATE ME LE PORTATE? VI DO UNA COSA BELLISSIMA!
+say g SEI FIGURINE? LE TROVIAMO NOI! IO SONO BRAVISSIMO A TROVARE LE COSE. TRANNE I CALZINI.
+flag 60
+@end
+@script pfra2
+say pfra NE AVETE TROVATE? NE MANCANO SEI IN TUTTO. NON MOLLATE! FORSE ALCUNE SONO VOLATE... MOLTO LONTANO. ANCHE NEL TEMPO, CHISSA'.
+@end
+@script pfra3
+say pfra TUTTE E SEI! L'ALBUM E' COMPLETO! E' IL GIORNO PIU' BELLO DELLA MIA VITA!
+say pfra ECCO: GLI OCCHIALI DA SOLE DI MIO ZIO. LI USAVA SUL PESCHERECCIO. SONO MAGICI: QUANDO LI METTI DIVENTI PIU' VELOCE. CREDO.
+give gear:10
+say pfra SCRIVO UNA DEDICA NELL'ULTIMA PAGINA: "GRAZIE AI DUE SIGNORI CON I PICCOLI IN SPALLA". COSI' NON ME LO SCORDO MAI!
+flag 61
+@end
+@script pfra4
+say pfra QUANDO SARO' GRANDE VOGLIO ANDARE ALL'UNIVERSITA' A PALERMO. COSI' NESSUNO MI DIRA' PIU' CHE SONO PICCOLO.
+@end
+@script bimbo12
+say bimbo MIO NONNO DICE CHE QUEST'ESTATE E' LA PIU' STRANA DI SEMPRE. IO DICO CHE E' LA PIU' BELLA: HO VISTO UN ALIENO!
+@end
+
+@script paese_seme
+actor pm piccolo_mattia 16 12
+actor pg piccolo_giuseppe 17 12
+say g ASPETTATE! QUESTO E' IL SEME DI CARRUBO CHE MI HA DATO NONNA PINA. DICE CHE I CARRUBI VIVONO CENT'ANNI!
+say m PIANTIAMOLO VICINO AL CANALE! COSI' QUANDO SAREMO GRANDI CI SARA' UN ALBERO ENORME, TUTTO NOSTRO!
+move pm 19 5
+move pg 20 5
+wait 30
 sfx LIFE
-battle g_conte2
-music TOWN
-say C NO... NOOO... IL MIO VENTO... SI STA SGONFIANDO...
-say C ...FA FRESCO. CHE BELLO, IL FRESCO. ERA DA SECOLI CHE NON SENTIVO UN PO' DI FRESCO.
-say O L'ARANCINA D'ORO! E' LIBERA! E PROFUMA DI NUOVO DI ZAFFERANO E DI SOLE!
-say M CE L'ABBIAMO FATTA, GIUSEPPE!
-say G SI'... E ORA POSSIAMO FARE QUEL PISOLINO?
-say O PRIMA LA FESTA. TUTTA CAPO D'ORLANDO VI ASPETTA. E POI LA PASTA CON LE SARDE DI NONNA PINA. NON SI DICE DI NO ALLA NONNA.
-warp capo_piazza 15 10
-actor orlandino orlandino 16 7 14
-actor arancina arancina 15 7 20
-actor nonnafin nonna 13 9
-actor paolofin paolo 18 9
-actor andreasfin andreas 11 10
-actor andreagfin andreag 20 10
-actor francescofin francesco 9 9
-actor polverino polverino 22 7 6
+flag 14
+say g ECCO FATTO! CRESCI, ALBERELLO! CRESCI TANTO!
+say M (GIUSEPPE... TU TE LO RICORDI, QUESTO ALBERO?)
+say G (NO... MA NEL 2026, LI' SUL CANALE, C'E' UN CARRUBO GIGANTE. LO CHIAMANO "L'ALBERO DEI DUE PICCOLI"...)
+move pm 16 12
+move pg 17 12
+hide pm
+hide pg
+say B BIP-BIP! (ANALISI: LA STRADA A DESTRA, VERSO IL MOLO, E' CHIUSA DA UN MURO DI NEBBIA SOLIDA. SERVE CALORE. MOLTO CALORE.)
+say B BIP! (IL PROF. GARBO HA SEMPRE UN PHON NEL LABORATORIO. NEL 2026. TORNIAMO DAL VARCO DEL FARO E POI IN AUTOBUS FINO A UNIPA!)
+@end
+@script gelso12
+say M UN ALBERO DI GELSO, CARICO DI MORE NERE. BUONISSIME... MA MACCHIANO TUTTO.
+@end
+@script gelso12b
+say M I GELSI NERI PER LA NONNA PINA DEL 2026! NE RACCOGLIAMO UN CESTINO.
+sfx LIFE
+flag 63
+note AVETE RACCOLTO UN CESTINO DI GELSI NERI DEL 2012. NONNA PINA (QUELLA DEL 2026) NE SARA' FELICE.
+@end
+@script gelso12c
+say G NE ABBIAMO GIA' PRESI ABBASTANZA. SE NE MANGIO ANCORA DIVENTO VIOLA.
+@end
+@script pesc12
+say pescatore LA COMETA E' CADUTA LAGGIU', OLTRE IL MOLO. DA ALLORA ESCONO MOSTRI DI NEBBIA E IL MARE GELA. E LA NEBBIA HA CHIUSO LA STRADA!
+@end
+@script pesc12b
+say pescatore LA NAVE ALIENA E' SPENTA E IL MARE E' TORNATO TIEPIDO. STASERA SI PESCA! ...BEH, SI PROVA.
+@end
+@script cont12
+say contadino IL MIO TRATTORE NON PARTE: IL GASOLIO E' GHIACCIATO. A LUGLIO! QUI SUCCEDE QUALCOSA DI GROSSO.
+@end
+@script cont12b
+say contadino DICONO CHE NEI NEBRODI LA GENTE SI ADDORMENTA E NON SI SVEGLIA PIU'. COLPA DI UNA NEBBIA STRANA. STATE ATTENTI.
+@end
+@script bimba12b
+say bimba HO FATTO UN PUPAZZO DI NEVE! A LUGLIO! LO CHIAMO "OLAF DI CAPO". ...NON DITELO A NESSUNO, MI VERGOGNO DEL NOME.
+@end
+@script cartello_nebrodi
+note A SINISTRA: STRADA PER I NEBRODI (CHIUSA PER NEBBIA).
+@end
+@script cartello_molo
+note A DESTRA: IL MOLO.
+@end
+@script ceppo26
+say M QUI NEL 2012 C'ERA UN GELSO CARICO DI MORE. ADESSO E' RIMASTO SOLO IL CEPPO, COPERTO DI NEVE.
+@end
+@script nonna26
+say nonnaV OH... CHE BEI RAGAZZI. MI RICORDATE DUE SIGNORI CHE VENNERO AL MIO LIDO, TANTI ANNI FA. CON DUE BAMBINI IN SPALLA.
+say nonnaV SAPETE COSA MI MANCA? IL GELATO DI GELSI NERI. L'ALBERO DELLA PIAZZA E' MORTO DA ANNI. SE SOLO POTESSI ASSAGGIARLO UN'ULTIMA VOLTA...
+flag 62
+@end
+@script nonna26b
+say nonnaV I GELSI DI UNA VOLTA... ERANO DOLCISSIMI. QUELL'ALBERO STAVA LI', DOVE ORA C'E' IL CEPPO. NEL 2012 ERA PIENO DI MORE.
+@end
+@script nonna26c
+say nonnaV GELSI NERI?! FRESCHI COME... COME QUELLI DEL 2012! MA COME AVETE FATTO?
+say M DICIAMO CHE CONOSCIAMO UNA SCORCIATOIA.
+sfx LIFE
+say nonnaV ECCO: I GUANTI CHE USAVO PER IMPASTARE. CON QUESTI LE MANI NON SI STANCANO MAI. E QUESTI GELATI PER IL VIAGGIO!
+give gear:9
+give item:2:3
+flag 64
+@end
+@script nonna26d
+say nonnaV IL GELATO DI GELSI... MI SEMBRA DI ESSERE DI NUOVO GIOVANE. GRAZIE, RAGAZZI.
+@end
+@script pesc26
+say pescatore UNA VOLTA QUI SI PESCAVA. ORA IL MARE E' DURO COME IL MARMO. E NESSUNO SE NE STUPISCE... COME SE FOSSE SEMPRE STATO COSI'.
+@end
+@script cont26
+say contadino L'ESTATE? COS'E' L'ESTATE? AH, SI'... QUELLA COSA CON IL SOLE. NON ME LA RICORDO BENE.
+@end
+@script autista26
+say autista L'AUTOBUS PER PALERMO, PER UNIPA! SALITE DA QUESTA PARTE, A SINISTRA.
+@end
+@script paese26_albero
+say m IL NOSTRO CARRUBO! E' DIVENTATO ENORME! I RAMI FANNO UN PONTE SUL CANALE!
+say g L'ABBIAMO PIANTATO DIECI MINUTI FA E HA GIA' QUATTORDICI ANNI. LA NATURA E' VELOCISSIMA.
+say B BIP. (NON E' LA NATURA. E' IL TEMPO. QUELLO CHE FATE NEL 2012 RESTA NEL 2026.)
+@end
+@script pescg
+say M QUESTO PESCATORE E' CHIUSO IN UN BLOCCO DI GHIACCIO! E' VIVO, MA NON PUO' PARLARE.
+say B BIP. (IL GHIACCIO DEI BRUMANTI SI SCIOGLIERA' QUANDO SARA' SCONFITTO CHI LO COMANDA.)
+@end
+@script pescm
+say pescatore BRRR! GRAZIE, RAGAZZI! QUEL GENERALE MI AVEVA CONGELATO PERCHE' GLI AVEVO DETTO CHE AVEVA IL CAPPELLO STORTO.
+@end
+@script mar12
+say marinaio LA COMETA, DICE LA GENTE. MA LE COMETE NON HANNO LE LUCI E LE PORTE. QUELLA LAGGIU' E' UNA NAVE!
+@end
+@script mar12b
+say marinaio UNA NAVE ALIENA AL MIO MOLO. QUANDO LO RACCONTO AL BAR NESSUNO MI CREDERA'. COME QUANDO HO PESCATO IL TONNO DA DUE QUINTALI.
+@end
+
+@script molo_boss
+music VILLAIN
+actor gen foe:GENERALE_GRANDINE 35 11
+actor b1 foe:BRUMINO 33 10
+say generale ALT! CHI VA LA'? DUE UMANI GRANDI E DUE UMANI PICCOLI! IL PEGGIOR TIPO DI UMANI!
+say generale IO SONO IL GENERALE GRANDINE, DELL'ESERCITO DEI BRUMANTI! QUESTA E' LA NOSTRA NAVE ESPLORATRICE, E VOI NON LA TOCCHERETE!
+say M CHE CI FATE QUI? PERCHE' STATE CONGELANDO TUTTO?
+say generale ORDINI DEL CAPO! IL SILENZIO E IL FREDDO, PER SEMPRE! NIENTE PIU' ESTATE, NIENTE PIU' CICALE, NIENTE PIU' MUSICA DALLE MACCHINE!
+say g IO NON VOGLIO UN MONDO SENZA ESTATE! E SENZA GRANITE!
+say generale ALLORA SARETE I PRIMI A ESSERE GRANDINATI! ALL'ATTACCO!
+battle g_grandine
+hide gen
+hide b1
+music BEACH
+sfx THUD
+say generale NO... LA MIA GRANDINE... SI SCIOGLIE...
+say B BIP-BIP! (LA NAVE E' SPENTA. HO SCARICATO LA SUA MAPPA: IL SEGNALE DEL CAPO VIENE DAI NEBRODI. DAL BOSCO SONNOLENTO.)
+actor as andreas 30 9
+move as 32 10
+say andreas RAGAZZI! FINALMENTE VI TROVO!
+say M ANDREA?! ANDREA SAPIENZA? CHE CI FAI NEL 2012?
+say andreas IL PROF. GARBO MI HA MANDATO CON LA MACCHINA. DICE CHE VI SERVE UNO CHE SA ORIENTARSI NEI BOSCHI. E IO SUI NEBRODI CI SONO CRESCIUTO!
+say g CHI E' QUESTO? E' FORTE? E' GRANDE?
+say andreas PIU' GRANDE DI QUANTO PENSI, PICCOLETTO. PIU' DI QUANTO PENSI.
+say andreas VI ASPETTO ALL'INGRESSO DEL BOSCO. DALLA PIAZZA, LA STRADA A SINISTRA.
+move as 30 9
+hide as
+flag 15
+note SI E' APERTA LA STRADA PER I NEBRODI (DALLA PIAZZA DEL PAESE, A SINISTRA).
+@end
+
+@script bosco_arrivo
+music DREAM
+actor as andreas 22 14
+actor papa contadino 18 13
+say papa AIUTO! QUALCUNO MI AIUTI! IL MIO PAOLO... IL MIO BAMBINO!
+say andreas CALMA, SIGNORE. CHE E' SUCCESSO?
+say papa UNA NEBBIA VIOLA L'HA AVVOLTO COME UN BOZZOLO E L'HA PORTATO NEL CUORE DEL BOSCO! E TUTTI QUELLI CHE CI ENTRANO SI ADDORMENTANO!
+say g PAOLO? IO CONOSCO UN PAOLO! HA SETTE ANNI E TIRA FORTISSIMO A PALLONE!
+say M (PAOLO ZINGALES... DA PICCOLO. GIUSEPPE, DOBBIAMO SALVARLO!)
+say andreas IL CUORE DEL BOSCO E' A NORD, OLTRE LO STECCATO. SERVE UN SALTO BELLO ALTO PER SUPERARLO.
+say andreas VI ASPETTO DI LA'. IO, NEL FRATTEMPO, ANNUSO UN PO' QUESTA NEBBIA... HA UN ODORE STRANO. SA DI ZUCCHERO FILATO.
+say M ANDREA, NON ANNUSARE LA NEBBIA STRANA!
+move as 21 1 3
+hide as
+hide papa
+@end
+@script dorme1
+say contadino ZZZ... NO, MAMMA, ALTRI CINQUE MINUTI... ZZZ...
+@end
+@script dorme2
+say contadina ZZZ... LA PASTA CON LE SARDE... CON IL FINOCCHIETTO... ZZZ...
+@end
+@script papa_paolo
+say contadino IL MIO PAOLO E' NEL CUORE DEL BOSCO... VI PREGO, RIPORTATEMELO!
+@end
+@script papa_paolo2
+say contadino PAOLO E' SALVO! NON SO COME RINGRAZIARVI. ...ANZI, LO SO: NIENTE, PERCHE' SONO UN CONTADINO E NON HO SOLDI. MA VI VOGLIO BENE!
+@end
+@script venditore_bosco
+say venditore MERCE PER VIAGGIATORI ASSONNATI! CAFFE' FORTISSIMO, ROBA CHE TIENE SVEGLIO UN GHIRO!
+shop bosco
+@end
+@script bosco_pallone
+sfx LIFE
+note IN UN ANGOLO NASCOSTO C'E' UN PALLONE DA CALCIO, TUTTO GRAFFIATO. DEVE ESSERE QUELLO DEL PICCOLO PAOLO!
+@end
+
+@script bosco_boss
+music VILLAIN
+actor mago foe:MAGO_SBADIGLIO 17 3
+actor as andreas 13 8
+say mago UAAAAH... CHI OSA SVEGLIARMI? IO SONO IL MAGO SBADIGLIO, IL BRUMANTE CHE FA DORMIRE IL MONDO.
+say M LIBERA SUBITO IL BAMBINO!
+say mago IL PICCOLO PAOLO? DORME COSI' BENE NEL SUO BOZZOLO... COME DORMIRA' TUTTA LA SICILIA, QUANDO IL CAPO AVRA' FINITO. NIENTE PIU' RUMORE. MAI PIU'.
+say andreas EHI, RAGAZZI... QUESTA NEBBIA SA DAVVERO DI ZUCCHERO FILATO... *SNIFF*
+say mago CONTRO DI ME, ALLORA! VI FARO' DORMIRE COME GHIRI!
+battle g_sbadiglio
+music VILLAIN
+say mago UAAH... NON CE LA FACCIO... A RESTARE SVEGLIO... MA VI LASCIO UN REGALO: LA NEBBIA GONFIANTE!
+sfx ROAR
+shake 30
+hide mago
+say andreas *SNIFF*... OH NO. MI SENTO... GONFIO. MOLTO GONFIO. MOLTO, MOLTO, MOLTO...
+sfx POWER
+shake 60
+hide as
+actor ag andrea_gigante 13 7
+say g ANDREA E' DIVENTATO ENORME! E' ALTO COME UNA CASA! COME DUE CASE!
+say andreas COSA... CHI... DOVE SONO? MI GIRA LA TESTA... HO UN PO' DI FAME...
+say M ANDREA, CALMO! RESPIRA! ...ANZI, NO, NON RESPIRARE!
+say andreas UUUUH... *INSPIRA*
+sfx SPIN
+shake 40
+hide ag
+page ANDREA GIGANTE HA INSPIRATO TUTTO:|LA NEBBIA, LE FOGLIE, DUE FUNGHI...|E ANCHE VOI.
+warp corpo_polmoni 3 7
+music BODY
+say B BIP-BIP! (POSIZIONE: L'INTERNO DI ANDREA SAPIENZA. PRECISAMENTE: I POLMONI. ODORE: ZUCCHERO FILATO.)
+say g SIAMO DENTRO ANDREA! CHE SCHIFO! CHE FIGATA! CHE SCHIFO!
+say m E' TUTTO ROSA E MORBIDO. COME UN CANNOLO GIGANTE.
+say B BIP. (ANDREA FUORI E' CONFUSO E NON SI MUOVE. SE RAGGIUNGIAMO IL SUO CERVELLO, POSSIAMO AIUTARLO DA DENTRO. IL CERVELLO E' A DESTRA, OLTRE I NERVI.)
+@end
+@script ppaolo1
+say paolo GRAZIE! ERO NEL BOZZOLO E SOGNAVO DI SEGNARE ALLA FINALE DEI MONDIALI. STAVO PER TIRARE IL RIGORE!
+say paolo PERO' HO PERSO IL MIO PALLONE NEL BOSCO... E' IN UN POSTO STRETTO STRETTO, DOVE I GRANDI NON PASSANO. ME LO RIPORTATE?
+flag 65
+@end
+@script ppaolo2
+say paolo IL MIO PALLONE E' NEL BOSCO, IN UN ANGOLO CHIUSO DAGLI ALBERI. CI SI ENTRA SOLO DA UN BUCO PICCOLO.
+@end
+@script ppaolo3
+say paolo IL MIO PALLONE! LO SAPEVO CHE LO AVRESTE TROVATO! ECCO, PRENDETE LE MIE SCARPE DA CALCETTO DI RISERVA. CON QUESTE SI CORRE COME IL VENTO!
+give gear:7
+flag 67
+@end
+@script ppaolo4
+say paolo DA GRANDE VOGLIO FARE IL CALCIATORE. O L'INGEGNERE. O TUTTE E DUE: L'INGEGNERE CHE TIRA I RIGORI.
+@end
+
+@script globulo1
+say globulo SONO UN GLOBULO ROSSO! PORTO L'OSSIGENO! VOI SIETE... VIRUS? NO, AVETE TROPPE GAMBE.
+say globulo IL CERVELLO? SEMPRE DRITTO, OLTRE IL NODO DI SANGUE (UN COLPO DI MARTELLO E PASSATE) E IL RUSCELLO.
+@end
+@script cervello_cammina
+music BODY
+sfx POWER
+say B BIP-BIP! (TRE NERVI ATTIVATI. COLLEGAMENTO CON LE GAMBE: STABILITO.)
+say M ANDREA! CI SENTI? SIAMO NOI, DENTRO LA TUA TESTA!
+say andreas (UNA VOCE NELLA MIA TESTA... SARA' LA COSCIENZA. NON LE HO MAI DATO RETTA. MA FORSE E' IL CASO DI COMINCIARE.)
+say B BIP! (DA QUI POSSIAMO GUIDARE ANDREA. AL "POSTO DI GUIDA" SI VA FUORI. FUORI, CON S SI TORNA QUI DENTRO.)
+flag 3
+note ANDREA GIGANTE CAMMINA! FUORI LO GUIDI CON LE FRECCE.|PIU' AVANTI: A PER I PUGNI, B PER IL FUOCO (QUANDO LI AVRETE SBLOCCATI DA DENTRO).|S: TORNA DENTRO ANDREA.
+warp gigante_bosco 6 11
+music GIANTW
+@end
+@script guida_npc
+say neurone SONO UN NEURONE! IL MIO LAVORO E' PENSARE. DI SOLITO PENSO AL PRANZO. VOLETE USCIRE A GUIDARE ANDREA?
+outside
+@end
+@script gigante_braccia
+say andreas UN MURO DI MASSI! SE RIUSCISSI A MUOVERE LE BRACCIA... MA SONO COME ADDORMENTATE.
+say B BIP-BIP! (I NERVI DEL BRACCIO SONO INTORPIDITI DALLA NEBBIA. TORNATE DENTRO, CON S, E ANDATE NEL BRACCIO: E' A DESTRA DEL CERVELLO.)
+@end
+@script braccio_pugno
+sfx POWER
+say B BIP-BIP! (NERVO DEL BRACCIO RIATTIVATO! ANDREA PUO' DARE PUGNI: FUORI, PREMI A.)
+flag 4
+say g FORZA ANDREA! SPACCA TUTTO! ...TRANNE NOI, CHE SIAMO DENTRO.
+outside
+@end
+@script gigante_ghiaccio
+say andreas UN MURO DI GHIACCIO! I PUGNI RIMBALZANO... SERVIREBBE IL FUOCO. IL FUOCO DEL MIO TOTEM...
+say G IL TOTEM? QUELLO CHE ANDREA PORTA SEMPRE CON SE'?
+say B BIP. (ANDREA L'HA... INGOIATO QUANDO E' DIVENTATO GIGANTE. E' NELLO STOMACO. TORNATE DENTRO: LO STOMACO E' SOTTO IL CERVELLO.)
+@end
+@script stomaco_boss
+music VILLAIN
+actor re foe:RE_DEI_GERMI 19 7
+say re_germi AH-AH! SONO IL RE DEI GERMI! QUESTO STOMACO E' IL MIO REGNO E QUESTO TOTEM E' IL MIO TRONO!
+say M QUEL TOTEM E' DI ANDREA! RIDALLO!
+say re_germi MAI! E' CALDO, E' COMODO, E' IL TRONO PIU' BELLO CHE ABBIA MAI AVUTO. DI SOLITO MI SIEDO SU UNA LENTICCHIA.
+battle g_germi
+hide re
+music BODY
+sfx POWER
+say B BIP-BIP! (IL TOTEM SI E' RIACCESO! ANDREA PUO' SPUTARE FUOCO: FUORI, PREMI B.)
+flag 5
+say andreas (CHE BRUCIORE DI STOMACO... MA E' UN BRUCIORE BUONO. MI SENTO PIENO DI ENERGIA!)
+outside
+@end
+@script gigante_trivella
+music GIANT
+say andreas QUELLA MACCHINA... STA BUCANDO LA MONTAGNA E SPARA NEBBIA! E' DA LI' CHE VIENE TUTTO!
+say B BIP-BIP! (TRIVELLA BRUMANTE! BATTAGLIA GIGANTE: A PER ATTACCARE. IN DIFESA, A PER IL PUGNO E B PER ABBASSARTI.)
+battle g_trivella
+music DREAM
+sfx THUD
+say andreas L'HO RIDOTTA A UN CAVATAPPI! ...EH? MI SENTO... SGONFIARE...
+page LA NEBBIA GONFIANTE SE NE VA...|ANDREA TORNA DELLA SUA MISURA|E VOI TORNATE ALL'ARIA APERTA.
+flag 27
+warp bosco_cuore12 17 8
+music DREAM
+actor as andreas 15 8
+say andreas EHI... SIETE USCITI. DA DOVE SIETE USCITI? ...NO, NON VOGLIO SAPERLO.
+say paolo DOVE SONO? HO SOGNATO UN GIGANTE CHE PICCHIAVA UNA TRIVELLA!
+say g PAOLO! SEI LIBERO! IO SONO GIUSEPPE, LUI E' MATTIA. TI PIACE IL PALLONE? A NOI SI'!
+say andreas LA TRIVELLA VENIVA DAI BRUMANTI DELL'ETNA. HANNO UNA BASE SUL VULCANO: VOGLIONO SPEGNERE IL CALORE DELLA SICILIA!
+say andreas IO HO CONSERVATO UN PO' DI QUELLA NEBBIA GONFIANTE IN UN BARATTOLO. NON SI SA MAI. ANDIAMO ALL'ETNA: LA STRADA E' A NORD.
+say B BIP. (TENERE NEBBIA MAGICA IN UN BARATTOLO DI MARMELLATA: PESSIMA IDEA. MA FORSE UTILE.)
+hide as
+@end
+
+@script etna_arrivo
+music MOUNT
+actor as andreas 22 15
+say andreas IL MONTE FUMOSO! L'ETNA! GUARDATE: LASSU', VICINO AL CRATERE, CI SONO LE TORRI DEI BRUMANTI.
+say G E IN MEZZO C'E' UN FIUME DI LAVA. A MENO CHE QUALCUNO NON SAPPIA NUOTARE NELLA LAVA, NON SI PASSA.
+say B BIP-BIP! (RILEVO UN VARCO TEMPORALE A DESTRA. PORTA ALLO STESSO POSTO, NEL 2026. NEL 2026 I BRUMANTI HANNO GIA' CONGELATO IL VULCANO.)
+say M SE LA LAVA NEL 2026 E' GHIACCIATA... CI SI CAMMINA SOPRA!
+say andreas IO VI ASPETTO AL CRATERE. CONOSCO UNA SCORCIATOIA... CHE PURTROPPO E' SOLO PER UNO.
+hide as
+@end
+@script vulc12
+say vulcanologo STRANO, STRANISSIMO. LA TEMPERATURA DEL VULCANO SCENDE OGNI GIORNO. SE CONTINUA COSI', TRA QUALCHE ANNO L'ETNA SARA' UN GHIACCIOLO.
+@end
+@script vulc26
+say vulcanologo_vecchio L'ETNA SPENTA DA QUATTORDICI ANNI... IO STUDIAVO IL VULCANO, ORA STUDIO LA NEVE. NON E' LA STESSA COSA.
+say vulcanologo_vecchio SE QUALCUNO, NEL PASSATO, AVESSE FERMATO QUELLE TRIVELLE... MA E' INUTILE PENSARCI, NO?
+@end
+
+@script cratere_boss
+music VILLAIN
+actor nev foe:CAPITANO_NEVISCHIO 18 5
+actor s1 foe:SOLDATO_BRUMANTE 16 6
+say nevischio AHOY, TERRESTRI! IO SONO IL CAPITANO NEVISCHIO, PIRATA DEL GELO E COMANDANTE DELLE TRIVELLE!
+say nevischio IL GENERALE GRANDINE? IL MAGO SBADIGLIO? DILETTANTI! IO HO GIA' QUASI CONGELATO IL CUORE DELLA MONTAGNA!
+say m HAI UNA BENDA SULL'OCCHIO! SEI UN PIRATA VERO!
+say nevischio SI', PICCOLETTO. E' UNA BENDA DI GHIACCIO. MI FA MALE L'OCCHIO DAL FREDDO, MA FA MOLTO PIRATA.
+battle g_nevischio
+hide nev
+hide s1
+sfx ROAR
+shake 60
+say nevischio AH-AH... AVETE VINTO... MA IL MIO GOLEM DI BRINA... SI E' GIA' SVEGLIATO!
+say G LA MONTAGNA TREMA! C'E' UNA COSA ENORME CHE SALE DAL CRATERE!
+actor as andreas 14 9
+say andreas E' IL MOMENTO DEL BARATTOLO! RAGAZZI, ENTRATE NELLA MIA TASCA... ANZI, NO, NELLA MIA BOCCA. E' PIU' SICURO, FIDATEVI.
+say M CHE SCHIFO.
+say G LO RIFAREI.
+sfx POWER
+shake 40
+hide as
+page ANDREA APRE IL BARATTOLO DI NEBBIA GONFIANTE...|E CRESCE, CRESCE, CRESCE.
+warp gigante_etna 4 9
+music GIANTW
+note ANDREA GIGANTE! A: PUGNO (I MASSI), B: FUOCO (IL GHIACCIO).
+@end
+@script gigante_golem
+music GIANT
+say andreas UN GOLEM FATTO DI NEVE E BRINA! BENE: IO SONO FATTO DI ARANCINI E DETERMINAZIONE!
+battle g_golem
+music VILLAIN
+sfx THUD
+page IL GOLEM DI BRINA SI SCIOGLIE NELLA LAVA.|ANDREA TORNA PICCOLO.|E SUL BORDO DEL CRATERE... QUALCUNO APPLAUDE.
+warp etna_cratere12 18 10
+actor as andreas 15 10
+actor pm piccolo_mattia 19 11
+actor pg piccolo_giuseppe 20 11
+actor rumore rumore 18 4
+say R BRAVI. BRAVISSIMI. CLAP. CLAP. CLAP.
+say M IL DOTT. RUMORE?! E' VIVO! NON ERA STATO RAPITO?
+say R RAPITO? IO? AH-AH. NO, CARO MATTIA. I BRUMANTI NON RAPISCONO NESSUNO. I BRUMANTI... OBBEDISCONO. A ME.
+sfx ROAR
+shake 30
+say R VEDETE QUESTO? E' IL CRISTALLO DEL SILENZIO. CON LUI COMANDO LA REGINA BRUMA, E LA REGINA COMANDA TUTTO IL SUO POPOLO.
+say G MA... PERCHE'? PERCHE' VUOLE CONGELARE LA SICILIA?
+say R PERCHE' ODIO IL RUMORE! LE CICALE! I MOTORINI! LE FESTE IN PIAZZA! I CLACSON! LA GENTE CHE PARLA AL TELEFONO SUL TRENO!
+say R CON IL FREDDO E LA NEBBIA, TUTTO TACE. LA GENTE RESTA A CASA. DORME. DIMENTICA L'ESTATE. E FINALMENTE... SILENZIO.
+say andreas E' IL PIANO PIU' TRISTE CHE ABBIA MAI SENTITO. E IO HO SENTITO IL PIANO DI STUDI DI INGEGNERIA.
+say R E NON E' FINITA. SAPETE DOV'E' IL GIOVANE GARBO, IL GARBO DEL 2012? E' SULLA MIA NAVE. SENZA DI LUI, LA MACCHINA DEL TEMPO NON VERRA' MAI INVENTATA.
+say R E NESSUNO POTRA' PIU' VENIRE A DISTURBARMI. ...ANZI, VISTO CHE CI SONO, PRENDO ANCHE QUESTI DUE.
+sfx SPIN
+move pm 18 5 4
+move pg 18 5 4
+wait 20
+hide pm
+hide pg
+unflag 2
+flag 34
+say m AIUTO! MATTIAAAA!
+say g GIUSEPPEEE! IL MIO PANINO!
+say R SENZA I PICCOLI MATTIA E GIUSEPPE, I GRANDI MATTIA E GIUSEPPE... NON ESISTERANNO PIU'. TIC, TAC. ADDIO.
+sfx THUD
+hide rumore
+music SAD
+say M GIUSEPPE... MI VEDO LE MANI UN PO' TRASPARENTI.
+say G ANCH'IO. E HO PURE FAME. PER LA PRIMA VOLTA NELLA MIA VITA, LA FAME E' L'ULTIMO DEI MIEI PROBLEMI.
+say B BIP... BIP-BIP. (TRASMISSIONE DAL 2026: IL PROF. GARBO STA SVANENDO. DOBBIAMO TORNARE SUBITO AL LABORATORIO!)
+say andreas ANDATE. IO RESTO QUI A CONTROLLARE CHE IL VULCANO SI RIACCENDA. E... RIPORTATECI I PICCOLI.
+hide as
+timewarp lab26 14 7
+@end
+
+@script lab_fading
+music SAD
+say garbo RAGAZZI... SIETE QUI. VI VEDO... VI VEDO POCO. O SONO IO CHE MI VEDO POCO?
+say M PROF! IL DOTT. RUMORE E' IL CATTIVO! HA RAPITO IL LEI DEL 2012... E I NOI DEL 2012!
+say garbo RUMORE... ME LO SENTIVO. NON RIDEVA MAI ALLE MIE BATTUTE. E LE MIE BATTUTE SONO BELLISSIME.
+say garbo ASCOLTATE. QUESTA E' LA CHIAVE CELESTE. NEL 2012, DOPO IL SEGNALE, HO REGISTRATO LA POSIZIONE DELLA LORO NAVE MADRE: E' SOPRA IL MARE DI CAPO, NASCOSTA NELLE NUVOLE.
+sfx POWER
+flag 35
+say garbo HO APERTO UN VARCO LI' A DESTRA. VI PORTERA' A BORDO. SALVATE I PICCOLI. SALVATE IL ME GIOVANE. E SALVATE... L'ESTATE.
+say B BIP. (ANCHE IO SONO PREOCCUPATO. PERO' VOLO LO STESSO.)
+@end
+
+@script nave_arrivo
+music ALIEN
+say B BIP-BIP! (SIAMO A BORDO DELLA NAVE MADRE DEI BRUMANTI. TEMPERATURA: MENO VENTI. MORALE: BASSO.)
+say G SENZA I PICCOLI IN SPALLA MI SENTO LEGGERO... E TRISTE. NON PENSAVO CHE MI SAREBBERO MANCATI COSI'.
+say M LI RITROVIAMO, GIUSEPPE. LORO NON CI MOLLEREBBERO MAI. CIOE'... NOI NON CI MOLLEREMMO MAI.
+say B BIP. (IN BATTAGLIA SARETE SOLO IN DUE. ATTENZIONE: I SOLDATI DELLA NAVE SONO I PIU' FORTI CHE ABBIAMO INCONTRATO.)
+@end
+@script prigione_piccoli
+music BEACH
+say m MATTIA! LO SAPEVO CHE SARESTI VENUTO!
+say g GIUSEPPE! HAI PORTATO DA MANGIARE? QUI DENTRO DANNO SOLO GHIACCIOLI. SENZA GUSTO.
+say G (CHE BELLO RIVEDERLI... MI SENTO DI NUOVO INTERO. ANCHE LE MANI.)
+say m IL CATTIVO HA CHIUSO UN SIGNORE CON GLI OCCHIALI NELLA CELLA ACCANTO. NON FA ALTRO CHE PARLARE DI UN CERTO "FOURIER".
+say g E CI SONO I TUBI DELL'ARIA! SONO PICCOLI PICCOLI: CI PASSIAMO SOLO NOI. LE LEVE SONO LI' DENTRO!
+flag 2
+sfx POWER
+music ALIEN
+@end
+@script prigione_garbo
+actor gg garbo_giovane 17 3
+say garbo_giovane FINALMENTE QUALCUNO! IO SONO GIOVANNI GARBO, RICERCATORE DI UNIPA. STAVO STUDIANDO UN SEGNALE STRANISSIMO QUANDO MI HANNO RAPITO.
+say M PROF... CIOE', DOTTOR GARBO! LEI DEVE TORNARE A CASA. UN GIORNO INVENTERA' UNA COSA IMPORTANTISSIMA.
+say garbo_giovane IO? DAVVERO? IO NON RIESCO NEMMENO A FAR FUNZIONARE LA STAMPANTE DEL DIPARTIMENTO.
+say g LA STAMPANTE NON FUNZIONA NEMMENO NEL 2026. CERTE COSE NON CAMBIANO.
+say garbo_giovane AVETE DETTO... 2026? INTERESSANTE. MOLTO INTERESSANTE. MI SA CHE APPENA TORNO MI METTO A STUDIARE FOURIER... E IL TEMPO.
+say garbo_giovane IL CATTIVO E' SUL PONTE DI COMANDO, CON LA REGINA. LEI HA UN CRISTALLO ROSSO SULLA FRONTE: E' QUELLO CHE LA COMANDA. ROMPETELO!
+hide gg
+flag 41
+say B BIP-BIP! (TRASMISSIONE DAL 2026: IL PROF. GARBO HA SMESSO DI SVANIRE! HA DETTO: "ERO UN BEL RAGAZZO, EH?")
+@end
+@script celle_pesc
+say pescatore SIETE QUELLI DEL MOLO! GRAZIE! QUESTI ALIENI MI HANNO PRESO PERCHE' CANTAVO SOTTO LA DOCCIA. SONO PERMALOSI COL RUMORE.
+@end
+@script celle_bimba
+say bimba HO VISTO LA REGINA DEI BRUMANTI. NON E' CATTIVA, SECONDO ME. AVEVA GLI OCCHI TRISTI... E UN CRISTALLO ROSSO CHE LE FACEVA MALE.
+@end
+@script mercante
+say brumante PSST. IO SONO UN BRUMANTE... BUONO. NON MI PIACE IL DOTT. RUMORE. VENDO ROBA. VI FACCIO LO SCONTO DEL NEMICO DEL MIO NEMICO.
+shop nave
+@end
+
+@script ponte_regina
+music VILLAIN
+actor reg foe:REGINA_BRUMA 17 3
+say regina CHI... CHI SIETE? ANDATE VIA... IL CRISTALLO... NON VUOLE VISITE...
+say M REGINA! IL CRISTALLO DEL SILENZIO TI CONTROLLA! LASCIA CHE TI AIUTIAMO!
+say regina AIUTARE... NO... IO DEVO... DIFENDERE... IL SILENZIO! IL CRISTALLO... ORDINA!
+music VBOSS
+battle g_regina
+music ALIEN
+sfx BREAK
+shake 30
+say regina IL CRISTALLO... SI E' ROTTO. LA TESTA... NON MI FA PIU' MALE. VEDO DI NUOVO.
+say regina VI DEVO DELLE SCUSE. IL MIO POPOLO VIENE DA UN PIANETA CHE STA MORENDO DI FREDDO. CERCAVAMO UNA NUOVA CASA, UN POSTO CALDO.
+say regina IL DOTT. RUMORE CI HA TROVATO CON IL SUO SEGNALE. CI HA PROMESSO UNA CASA, IN CAMBIO DEL NOSTRO AIUTO. POI MI HA MESSO IL CRISTALLO... E NON HO PIU' SCELTO NIENTE.
+say G UN PIANETA FREDDO... E LUI VI HA FATTO CONGELARE LA TERRA. CHE CATTIVERIA.
+say regina RUMORE E' A PALERMO, NEL 2012, NELL'UNIVERSITA'. HA COSTRUITO IL TRASMETTITORE DEL SILENZIO: QUANDO SARA' ACCESO, IL FREDDO NON FINIRA' MAI PIU'.
+say regina HA RIEMPITO UNIPA DI MOSTRI E HA FATTO SORGERE UN CASTELLO DI NEBBIA. VI APRO UN VARCO. E' L'UNICA COSA CHE POSSO FARE.
+say m GRAZIE, REGINA! QUANDO E' FINITO TUTTO, VIENI A PRENDERE UNA GRANITA? COSI' TI SCALDI!
+say regina UNA... GRANITA? E' CALDA?
+say g ...ECCO, NO. MA E' BUONISSIMA.
+flag 42
+page VERSO L'ULTIMA BATTAGLIA:|UNIPA, 2012.
+timewarp cortile12 18 12
+@end
+
+@script ghiaccio12
+say M E' UNO STUDENTE DEL 2012... CHIUSO NEL GHIACCIO. COME TUTTA UNIPA.
+@end
+@script cortile12_arrivo
+music DARK
+say G E' IL CORTILE DI UNIPA... MA E' TUTTO BUIO. E' PIENO DI MOSTRI. E' COME UN INCUBO DOPO UN ESAME ANDATO MALE.
+say m QUESTA E' L'UNIVERSITA'? E' BRUTTISSIMA! IO DA GRANDE NON CI VENGO!
+say M (TRANQUILLO, PICCOLO. DI SOLITO E' PIU' ALLEGRA. UN PO'.)
+sfx ROAR
+shake 60
+say B BIP-BIP-BIP! (ENERGIA ENORME DAL CENTRO DEL CORTILE! UNA COSTRUZIONE DI NEBBIA STA... CRESCENDO!)
+actor as andreas 15 12
+say andreas RAGAZZI! SONO ARRIVATO DALL'ETNA CON LA REGINA. E HO ANCORA UN FONDO DI BARATTOLO.
+say andreas QUEL CASTELLO DI NEBBIA E' GROSSO. ANCHE IO, TRA POCO. ENTRATE!
+sfx POWER
+shake 40
+hide as
+warp gigante_unipa 4 9
+music GIANTW
+@end
+@script gigante_castello
+music GIANT
+say andreas IL CASTELLO DI NEBBIA HA LE TORRI CHE SPARANO GHIACCIO. NIENTE PAURA: HO PRANZATO CON SEI ARANCINI. SONO CARICO.
+battle g_castello
+sfx THUD
+shake 40
+music DARK
+page IL CASTELLO DI NEBBIA CROLLA.|DIETRO DI LUI, LA PORTA DELLA FACOLTA' E' DI NUOVO APERTA.
+warp cortile12 18 10
+actor as andreas 16 10
+say andreas EH... SONO DI NUOVO PICCOLO. E IL BARATTOLO E' VUOTO. ORA TOCCA A VOI.
+say andreas RUMORE E' DENTRO, NEL MAGAZZINO IN FONDO AI CORRIDOI. DOVE, NEL 2026, CI SARA' IL LABORATORIO DI GARBO.
+hide as
+@end
+
+@script finale
+music VILLAIN
+actor rumore rumore 14 3
+say R GUARDA CHI SI RIVEDE. I DUE RUMOROSI. CON I DUE RUMOROSI PICCOLI. E UN DRONE CHE FA BIP.
+say B BIP. (IO FACCIO BIP QUANTO MI PARE.)
+say R IL TRASMETTITORE DEL SILENZIO E' QUASI CARICO. TRA POCO IL FREDDO COPRIRA' TUTTO: OGNI ESTATE, OGNI FESTA, OGNI RISATA.
+say M DOTTORE, IL RUMORE NON E' SOLO FASTIDIO. E' LA GENTE CHE VIVE! LE CICALE, LE FESTE, I BAMBINI CHE GIOCANO A PALLONE...
+say g E IL MERCATO! LA GENTE CHE URLA "PANI CA' MEUSA"! E' BELLISSIMO!
+say R E' INSOPPORTABILE! ...MA NON IMPORTA. SE NON VOLETE ESSERE SILENZIOSI CON LE BUONE... LO SARETE CON LE CATTIVE.
+battle g_rumore
+music FINAL
+sfx ROAR
+shake 80
+say R NO... NO! NON FINIRA' COSI'! IL CRISTALLO... IL TRASMETTITORE... DIVENTEREMO UNA COSA SOLA!
+say R IO SONO... IL RUMORE BIANCO! IL SUONO DI TUTTI I SUONI, CHE COPRE OGNI ALTRO SUONO! SSSHHHHHHHHHH!
+say G E' DIVENTATO... UN TELEVISORE NON SINTONIZZATO GIGANTE!
+say M TUTTI INSIEME, ADESSO! GRANDI E PICCOLI! PER L'ESTATE!
+say m PER L'ESTATE!
+say g PER LE GRANITE!
+battle g_bianco
 music ENDING
-say nonna LO SAPEVO! QUESTI RAGAZZI SONO TROPPO MAGRI PER ESSERE CATTIVI E TROPPO FORTI PER ESSERE MAGRI! A TAVOLA!
-say paolo E IL CONTE?
-say O FA IL VENTILATORE AL KFC CON POLVERINO. ANDREA GIORGIO DICE CHE E' IL MIGLIOR VENTILATORE CHE ABBIANO MAI AVUTO.
-say andreag D'ESTATE E' UN MIRACOLO. D'INVERNO LO SPEGNIAMO E LUI SI OFFENDE.
-say O MATTIA, GIUSEPPE: GRAZIE. DA OGGI SIETE PALADINI DELLA SICILIA. CON I FILI O SENZA.
+sfx THUD
+page IL RUMORE BIANCO SI SPEGNE...|E NEL SILENZIO, PER UN ATTIMO,|SI SENTE UNA CICALA.
+say R ...CHE... CHE COS'E' QUESTO SUONO?
+say m E' UNA CICALA. VUOL DIRE CHE E' ESTATE.
+say R E'... ABBASTANZA BELLO. NON DITELO A NESSUNO.
+page IL TRASMETTITORE E' DISTRUTTO.|LA REGINA BRUMA PORTA IL SUO POPOLO VERSO UN PIANETA CALDO,|CHE IL GIOVANE GARBO HA TROVATO CON I SUOI CALCOLI.
+page IL DOTT. RUMORE VA IN UN POSTO MOLTO TRANQUILLO:|LA BIBLIOTECA. A RIORDINARE I LIBRI. PER SEMPRE.
+page I PICCOLI MATTIA E GIUSEPPE TORNANO A CAPO D'ORLANDO.|DA GRANDI RICORDERANNO SOLO "UN'ESTATE STRANA"...|E UN CARRUBO PIANTATO VICINO AL CANALE.
+page PALERMO, 2026.|NEL CORTILE DI UNIPA SPLENDE IL SOLE.|E' LUGLIO, FA CALDO, E C'E' UN BUFFET.
+say G IL BUFFET! FINALMENTE! ...MATTIA, PERCHE' PIANGI?
+say M NIENTE. MI MANCANO UN PO' I PICCOLI. TI RICORDI COME CORRERE SUI NEBRODI CON QUEI DUE IN SPALLA?
+say G ...SI'. E SAI UNA COSA? IO ME LO RICORDO ANCHE DA PICCOLO. ADESSO ME LO RICORDO.
+say B BIP. (ANCH'IO.)
+flag 52
 ending
+@end
+
+@script segreto_boss
+music BOSS
+actor gua foe:GUARDIANO_DEL_TEMPO 20 7
+say guardiano_tempo CHI HA RACCOLTO I CINQUE CRISTALLI? CHI OSA ENTRARE NEL CUORE DEL TEMPO?
+say M NOI! CIOE'... PASSAVAMO DI QUI.
+say guardiano_tempo IO SONO IL GUARDIANO DEL TEMPO. CUSTODISCO OGNI SECONDO DAL PRIMO ALL'ULTIMO. E VOI SIETE IN RITARDO DI QUATTORDICI ANNI.
+say g ANCHE BIP DICE SEMPRE CHE SIAMO IN RITARDO!
+say guardiano_tempo DIMOSTRATEMI CHE IL VOSTRO TEMPO VALE QUALCOSA!
+battle g_guardiano
+hide gua
+sfx LIFE
+say guardiano_tempo ...BEN FATTO. IL TEMPO E' FATTO DI MOMENTI COME QUESTO. PRENDETE L'ARMATURA DEL PALADINO: RESISTE PERSINO AI SECOLI.
+give gear:4
+flag 69
 @end
 """
 
-
 # =====================================================================================================================
-# checks
+# checks and output
 # =====================================================================================================================
 def parse_ents(r):
-    out = []
-    for line in r.ents:
-        p = line.split()
-        out.append(p)
-    return out
+    return [line.split() for line in r.ents]
+
+
+def opts_of(p):
+    return {o.split('=')[0]: o.split('=')[1] for o in p if '=' in o and not o.startswith('alt=')}
+
+
+def ent_on(p, flags):
+    o = opts_of(p)
+    if 'need' in o and int(o['need']) not in flags:
+        return False
+    if 'gone' in o and int(o['gone']) in flags:
+        return False
+    return True
+
+
+def grid_with_swaps(r, flags):
+    g = [row[:] for row in r.g]
+    for (f, x, y, tiles) in r.swaps:
+        fs = str(f)
+        on = (int(fs[1:]) not in flags) if fs.startswith("!") else (int(fs) in flags)
+        if not on:
+            continue
+        xx, yy = x, y
+        for c in tiles:
+            if c == '/':
+                yy += 1
+                xx = x
+                continue
+            if c != '+':
+                g[yy][xx] = c
+            xx += 1
+    return g
 
 
 def ent_solid_tiles(r, flags):
     s = set()
     for p in parse_ents(r):
         k = p[0]
-        x, y = int(p[1]), int(p[2])
-        opts = {o.split('=')[0]: o.split('=')[1] for o in p if '=' in o and not o.startswith('alt=')}
-        if 'need' in opts and int(opts['need']) not in flags:
+        if k in ("@mod", "@swap"):
             continue
-        if 'gone' in opts and int(opts['gone']) in flags:
+        x, y = int(p[1]), int(p[2])
+        if not ent_on(p, flags):
             continue
         if k in ("@npc", "@shop", "@chest", "@lever", "@target", "@decor"):
             s.add((x, y))
@@ -1102,62 +1701,79 @@ def ent_solid_tiles(r, flags):
     return s
 
 
-def walkable(r, x, y, ab, solid_e):
+def walkable(r, g, x, y, ab, solid_e, kids=False):
     if not (0 <= x < r.w and 0 <= y < r.h):
         return False
-    c = r.g[y][x]
+    c = g[y][x]
     if (x, y) in solid_e:
         return False
-    if c == 'r' and 'hammer' in ab:
+    if r.giant:
+        if c in "_Fb":
+            return True
+        if c in "rR" and 'punch' in ab:
+            return True
+        if c in "in" and 'fire' in ab:
+            return True
+        return c not in SOLID
+    if c == 'u':
+        return kids
+    if c == 'r' and 'hammer' in ab and not kids:
         return True
-    if c == 'f' and 'water' in ab:
+    if c in "in" and 'blow' in ab and not kids:
         return True
     return c not in SOLID and c != '_' and c != 'F'
 
 
-def reach(r, ab, flags):
+def reach(r, ab, flags, starts=None, kids=False):
+    g = grid_with_swaps(r, flags)
     solid_e = ent_solid_tiles(r, flags)
+
+    def ok(x, y):
+        if not walkable(r, g, x, y, ab, solid_e, kids):
+            return False
+        if r.giant:  # Andrea Gigante is two tiles wide
+            return walkable(r, g, x - 1, y, ab, solid_e) or walkable(r, g, x + 1, y, ab, solid_e)
+        return True
     seen = set()
     q = deque()
-    for (x, y) in r.entries:
-        if walkable(r, x, y, ab, solid_e):
+    for (x, y) in (starts if starts is not None else r.entries):
+        if ok(x, y) and (x, y) not in seen:
             q.append((x, y))
             seen.add((x, y))
     while q:
         x, y = q.popleft()
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             n = [(x + dx, y + dy)]
-            # a jump over one stream / hole
-            if 0 <= x + dx < r.w and 0 <= y + dy < r.h and r.g[y + dy][x + dx] == '_':
-                n.append((x + 2 * dx, y + 2 * dy))
-            # the big jump: up to three streams or fences
-            if 'super' in ab:
-                for k in range(1, 4):
-                    xx, yy = x + dx * k, y + dy * k
-                    if not (0 <= xx < r.w and 0 <= yy < r.h) or r.g[yy][xx] not in "_F":
-                        break
-                    n.append((x + dx * (k + 1), y + dy * (k + 1)))
+            if not r.giant:
+                if 0 <= x + dx < r.w and 0 <= y + dy < r.h and g[y + dy][x + dx] == '_':
+                    n.append((x + 2 * dx, y + 2 * dy))
+                if 'super' in ab and not kids:
+                    for k in range(1, 4):
+                        xx, yy = x + dx * k, y + dy * k
+                        if not (0 <= xx < r.w and 0 <= yy < r.h) or g[yy][xx] not in "_F":
+                            break
+                        n.append((x + dx * (k + 1), y + dy * (k + 1)))
             for (nx, ny) in n:
-                if (nx, ny) not in seen and walkable(r, nx, ny, ab, solid_e):
+                if (nx, ny) not in seen and ok(nx, ny):
                     seen.add((nx, ny))
                     q.append((nx, ny))
     return seen
 
 
-def near(seen, x, y):
-    return any((x + dx, y + dy) in seen for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)))
+def near(seen, x, y, d=1):
+    return any((x + dx, y + dy) in seen for dx in range(-d, d + 1) for dy in range(-d, d + 1) if abs(dx) + abs(dy) <= d)
 
 
-def water_hits(r, seen, x, y):
-    stops = SOLID - set("~FRbr")
+def blow_hits(r, g, seen, x, y):
+    stops = SOLID - set("~FRbru")
     for (sx, sy) in seen:
-        if sx == x and abs(sy - y) <= 7 or sy == y and abs(sx - x) <= 7:
+        if sx == x and abs(sy - y) <= 6 or sy == y and abs(sx - x) <= 6:
             ok = True
             dx = (x > sx) - (x < sx)
             dy = (y > sy) - (y < sy)
             cx, cy = sx + dx, sy + dy
             while (cx, cy) != (x, y):
-                if r.g[cy][cx] in stops:
+                if g[cy][cx] in stops:
                     ok = False
                     break
                 cx += dx
@@ -1167,103 +1783,116 @@ def water_hits(r, seen, x, y):
     return False
 
 
-def check_room(r, errors):
-    ab = r.abilities
-    flags = set(range(0, 100))  # story flags: all the earlier story is done
-    for f in [23, 24, 25, 31, 32, 42, 43, 50, 60, 61]:
-        flags.discard(f)
-    # levers and targets open gates: repeat until nothing new
-    for _ in range(10):
+STORY = set(range(1, 100)) - {68, 69}
+
+
+def solve(r):
+    """what the heroes reach: the grown-ups (seen), the little ones (kseen), the flags opened in the room, the abilities"""
+    ab = set(r.abilities)
+    flags = set(STORY)
+    for _ in range(12):
         seen = reach(r, ab, flags)
+        kseen = reach(r, ab, flags, starts=list(seen), kids=True) if 'kids' in ab and not r.giant else set()
         new = False
+        g = grid_with_swaps(r, flags)
         for p in parse_ents(r):
-            if p[0] == "@lever" and int(p[3]) not in flags and near(seen, int(p[1]), int(p[2])) and 'hammer' in ab:
+            if p[0] == "@lever" and int(p[3]) not in flags and (near(seen, int(p[1]), int(p[2])) and ('hammer' in ab or 'punch' in ab)
+                                                             or near(kseen, int(p[1]), int(p[2]))):
                 flags.add(int(p[3]))
                 new = True
-            if p[0] == "@target" and int(p[3]) not in flags and 'water' in ab and water_hits(r, seen, int(p[1]), int(p[2])):
+            if p[0] == "@target" and int(p[3]) not in flags and 'blow' in ab and blow_hits(r, g, seen, int(p[1]), int(p[2])):
                 flags.add(int(p[3]))
                 new = True
+            if p[0] == "@chest" and p[3].startswith("ability:") and near(seen | kseen, int(p[1]), int(p[2])):
+                a = ["hammer", "super", "blow"][int(p[3].split(":")[1])]
+                if a not in ab:
+                    ab.add(a)
+                    new = True
         if not new:
             break
-    seen = reach(r, ab, flags)
+    return seen, kseen, flags, ab
+
+
+def check_room(r, errors):
+    seen, kseen, flags, ab = solve(r)
     for (ex, ey) in r.entries:
-        one = Room(r.id, r.theme, r.music, r.arena, r.w, r.h, r.name)
-        one.g, one.ents, one.entries = r.g, r.ents, [(ex, ey)]
-        if not walkable(r, ex, ey, ab, ent_solid_tiles(r, flags)):
+        s1 = reach(r, ab, flags, starts=[(ex, ey)])
+        k1 = reach(r, ab, flags, starts=list(s1), kids=True) if 'kids' in ab and not r.giant else set()
+        if not s1:
             errors.append("%s: the way in at %d,%d is on a wall" % (r.id, ex, ey))
             continue
-        s1 = reach(one, ab, flags)
         for p in parse_ents(r):
-            if p[0] in ("@exit", "@event"):
+            if p[0] in ("@exit", "@event") and ent_on(p, flags):
                 x, y, w, h = int(p[1]), int(p[2]), int(p[3]), int(p[4])
-                if not any((xx, yy) in s1 for yy in range(y, y + h) for xx in range(x, x + w)):
+                both = s1 | k1 if p[0] == "@event" else s1
+                if not any((xx, yy) in both for yy in range(y, y + h) for xx in range(x, x + w)):
                     errors.append("%s: from %d,%d the %s at %d,%d (%s) can't be reached" % (r.id, ex, ey, p[0][1:], x, y, p[5]))
+    allseen = seen | kseen
     for (kind, x, y) in r.need:
-        if kind == "block":
-            ok = (x, y) in seen
-        else:
-            ok = near(seen, x, y)
+        ok = near(seen, x, y) if kind in ("exit", "event") else near(allseen, x, y)
+        if kind in ("exit", "event"):
+            for p in parse_ents(r):
+                if p[0] == "@" + kind and int(p[1]) == x and int(p[2]) == y:
+                    w, h = int(p[3]), int(p[4])
+                    ok = any((xx, yy) in seen for yy in range(y, y + h) for xx in range(x, x + w))
         if not ok:
             errors.append("%s: can't reach the %s at %d,%d" % (r.id, kind, x, y))
     for y in range(r.h):
         for x in range(r.w):
-            if r.g[y][x] in "?!N" and (x, y) not in seen:
+            if r.g[y][x] in "?!N" and (x, y) not in allseen:
                 errors.append("%s: the block at %d,%d can't be reached" % (r.id, x, y))
     for p in parse_ents(r):
-        if p[0] in ("@foe",) and not near(seen, int(p[1]), int(p[2])):
-            errors.append("%s: the enemy at %s,%s stands where nobody gets" % (r.id, p[1], p[2]))
-        if p[0] in ("@chest", "@npc", "@shop") and not near(seen, int(p[1]), int(p[2])):
-            errors.append("%s: the %s at %s,%s can't be reached" % (r.id, p[0][1:], p[1], p[2]))
+        if p[0] in ("@mod", "@swap"):
+            continue
+        x, y = int(p[1]), int(p[2])
+        if p[0] == "@foe" and not near(seen, x, y, 2):
+            errors.append("%s: the enemy at %d,%d stands where nobody gets" % (r.id, x, y))
+        if p[0] in ("@chest", "@npc", "@shop") and ent_on(p, flags) and not near(allseen, x, y, 2 if r.giant else 1):
+            errors.append("%s: the %s at %d,%d can't be reached" % (r.id, p[0][1:], x, y))
 
 
 def show(rid):
     r = [x for x in ROOMS if x.id == rid][0]
-    flags = set(range(0, 100))
-    for f in [23, 24, 25, 31, 32, 42, 43, 50, 60, 61]:
-        flags.discard(f)
-    for _ in range(10):
-        seen = reach(r, r.abilities, flags)
-        for p in parse_ents(r):
-            if p[0] == "@lever" and near(seen, int(p[1]), int(p[2])):
-                flags.add(int(p[3]))
-            if p[0] == "@target" and water_hits(r, seen, int(p[1]), int(p[2])):
-                flags.add(int(p[3]))
-    seen = reach(r, r.abilities, flags)
+    seen, kseen, flags, ab = solve(r)
+    g = grid_with_swaps(r, flags)
     marks = {}
     for p in parse_ents(r):
-        if p[0] in ("@gate", "@lever", "@target", "@chest", "@npc", "@foe", "@event", "@exit", "@decor", "@shop"):
-            marks[(int(p[1]), int(p[2]))] = {"@gate": "G", "@lever": "V", "@target": "O", "@chest": "C", "@npc": "n", "@foe": "e",
-                                             "@event": "E", "@exit": "X", "@decor": "d", "@shop": "$"}[p[0]]
-    print(r.id, "open flags:", sorted(f for f in flags if f >= 20 and f < 100 and f in (23, 24, 25, 31, 32, 42, 43, 50, 60, 61)))
+        if p[0] in ("@mod", "@swap"):
+            continue
+        marks[(int(p[1]), int(p[2]))] = {"@gate": "G", "@lever": "V", "@target": "O", "@chest": "C", "@npc": "n", "@foe": "e",
+                                         "@event": "E", "@exit": "X", "@decor": "d", "@shop": "$", "@sign": "s", "@blk": "?"}[p[0]]
+    print(r.id, "abilities", sorted(ab))
     print("    " + "".join(str(x % 10) for x in range(r.w)))
     for y in range(r.h):
         line = ""
         for x in range(r.w):
-            c = marks.get((x, y), r.g[y][x])
-            if (x, y) in seen and c == r.g[y][x] and c in ".,*sc=":
-                c = "+"
+            c = marks.get((x, y), g[y][x])
+            if c == g[y][x] and c in ".,*sc=":
+                c = "+" if (x, y) in seen else "k" if (x, y) in kseen else c
             line += c
         print("%3d %s" % (y, line))
 
 
-ACUTE = ("PERCHE'", "FINCHE'", "POICHE'", "NE'", "SE'", "BENCHE'", "AFFINCHE'", "TRENTATRE'")
+ACUTE = ("PERCHE'", "FINCHE'", "POICHE'", "NE'", "SE'", "BENCHE'", "AFFINCHE'", "TRENTATRE'", "NE'")
 KEEP = ("PO'", "MO'")
 
 
 def accents(text):
-    """E' -> \u00c8, PIU' -> PI\u00d9 ...: an apostrophe after a vowel at the end of a word is an accent
-    (except "PO'"); after a consonant (L'ARANCINA, QUEST'ANNO) it stays."""
     import re
-    grave = {'A': '\u00c0', 'E': '\u00c8', 'I': '\u00cc', 'O': '\u00d2', 'U': '\u00d9'}
+    grave = {'A': 'À', 'E': 'È', 'I': 'Ì', 'O': 'Ò', 'U': 'Ù'}
 
     def fix(m):
         word = m.group(0)
         if word in KEEP:
             return word
         if word in ACUTE:
-            return word[:-2] + '\u00c9'
+            return word[:-2] + 'É'
         return word[:-2] + grave[word[-2]]
     return re.sub(r"[A-Z]*[AEIOU]'(?![A-Z])", fix, text)
+
+
+COMMANDS = ("say", "note", "page", "wait", "flag", "unflag", "give", "learn", "heal", "battle", "actor", "move", "hide", "face", "emote",
+            "music", "sfx", "shake", "warp", "timewarp", "outside", "cam", "shop", "save", "ending")
 
 
 def main():
@@ -1279,7 +1908,6 @@ def main():
                     for xx in range(x, x + w):
                         if r.g[yy][xx] in SOLID or r.g[yy][xx] in "_F":
                             r.set(xx, yy, ',')
-    # every way into a room: its own start, the exits of the other rooms, the warps of the scripts
     for r in ROOMS:
         for o in ROOMS:
             for p in parse_ents(o):
@@ -1287,8 +1915,17 @@ def main():
                     r.entries.append((int(p[6]), int(p[7])))
         for line in SCRIPTS.split("\n"):
             w = line.split()
-            if len(w) == 4 and w[0] == "warp" and w[1] == r.id and (int(w[2]), int(w[3])) not in r.entries:
+            if len(w) == 4 and w[0] in ("warp", "timewarp") and w[1] == r.id and (int(w[2]), int(w[3])) not in r.entries:
                 r.entries.append((int(w[2]), int(w[3])))
+        if r.giant and r.mods and any(m.startswith("inside=") for m in r.mods):
+            pass
+    for r in ROOMS:  # where "inside" leads
+        for m in r.mods:
+            if m.startswith("inside="):
+                q = m[7:].split(",")
+                o = [x for x in ROOMS if x.id == q[0]][0]
+                if (int(q[1]), int(q[2])) not in o.entries:
+                    o.entries.append((int(q[1]), int(q[2])))
     if len(sys.argv) > 2 and sys.argv[1] == "--show":
         show(sys.argv[2])
         return
@@ -1300,6 +1937,8 @@ def main():
         line = line.strip()
         if line.startswith("@script"):
             cur = line.split()[1]
+            if cur in scripts:
+                errors.append("script %s twice" % cur)
             scripts[cur] = []
         elif line == "@end":
             cur = None
@@ -1310,6 +1949,7 @@ def main():
         p = line.split()
         groups[p[0]] = p
     shops = {line.split()[0] for line in SHOPS.strip().split("\n")}
+    used_scripts = set(["start"])
     for r in ROOMS:
         rows = r.rows()
         for y, row in enumerate(rows):
@@ -1318,47 +1958,48 @@ def main():
                 errors.append("%s row %d: bad chars %s" % (r.id, y, bad))
         for p in parse_ents(r):
             k = p[0]
-            if k == "@exit":
-                if p[5] not in ids:
-                    errors.append("%s: exit to unknown room %s" % (r.id, p[5]))
-                else:
-                    t = [x for x in ROOMS if x.id == p[5]][0]
-                    tx, ty = int(p[6]), int(p[7])
-                    if not walkable(t, tx, ty, {"hammer", "super", "water"}, set()):
-                        errors.append("%s: exit lands on a wall in %s at %d,%d (%s)" % (r.id, t.id, tx, ty, t.g[ty][tx]))
             if k in ("@npc", "@shop", "@sign", "@event"):
                 sc = p[4] if k in ("@npc", "@shop") else p[3] if k == "@sign" else p[5]
+                used_scripts.add(sc)
                 if sc not in scripts:
                     errors.append("%s: no script %s" % (r.id, sc))
                 for o in p:
-                    if o.startswith("alt=") and o.split(":")[1] not in scripts:
-                        errors.append("%s: no script %s" % (r.id, o))
+                    if o.startswith("alt="):
+                        used_scripts.add(o.split(":")[1])
+                        if o.split(":")[1] not in scripts:
+                            errors.append("%s: no script %s" % (r.id, o))
             if k == "@shop" and p[5] not in shops:
                 errors.append("%s: no shop %s" % (r.id, p[5]))
             if k == "@foe" and p[3] not in groups:
                 errors.append("%s: no group %s" % (r.id, p[3]))
+            if k == "@exit" and p[5] not in ids:
+                errors.append("%s: no room %s" % (r.id, p[5]))
         check_room(r, errors)
     for sid, lines in scripts.items():
+        if sid not in used_scripts:
+            errors.append("script %s is never used" % sid)
         for l in lines:
             w = l.split()
             if w[0] == "battle" and w[1] not in groups:
                 errors.append("script %s: no group %s" % (sid, w[1]))
-            if w[0] == "warp" and w[1] not in ids:
+            if w[0] in ("warp", "timewarp") and w[1] not in ids:
                 errors.append("script %s: no room %s" % (sid, w[1]))
             if w[0] == "shop" and w[1] not in shops:
                 errors.append("script %s: no shop %s" % (sid, w[1]))
-            if w[0] not in ("say", "note", "page", "wait", "flag", "unflag", "give", "learn", "piece", "takepieces", "heal", "battle",
-                            "actor", "move", "hide", "face", "emote", "music", "sfx", "shake", "warp", "cam", "shop", "save", "ending"):
+            if w[0] not in COMMANDS:
                 errors.append("script %s: unknown command %s" % (sid, w[0]))
     if errors:
         for e in errors:
             print("ERROR", e)
         sys.exit(1)
-    # the text file
-    out = ["#! Uniparty RPG: the story. Made by tools/genquest.py: edit that file, not this one."]
+    out = ["#! Uniparty RPG, Il Segnale del Tempo: the story. Made by tools/genquest.py: edit that file, not this one."]
     for r in ROOMS:
         out.append("@room %s %s %s %d %s" % (r.id, r.theme, r.music, r.arena, r.name))
         out += r.rows()
+        if r.mods:
+            out.append("@mod " + " ".join(r.mods))
+        for (f, x, y, tiles) in r.swaps:
+            out.append("@swap %s %d %d %s" % (f, x, y, tiles))
         out += r.ents
         out.append("@end")
     for line in GROUPS.strip().split("\n"):
@@ -1370,7 +2011,6 @@ def main():
     open(OUT_TXT, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
     def jstr(s):
-        s = s.replace("\\u2192", "→").replace("\\u2190", "←")
         o = []
         for ch in s:
             if ch == '"':
