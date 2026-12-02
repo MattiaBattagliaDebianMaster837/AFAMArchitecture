@@ -51,6 +51,8 @@ public final class QuestCheck {
     }
 
     static void walk(int tx, int ty) {
+        char c = q.at(tx, ty);
+        if (QuestArt.solid(c) || c == '_') System.out.println("  FAIL " + q.room.id + ": the place at " + tx + "," + ty + " can't be walked on (" + c + ")");
         at(tx, ty, q.lead.dir);
         tick(3);
         settle();
@@ -199,8 +201,10 @@ public final class QuestCheck {
         talk(28, 2);
         boss("Scarabeo delle Saline", 46, 8);
         expect(q.pieces == 1, "the first piece");
+        walk(1, 8);
         walk(0, 8);
-        walk(16, 12);
+        expect(q.room.id.equals("paceco_borgo"), "out of the salt pans, back to the village");
+        walk(21, 13);
         expect(q.room.id.equals("naso_bosco"), "the bus to Naso");
         talk(7, 6);
         expect((q.abilities & Quest.AB_WATER) != 0, "the water pistol from Andrea");

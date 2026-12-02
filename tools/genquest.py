@@ -247,7 +247,7 @@ r.e("@npc 24 10 contadino contadino1 alt=26:contadino2")
 r.e("@npc 11 11 bimba bimba1")
 r.e("@npc 28 5 studente studente1")
 r.e("@decor 21 14 bus need=26")
-r.e("@event 16 12 2 1 ev_bus_naso need=26")
+r.e("@event 16 12 8 3 ev_bus_naso need=26")
 r.e("@exit 0 7 1 2 paceco_strada 44 7")
 r.e("@exit 33 7 1 2 saline 1 8")
 r.entries = [(1, 7), (32, 7)]
@@ -855,7 +855,7 @@ piece
 music TOWN
 say O IL PRIMO SPICCHIO! CHE PROFUMO DI ZAFFERANO...
 say M UNO SU QUATTRO! IL PROSSIMO?
-say O L'ETNA. L'AUTOBUS PER NASO PASSA DAL BORGO: TORNIAMO INDIETRO E PRENDIAMOLO.
+say O L'ETNA. L'AUTOBUS PER NASO PASSA DAL BORGO: TORNIAMO INDIETRO A OVEST, VERSO IL BORGO, E PRENDIAMOLO. SI FERMA IN FONDO ALLA PIAZZA.
 @end
 
 @script ev_bus_naso
@@ -1186,6 +1186,18 @@ def check_room(r, errors):
         if not new:
             break
     seen = reach(r, ab, flags)
+    for (ex, ey) in r.entries:
+        one = Room(r.id, r.theme, r.music, r.arena, r.w, r.h, r.name)
+        one.g, one.ents, one.entries = r.g, r.ents, [(ex, ey)]
+        if not walkable(r, ex, ey, ab, ent_solid_tiles(r, flags)):
+            errors.append("%s: the way in at %d,%d is on a wall" % (r.id, ex, ey))
+            continue
+        s1 = reach(one, ab, flags)
+        for p in parse_ents(r):
+            if p[0] in ("@exit", "@event"):
+                x, y, w, h = int(p[1]), int(p[2]), int(p[3]), int(p[4])
+                if not any((xx, yy) in s1 for yy in range(y, y + h) for xx in range(x, x + w)):
+                    errors.append("%s: from %d,%d the %s at %d,%d (%s) can't be reached" % (r.id, ex, ey, p[0][1:], x, y, p[5]))
     for (kind, x, y) in r.need:
         if kind == "block":
             ok = (x, y) in seen
@@ -1257,10 +1269,26 @@ def accents(text):
 def main():
     global SCRIPTS
     SCRIPTS = "\n".join(accents(l) if l.strip().split(" ")[0] in ("say", "note", "page") else l for l in SCRIPTS.split("\n"))
-    for r in ROOMS:  # a gate stands on a path: open, it lets you through
+    for r in ROOMS:  # a gate stands on a path: open, it lets you through; an exit too, always
         for p in parse_ents(r):
             if p[0] == "@gate":
                 r.set(int(p[1]), int(p[2]), ',')
+            if p[0] == "@exit":
+                x, y, w, h = int(p[1]), int(p[2]), int(p[3]), int(p[4])
+                for yy in range(y, y + h):
+                    for xx in range(x, x + w):
+                        if r.g[yy][xx] in SOLID or r.g[yy][xx] in "_F":
+                            r.set(xx, yy, ',')
+    # every way into a room: its own start, the exits of the other rooms, the warps of the scripts
+    for r in ROOMS:
+        for o in ROOMS:
+            for p in parse_ents(o):
+                if p[0] == "@exit" and p[5] == r.id and (int(p[6]), int(p[7])) not in r.entries:
+                    r.entries.append((int(p[6]), int(p[7])))
+        for line in SCRIPTS.split("\n"):
+            w = line.split()
+            if len(w) == 4 and w[0] == "warp" and w[1] == r.id and (int(w[2]), int(w[3])) not in r.entries:
+                r.entries.append((int(w[2]), int(w[3])))
     if len(sys.argv) > 2 and sys.argv[1] == "--show":
         show(sys.argv[2])
         return
