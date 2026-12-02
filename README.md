@@ -502,7 +502,7 @@ loro, in spalla.
   - **piccoli**: i piccoli scendono e vanno da soli (si comandano come i grandi). Passano nei **cunicoli** dove i
     grandi non entrano e col **martellino** azionano le leve (i massi però sono troppo duri per un martello
     giocattolo). Si riuniscono tornando dai grandi o con l'azione **riunitevi**.
-- **i varchi nel tempo** (gli anelli di luce) portano nello stesso posto nell'altra epoca: quello che fate nel 2012
+- **i varchi nel tempo** (gli anelli di luce, e i cerchi di luce per terra: basta camminarci sopra) portano nello stesso posto nell'altra epoca: quello che fate nel 2012
   resta nel 2026 (un seme piantato vicino al canale è un carrubo enorme i cui rami fanno da ponte), e certe strade
   chiuse in un'epoca sono aperte nell'altra (la lava del 2012, nel 2026, è ghiacciata e ci si cammina sopra).
   L'anno in cui siete è scritto in alto a destra.

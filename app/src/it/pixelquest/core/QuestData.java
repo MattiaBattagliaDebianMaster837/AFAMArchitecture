@@ -287,6 +287,9 @@ final class QuestData {
             case "varco": s = QuestProps.portal(0xFF8A5AE8, 0xFF7AE8FF); break;
             case "varco_celeste": s = QuestProps.portal(0xFF3A8AE8, 0xFFC8ECFF); break;
             case "varco_segreto": s = QuestProps.portal(0xFFC89A20, 0xFFFFE070); break;
+            case "pedana": s = QuestProps.floorPortal(0xFF8A5AE8, 0xFF7AE8FF); break;
+            case "pedana_celeste": s = QuestProps.floorPortal(0xFF3A8AE8, 0xFFC8ECFF); break;
+            case "pedana_segreta": s = QuestProps.floorPortal(0xFFC89A20, 0xFFFFE070); break;
             case "faro": s = new Sprite[]{QuestProps.lighthouse(true)}; break;
             case "faro_spento": s = new Sprite[]{QuestProps.lighthouse(false)}; break;
             case "astronave": s = new Sprite[]{QuestProps.ship()}; break;

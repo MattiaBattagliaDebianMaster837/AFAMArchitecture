@@ -74,10 +74,11 @@ T....b...........,...........b....T.
 @shop 3 3 distributore distributore1 unipa
 @event 12 4 5 4 lab_phon once=12 need=14
 @event 12 4 5 4 lab_fading once=35 need=34
+@decor 14 6 pedana flat need=10
 @exit 14 6 1 1 faro12 12 5 time need=10
-@decor 22 9 varco_celeste need=35 gone=42
+@decor 22 8 pedana_celeste flat need=35 gone=42
 @exit 22 8 1 1 nave_hangar 2 7 time need=35 gone=42
-@decor 6 9 varco_segreto need=68
+@decor 6 8 pedana_segreta flat need=68
 @exit 6 8 1 1 segreto 5 7 time need=68
 @exit 0 6 1 2 corridoio26 38 6
 @end
@@ -588,7 +589,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 @foe 9 9 g_n1
 @event 1 6 2 4 nave_arrivo once=36
 @exit 41 7 1 2 nave_prigioni 1 8
-@decor 1 11 varco_celeste
+@decor 1 12 pedana_celeste flat
 @exit 1 12 1 1 lab26 22 10 time
 @end
 @room nave_prigioni NAVE ALIEN 0 LA NAVE MADRE: LE CELLE
@@ -750,7 +751,7 @@ T..n.b...........,...........b....T.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 @mod tint=dream
-@decor 3 6 varco
+@decor 3 7 pedana flat
 @exit 3 7 1 1 lab26 6 10 time
 @event 18 5 5 5 segreto_boss once=69
 @end
@@ -914,7 +915,7 @@ say bidello CAMPIONI DEL CORRIDOIO! SE PASSATE DI QUI, PULITEVI LE SCARPE.
 @end
 
 @script garbo1
-say garbo LA MACCHINA È PRONTA. ENTRATE NEL CERCHIO DI LUCE E VI RITROVERETE NEL 2012, NEL POSTO DOVE È ARRIVATO IL SEGNALE: IL FARO DI CAPO D'ORLANDO.
+say garbo LA MACCHINA È PRONTA. VEDETE IL CERCHIO DI LUCE PER TERRA, AL CENTRO DELLA STANZA, DENTRO IL TAPPETO ROSSO? CAMMINATECI SOPRA E VI RITROVERETE NEL 2012, AL FARO DI CAPO D'ORLANDO.
 say garbo BIP RESTERÀ IN CONTATTO CON ME. E RICORDATE: NON TOCCATE NIENTE NEL PASSATO. ...TRANNE GLI ALIENI. QUELLI TOCCATELI FORTE.
 @end
 @script garbo2
@@ -952,7 +953,7 @@ say garbo LA NEBBIA È ACQUA FREDDA. CI VUOLE ARIA CALDA. E IO HO... QUESTO!
 sfx POWER
 learn 2
 say garbo IL PHON DI MIA MOGLIE, MODIFICATO DA ME: SCIOGLIE IL GHIACCIO, SPAZZA VIA LA NEBBIA E STORDISCE I BRUMANTI. SÌ, LI CHIAMO COSÌ. "BRUMANTI". BELLO, NO?
-say garbo LA MACCHINA PUÒ DI NUOVO RIPORTARVI AL FARO. ANDATE: IL MOLO VI ASPETTA.
+say garbo IL CERCHIO DI LUCE PUÒ DI NUOVO RIPORTARVI AL FARO DEL 2012. ANDATE: IL MOLO VI ASPETTA.
 hide garbo2
 @end
 
@@ -1429,7 +1430,7 @@ say garbo RUMORE... ME LO SENTIVO. NON RIDEVA MAI ALLE MIE BATTUTE. E LE MIE BAT
 say garbo ASCOLTATE. QUESTA È LA CHIAVE CELESTE. NEL 2012, DOPO IL SEGNALE, HO REGISTRATO LA POSIZIONE DELLA LORO NAVE MADRE: È SOPRA IL MARE DI CAPO, NASCOSTA NELLE NUVOLE.
 sfx POWER
 flag 35
-say garbo HO APERTO UN VARCO LÌ A DESTRA. VI PORTERÀ A BORDO. SALVATE I PICCOLI. SALVATE IL ME GIOVANE. E SALVATE... L'ESTATE.
+say garbo HO APERTO UN CERCHIO AZZURRO LÌ IN BASSO A DESTRA, PER TERRA. VI PORTERÀ A BORDO. SALVATE I PICCOLI. SALVATE IL ME GIOVANE. E SALVATE... L'ESTATE.
 say B BIP. (ANCHE IO SONO PREOCCUPATO. PERÒ VOLO LO STESSO.)
 @end
 

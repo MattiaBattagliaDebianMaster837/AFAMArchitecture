@@ -1078,7 +1078,7 @@ public final class Game {
             int ts = Gfx.textW(modes[k], 2) <= r[2] - 6 ? 2 : 1;
             g.textC(modes[k], r[0] + r[2] / 2, r[1] + (ts == 2 ? 5 : 8) - pulse, sel ? 0xFFFFE070 : 0xFFFFFFFF, 0xFF000000, ts);
         }
-        g.text("V3.0", W - 40, H - 10, 0xFFFFFFFF, 1, 160);
+        g.text("V3.0.1", W - 40, H - 10, 0xFFFFFFFF, 1, 160);
     }
 
     private void renderSelect(Gfx g) {

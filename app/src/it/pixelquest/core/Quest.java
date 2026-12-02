@@ -280,7 +280,8 @@ final class Quest {
         int tx, ty, w = 1, h = 1, ax, ay, need = -1, gone = -1, flag = -1, once = -1, stun, wait, anim, dir;
         String[] alt;
         Sprite[] spr;
-        boolean faceR, dead, fly, time;
+        /** flat: drawn on the floor and walked over (the light circle of the time machine) */
+        boolean faceR, dead, fly, time, flat;
         QuestData.Group grp;
 
         boolean on() {
@@ -293,7 +294,8 @@ final class Quest {
         boolean solidEnt() {
             if (!on()) return false;
             switch (kind) {
-                case K_NPC: case K_SHOP: case K_CHEST: case K_LEVER: case K_TARGET: case K_DECOR: return true;
+                case K_NPC: case K_SHOP: case K_CHEST: case K_LEVER: case K_TARGET: return true;
+                case K_DECOR: return !flat;
                 case K_GATE: return flag < 0 || !flags[flag];
                 default: return false;
             }
@@ -465,6 +467,7 @@ final class Quest {
             else if (o.startsWith("alt=")) alts.add(o.substring(4));
             else if (o.startsWith("flag=")) e.flag = Integer.parseInt(o.substring(5));
             else if (o.equals("time")) e.time = true;
+            else if (o.equals("flat")) e.flat = true;
         }
         e.alt = alts.toArray(new String[0]);
         if (e.kind == K_EVENT && e.once < 0) e.once = -1;
@@ -2081,6 +2084,11 @@ final class Quest {
         // the people and things
         for (Ent e : ents) {
             if (!e.on()) continue;
+            if (e.kind == K_DECOR && e.flat) { // on the floor, under everyone
+                Sprite f = e.spr[(t / 8) % e.spr.length];
+                gx.blit(f, Math.round(e.x) - f.w / 2 - cx, Math.round(e.y) - 4 - f.h / 2 - cy);
+                continue;
+            }
             Sprite s = null;
             switch (e.kind) {
                 case K_NPC: case K_SHOP: case K_DECOR:

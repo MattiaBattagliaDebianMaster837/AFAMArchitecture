@@ -35,6 +35,24 @@ final class QuestProps {
         return o;
     }
 
+    /** a circle of light on the floor, seen from above: step on it to pass through time (three frames, pulsing) */
+    static Sprite[] floorPortal(int col, int col2) {
+        Sprite[] o = new Sprite[3];
+        for (int f = 0; f < 3; f++) {
+            Gfx g = c(34, 20);
+            for (int y = 0; y < 20; y++)
+                for (int x = 0; x < 34; x++) {
+                    float dx = (x - 16.5f) / 16.5f, dy = (y - 9.5f) / 9.5f, d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (d > 1) continue;
+                    float ring = Math.abs(d - (0.35f + f * 0.25f));
+                    int c = d > 0.86f ? Gfx.shade(col, 0.7f) : ring < 0.09f ? 0xFFFFFFFF : d < 0.3f ? col2 : Gfx.mix(col, col2, 1 - d);
+                    g.pset(x, y, c);
+                }
+            o[f] = new Sprite(g.w, g.h, g.px.clone());
+        }
+        return o;
+    }
+
     /** the Trasformatore di Fourier Temporale: a ring on a base, with cables and a screen showing a wave */
     static Sprite machine() {
         Gfx g = c(48, 40);

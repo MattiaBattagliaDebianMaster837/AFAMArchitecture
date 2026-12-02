@@ -206,10 +206,11 @@ r.e("@npc 19 4 garbo garbo5 need=42")
 r.e("@shop 3 3 distributore distributore1 unipa")
 r.e("@event 12 4 5 4 lab_phon once=12 need=14")
 r.e("@event 12 4 5 4 lab_fading once=35 need=34")
+r.e("@decor 14 6 pedana flat need=10")
 r.e("@exit 14 6 1 1 faro12 12 5 time need=10")
-r.e("@decor 22 9 varco_celeste need=35 gone=42")
+r.e("@decor 22 8 pedana_celeste flat need=35 gone=42")
 r.e("@exit 22 8 1 1 nave_hangar 2 7 time need=35 gone=42")
-r.e("@decor 6 9 varco_segreto need=68")
+r.e("@decor 6 8 pedana_segreta flat need=68")
 r.e("@exit 6 8 1 1 segreto 5 7 time need=68")
 r.e("@exit 0 6 1 2 corridoio26 38 6")
 r.need = [("exit", 0, 6), ("npc", 19, 4)]
@@ -676,7 +677,7 @@ r.e("@foe 33 7 g_n2")
 r.e("@foe 9 9 g_n1")
 r.e("@event 1 6 2 4 nave_arrivo once=36")
 r.e("@exit 41 7 1 2 nave_prigioni 1 8")
-r.e("@decor 1 11 varco_celeste")
+r.e("@decor 1 12 pedana_celeste flat")
 r.e("@exit 1 12 1 1 lab26 22 10 time")
 r.entries = [(2, 7)]
 r.need = [("exit", 41, 7)]
@@ -790,7 +791,7 @@ r = room("segreto", "TORRE", "TITLE", "IL VARCO DEI CRISTALLI", (30, 14, '~'), t
 r.rect(2, 2, 26, 10, '.')
 r.hl(2, 7, 26, ',')
 r.scatter('T', [(5, 3), (24, 3), (5, 10), (24, 10)])
-r.e("@decor 3 6 varco")
+r.e("@decor 3 7 pedana flat")
 r.e("@exit 3 7 1 1 lab26 6 10 time")
 r.e("@event 18 5 5 5 segreto_boss once=69")
 r.entries = [(5, 7)]
@@ -971,7 +972,7 @@ say bidello CAMPIONI DEL CORRIDOIO! SE PASSATE DI QUI, PULITEVI LE SCARPE.
 @end
 
 @script garbo1
-say garbo LA MACCHINA E' PRONTA. ENTRATE NEL CERCHIO DI LUCE E VI RITROVERETE NEL 2012, NEL POSTO DOVE E' ARRIVATO IL SEGNALE: IL FARO DI CAPO D'ORLANDO.
+say garbo LA MACCHINA E' PRONTA. VEDETE IL CERCHIO DI LUCE PER TERRA, AL CENTRO DELLA STANZA, DENTRO IL TAPPETO ROSSO? CAMMINATECI SOPRA E VI RITROVERETE NEL 2012, AL FARO DI CAPO D'ORLANDO.
 say garbo BIP RESTERA' IN CONTATTO CON ME. E RICORDATE: NON TOCCATE NIENTE NEL PASSATO. ...TRANNE GLI ALIENI. QUELLI TOCCATELI FORTE.
 @end
 @script garbo2
@@ -1009,7 +1010,7 @@ say garbo LA NEBBIA E' ACQUA FREDDA. CI VUOLE ARIA CALDA. E IO HO... QUESTO!
 sfx POWER
 learn 2
 say garbo IL PHON DI MIA MOGLIE, MODIFICATO DA ME: SCIOGLIE IL GHIACCIO, SPAZZA VIA LA NEBBIA E STORDISCE I BRUMANTI. SI', LI CHIAMO COSI'. "BRUMANTI". BELLO, NO?
-say garbo LA MACCHINA PUO' DI NUOVO RIPORTARVI AL FARO. ANDATE: IL MOLO VI ASPETTA.
+say garbo IL CERCHIO DI LUCE PUO' DI NUOVO RIPORTARVI AL FARO DEL 2012. ANDATE: IL MOLO VI ASPETTA.
 hide garbo2
 @end
 
@@ -1486,7 +1487,7 @@ say garbo RUMORE... ME LO SENTIVO. NON RIDEVA MAI ALLE MIE BATTUTE. E LE MIE BAT
 say garbo ASCOLTATE. QUESTA E' LA CHIAVE CELESTE. NEL 2012, DOPO IL SEGNALE, HO REGISTRATO LA POSIZIONE DELLA LORO NAVE MADRE: E' SOPRA IL MARE DI CAPO, NASCOSTA NELLE NUVOLE.
 sfx POWER
 flag 35
-say garbo HO APERTO UN VARCO LI' A DESTRA. VI PORTERA' A BORDO. SALVATE I PICCOLI. SALVATE IL ME GIOVANE. E SALVATE... L'ESTATE.
+say garbo HO APERTO UN CERCHIO AZZURRO LI' IN BASSO A DESTRA, PER TERRA. VI PORTERA' A BORDO. SALVATE I PICCOLI. SALVATE IL ME GIOVANE. E SALVATE... L'ESTATE.
 say B BIP. (ANCHE IO SONO PREOCCUPATO. PERO' VOLO LO STESSO.)
 @end
 
@@ -1694,7 +1695,7 @@ def ent_solid_tiles(r, flags):
         x, y = int(p[1]), int(p[2])
         if not ent_on(p, flags):
             continue
-        if k in ("@npc", "@shop", "@chest", "@lever", "@target", "@decor"):
+        if k in ("@npc", "@shop", "@chest", "@lever", "@target") or k == "@decor" and "flat" not in p:
             s.add((x, y))
         if k == "@gate" and int(p[3]) not in flags:
             s.add((x, y))
