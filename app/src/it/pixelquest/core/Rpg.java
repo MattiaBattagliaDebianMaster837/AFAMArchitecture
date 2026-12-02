@@ -12,8 +12,10 @@ import java.util.ArrayList;
  * button) and countered with the hammer (C), and a good dodge or counter hurts them back.
  */
 final class Rpg {
-    static final int ATT = 0, HAM = 1, ITEM = 2, SPEC = 3, COMBO = 4, FLEE = 5;
-    static final String[] BLOCK_NAME = {"ATTACCO", "MARTELLO", "OGGETTI", "SPECIALE", "COMBINATO", "FUGA"};
+    static final int ATT = 0, HAM = 1, ITEM = 2, SPEC = 3, COMBO = 4, FLEE = 5, KID = 6, INSIDE = 7;
+    static final String[] BLOCK_NAME = {"ATTACCO", "MARTELLO", "OGGETTI", "SPECIALE", "COMBINATO", "FUGA", "PICCOLO", "DA DENTRO"};
+    static final String[] KID_NAME = {"PICCOLO MATTIA", "PICCOLO GIUSEPPE"};
+    static final String[] KID_MOVE = {"MARTELLO GIOCATTOLO", "FIONDA"};
     static final String[] DIFF_NAMES = {"FACILE", "NORMALE", "DIFFICILE"};
     /** arenas: {theme, stage} */
     static final int[][] ARENAS = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 3}, {5, 1}, {6, 3}, {Theme.TRAPANI, 0}, {Theme.TRAPANI, 1}, {Theme.KFC, 3}};
@@ -77,6 +79,13 @@ final class Rpg {
         int[] foes = {0};
         int diff = 1, arena;
         long seed = 1;
+        /** the ground of the battle (a theme of the RPG story's map), -1 = from the arena */
+        int scene = -1;
+        /** the RPG story in 2012: the little Mattia and Giuseppe ride on the big ones' backs (buttons C and S) */
+        boolean kids;
+        /** a giant battle: Andrea Gigante alone against a giant (his stats: PV, PA, POT, DIF, VEL) */
+        boolean giant;
+        int[] giantStats = {120, 24, 16, 8, 7};
         /** the RPG story: the opponents' level (0 = the party's), a boss (no running away), a first blow (1 jump, 2 hammer, 3 water) */
         int foeLevel, first;
         boolean boss;
@@ -89,6 +98,10 @@ final class Rpg {
             c.arena = arena;
             c.seed = seed;
             c.foeLevel = foeLevel;
+            c.scene = scene;
+            c.kids = kids;
+            c.giant = giant;
+            c.giantStats = giantStats.clone();
             c.first = first;
             c.boss = boss;
             return c;
@@ -112,6 +125,10 @@ final class Rpg {
         boolean holdHammer;
         float hamAng;
         boolean gold, hidden;
+        /** the little one of 2012 on the back (slot 0: the little Mattia, slot 1: the little Giuseppe) */
+        boolean hasKid, kidOff, kidOnHead;
+        float kx, ky, kz;
+        int kidPose = -1;
 
         boolean gone() {
             return !hero && hp <= 0 && dying > 40;
@@ -130,6 +147,16 @@ final class Rpg {
         }
 
         Sprite sprite() {
+            if (hero && cfg.giant) {
+                Sprite[] f = giantFrames();
+                if (ko) return f[HeroArt.DEAD];
+                if (hurtT > 0) return f[HeroArt.HURT];
+                if (duckT > 0) return f[HeroArt.CROUCH];
+                if (hammerT < 12) return f[HeroArt.ACT1];
+                if (pose >= 0) return f[pose];
+                if (Math.abs(x - px) > 0.3f) return f[HeroArt.RUN0 + (t / 5) % 4];
+                return f[HeroArt.IDLE0 + (t / 30) % 2];
+            }
             if (hero || foe.hero >= 0) {
                 Hero h = Hero.ALL[hero ? id : foe.hero];
                 Sprite[] f = ssj > 0 && h.id == 0 ? h.ssjFrames(alt) : h.frames(alt);
@@ -150,12 +177,15 @@ final class Rpg {
 
         /** body size, for the hits */
         int bw() {
-            return hero || foe.hero >= 0 ? 12 : Math.max(8, foe.spr[0].w - 4);
+            return hero || foe.hero >= 0 ? Math.round(12 * K) : Math.max(8, foe.spr[0].w - 4);
         }
 
         int bh() {
-            return hero || foe.hero >= 0 ? 24 : Math.max(8, foe.spr[0].h - 2);
+            return hero || foe.hero >= 0 ? Math.round(24 * K) : Math.max(8, foe.spr[0].h - 2);
         }
+
+        /** ducking (Andrea Gigante, B): the body is half as tall */
+        int duckT;
 
         float top() {
             return y - z - bh();
@@ -262,10 +292,29 @@ final class Rpg {
     // statistics
     int excellent, good, missed, dodged, countered, hitsTaken;
     // input of this frame
-    final boolean[] pressed = new boolean[3], held = new boolean[3], released = new boolean[3];
-    private final boolean[] heldBefore = new boolean[3];
+    final boolean[] pressed = new boolean[4], held = new boolean[4], released = new boolean[4];
+    private final boolean[] heldBefore = new boolean[4];
     /** test driver: plays by itself (null = a person plays) */
     Bot bot;
+
+    /** the battle is drawn at half the screen size and then doubled: everybody looks closer */
+    int ww() {
+        return g.W / 2;
+    }
+
+    int wh() {
+        return g.H / 2;
+    }
+
+    /** the size of things: 2 in a giant battle */
+    float K = 1f;
+    int insideUses;
+    Gfx zg;
+    Sprite sceneSpr;
+    int sceneTheme;
+    /** the command blocks turning in a circle: where each one is on the screen (for the taps), the turning angle */
+    float[][] blockPos = new float[0][];
+    float carousel;
 
     int exc() {
         return cfg.diff == 0 ? 3 : 2;
@@ -294,6 +343,10 @@ final class Rpg {
         int[] a = ARENAS[Math.max(0, Math.min(ARENAS.length - 1, cfg.arena))];
         theme = a[0];
         stage = a[1];
+        int[] arenaScene = {QuestArt.CAPO, QuestArt.SALINE, QuestArt.BOSCO, QuestArt.ETNA, QuestArt.PALERMO, QuestArt.UNIPA, QuestArt.UNIPA,
+                QuestArt.TRAPANI, QuestArt.TORRE, QuestArt.PALERMO};
+        sceneTheme = cfg.scene >= 0 ? cfg.scene : arenaScene[Math.max(0, Math.min(arenaScene.length - 1, cfg.arena))];
+        QuestArt.init();
         // the heroes, with their level from the save
         int lvSum = 0;
         for (int i = 0; i < cfg.team.length; i++) {
@@ -321,10 +374,30 @@ final class Rpg {
                 u.spd = stat(u.id, 4, u.lvl);
             }
             u.face = 1;
+            u.hasKid = cfg.kids && (u.id == 0 || u.id == 1);
             lvSum += u.lvl;
             heroes.add(u);
         }
         partyLv = Math.max(1, Math.round(lvSum / (float) cfg.team.length));
+        if (cfg.giant) { // one fighter: Andrea Gigante
+            K = 2f;
+            heroes.clear();
+            Unit u = new Unit();
+            u.hero = true;
+            u.id = 3;
+            u.slot = 0;
+            u.name = "ANDREA GIGANTE";
+            u.lvl = partyLv;
+            int[] gs = cfg.giantStats;
+            u.maxHp = u.hp = gs[0];
+            u.maxPa = u.pa = gs[1];
+            u.pow = gs[2];
+            u.def = gs[3];
+            u.spd = gs[4];
+            u.face = 1;
+            heroes.add(u);
+            items = new int[0];
+        }
         float hpK = cfg.diff == 0 ? 0.75f : cfg.diff == 1 ? 1f : 1.35f, powK = cfg.diff == 0 ? 0.8f : cfg.diff == 1 ? 1f : 1.2f;
         for (int i = 0; i < cfg.foes.length; i++) {
             RpgFoe f = RpgFoe.ROSTER[Math.max(0, Math.min(RpgFoe.ROSTER.length - 1, cfg.foes[i]))];
@@ -355,7 +428,7 @@ final class Rpg {
         }
         layout();
         for (Unit h : heroes) {
-            h.x = h.px = h.hx - 140 - h.slot * 30;
+            h.x = h.px = h.hx - 90 - h.slot * 20;
             h.y = h.hy;
         }
         for (Unit f : foes) {
@@ -368,21 +441,30 @@ final class Rpg {
 
     /** Where everyone stands. */
     void layout() {
-        int W = g.W;
+        int W = ww();
+        if (cfg.giant) {
+            heroes.get(0).hx = W * 0.24f;
+            heroes.get(0).hy = 102;
+            for (int i = 0; i < foes.size(); i++) {
+                foes.get(i).hx = W * (0.7f + 0.14f * i);
+                foes.get(i).hy = 102 - 8 * i;
+            }
+            return;
+        }
         if (heroes.size() == 1) {
             Unit h = heroes.get(0);
-            h.hx = Math.max(64, W * 0.2f);
-            h.hy = 154;
+            h.hx = W * 0.22f;
+            h.hy = 86;
         } else {
             Unit a = heroes.get(0), b = heroes.get(1);
-            a.hx = Math.max(78, W * 0.23f);
-            a.hy = 162;
-            b.hx = a.hx - 40;
-            b.hy = 146;
+            a.hx = W * 0.27f;
+            a.hy = 92;
+            b.hx = a.hx - 28;
+            b.hy = 78;
         }
-        float[][][] pos = {{{0.5f, 154}}, {{0.22f, 160}, {0.8f, 145}}, {{0.1f, 162}, {0.5f, 144}, {0.92f, 160}},
-                {{0.04f, 162}, {0.36f, 144}, {0.66f, 162}, {0.98f, 145}}};
-        float xl = Math.max(W * 0.44f, heroes.get(0).hx + 84), xr = Math.max(xl + 110, W - 150);
+        float[][][] pos = {{{0.5f, 86}}, {{0.2f, 92}, {0.8f, 78}}, {{0.08f, 93}, {0.5f, 77}, {0.92f, 92}},
+                {{0.02f, 93}, {0.36f, 77}, {0.66f, 93}, {0.98f, 78}}};
+        float xl = Math.max(W * 0.47f, heroes.get(0).hx + 48), xr = W - 44;
         float[][] p = pos[foes.size() - 1];
         for (int i = 0; i < foes.size(); i++) {
             Unit f = foes.get(i);
@@ -397,11 +479,13 @@ final class Rpg {
         pressed[0] = in.aP;
         pressed[1] = in.bP;
         pressed[2] = in.cP;
+        pressed[3] = in.sP;
         held[0] = in.a;
         held[1] = in.b;
         held[2] = in.c;
+        held[3] = in.s;
         if (bot != null) bot.input(this);
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 4; k++) {
             released[k] = heldBefore[k] && !held[k];
             heldBefore[k] = held[k];
         }
@@ -447,8 +531,8 @@ final class Rpg {
                 break;
             case P_ACT:
                 if (act != null) {
-                    for (int k = 0; k < 3; k++) if (pressed[k]) act.press(k);
-                    for (int k = 0; k < 3; k++) if (released[k]) act.release(k);
+                    for (int k = 0; k < 4; k++) if (pressed[k]) act.press(k);
+                    for (int k = 0; k < 4; k++) if (released[k]) act.release(k);
                     act.expire();
                     if (act.step()) {
                         act.end();
@@ -535,6 +619,7 @@ final class Rpg {
             if (cur.ssj > 0) cur.ssj--;
             phase = P_MENU;
             block = Math.min(lastBlock[cur.slot], blocks(cur).length - 1);
+            carousel = block;
         } else if (cur.stun > 0) {
             cur.stun--;
             pop("STORDITO", cur.x, cur.top() - 8, 0xFFFFE070);
@@ -604,6 +689,8 @@ final class Rpg {
 
     // ------------------------------------------------------------------ the hero's menus
     int[] blocks(Unit h) {
+        if (cfg.giant) return new int[]{ATT, HAM, SPEC, INSIDE};
+        if (h.hasKid) return heroes.size() > 1 ? new int[]{ATT, HAM, KID, ITEM, SPEC, COMBO, FLEE} : new int[]{ATT, HAM, KID, ITEM, SPEC, FLEE};
         return heroes.size() > 1 ? new int[]{ATT, HAM, ITEM, SPEC, COMBO, FLEE} : new int[]{ATT, HAM, ITEM, SPEC, FLEE};
     }
 
@@ -626,6 +713,7 @@ final class Rpg {
                 return false;
             }
             case FLEE: return !cfg.boss;
+            case INSIDE: return insideUses < 2;
             default: return true;
         }
     }
@@ -653,13 +741,27 @@ final class Rpg {
         return out;
     }
 
+    /** the taps, in the coordinates of the battle (half the screen) */
+    ArrayList<float[]> worldTaps() {
+        ArrayList<float[]> out = new ArrayList<>();
+        for (float[] tp : taps()) out.add(new float[]{tp[0] / 2f, tp[1] / 2f});
+        return out;
+    }
+
+    /** where block i is on the screen: on a circle around the hero's head, the chosen one in front */
     int[] blockRect(int i, int n) {
-        int sel = block;
-        int k = ((i - sel) % n + n) % n;
-        if (k > n / 2) k -= n;
-        int cx = Math.round(cur.x) + k * 21;
-        int y = Math.round(cur.y - cur.z) - (cur.ssj > 0 ? 39 : 28) - 26 + (k == 0 ? -4 : Math.abs(k) * 2);
-        return new int[]{cx - 9, y, 18, 18};
+        float[] p = carouselPos(i, n);
+        int sz = Math.round(18 * p[2]);
+        return new int[]{Math.round(p[0]) - sz / 2, Math.round(p[1]) - sz / 2, sz, sz};
+    }
+
+    /** x, y on the screen, scale, depth (1 front, -1 back) of block i */
+    float[] carouselPos(int i, int n) {
+        float a = (float) ((i - carousel) * 2 * Math.PI / n);
+        float depth = (float) Math.cos(a);
+        float cx = cur.x * 2, cy = (cur.y - cur.z - (cur.ssj > 0 ? 39 : 28)) * 2 - 24;
+        float rx = 40 + n * 4, ry = 12;
+        return new float[]{cx + (float) Math.sin(a) * rx, cy + depth * ry, 0.72f + 0.5f * (depth + 1) / 2f, depth};
     }
 
     void updateMenu(Input in) {
@@ -699,13 +801,15 @@ final class Rpg {
         if (!blockOk(b)) {
             Sfx.play(Sfx.EMPTY);
             say(b == SPEC ? "PA INSUFFICIENTI: SERVONO " + SPEC_COST[cur.id] + " PA" : b == COMBO ? (partner(cur).ko ? "L'AMICO È KO" : "PA INSUFFICIENTI")
-                    : b == FLEE ? "DA UN BOSS NON SI SCAPPA!" : "NESSUN OGGETTO UTILIZZABILE");
+                    : b == FLEE ? "DA UN BOSS NON SI SCAPPA!" : b == INSIDE ? "MATTIA E GIUSEPPE SONO STANCHI: DUE AIUTI A BATTAGLIA"
+                    : "NESSUN OGGETTO UTILIZZABILE");
             return;
         }
         Sfx.play(Sfx.CONFIRM);
         switch (b) {
             case ATT:
             case HAM:
+            case KID:
                 openTarget(b);
                 break;
             case ITEM:
@@ -715,6 +819,10 @@ final class Rpg {
             case SPEC:
                 if (cur.id == 0) openTarget(SPEC);
                 else start(special(cur, null));
+                break;
+            case INSIDE:
+                insideUses++;
+                start(new ActInside(cur));
                 break;
             case COMBO:
                 phase = P_COMBOS;
@@ -745,7 +853,7 @@ final class Rpg {
 
     ArrayList<Unit> targets(int mode) {
         ArrayList<Unit> out = new ArrayList<>();
-        for (Unit f : foes) if (f.hp > 0 && !(mode == HAM && f.flying())) out.add(f);
+        for (Unit f : foes) if (f.hp > 0 && !(mode == HAM && f.flying() && !cfg.giant)) out.add(f);
         return out;
     }
 
@@ -779,7 +887,7 @@ final class Rpg {
             phase = targetMode == COMBO ? P_COMBOS : P_MENU;
             return;
         }
-        for (float[] tp : taps())
+        for (float[] tp : worldTaps())
             for (int i = 0; i < ts.size(); i++) {
                 Unit f = ts.get(i);
                 if (Math.abs(tp[0] - f.x) < f.bw() / 2f + 6 && tp[1] > f.top() - 8 && tp[1] < f.y - f.z + 6) {
@@ -797,8 +905,9 @@ final class Rpg {
     void pickTarget(Unit tg) {
         Sfx.play(Sfx.CONFIRM);
         switch (targetMode) {
-            case ATT: start(attack(cur, tg)); break;
-            case HAM: start(new ActHammer(cur, tg)); break;
+            case ATT: start(cfg.giant ? new ActPunch(cur, tg) : attack(cur, tg)); break;
+            case KID: start(cur.slot == 0 ? new ActKidHammer(cur, tg) : new ActKidSling(cur, tg)); break;
+            case HAM: start(cfg.giant ? new ActBat(cur, tg) : new ActHammer(cur, tg)); break;
             case SPEC: start(special(cur, tg)); break;
             default: start(combo(chosenCombo, cur, partner(cur), tg)); break;
         }
@@ -867,7 +976,7 @@ final class Rpg {
             phase = P_ITEMS;
             return;
         }
-        for (float[] tp : taps())
+        for (float[] tp : worldTaps())
             for (Unit h : heroes)
                 if (Math.abs(tp[0] - h.x) < 14 && tp[1] > h.top() - 10 && tp[1] < h.y + 4) {
                     if (asel == h.slot) pickAlly();
@@ -878,6 +987,7 @@ final class Rpg {
     }
 
     void pickAlly() {
+        if (bot != null && !allyOk(heroes.get(asel))) asel = 1 - asel;
         Unit h = heroes.get(asel);
         if (!allyOk(h)) {
             Sfx.play(Sfx.EMPTY);
@@ -1138,6 +1248,20 @@ final class Rpg {
                 }
             }
         }
+        for (Unit h : heroes) if (h.duckT > 0) h.duckT--;
+        // the giant: A a punch against what comes, B down
+        if (cfg.giant && phase == P_ACT && act instanceof FoeAttack) {
+            Unit h = heroes.get(0);
+            if (pressed[0] && !h.ko && h.hammerT >= HAM_CD && h.duckT == 0) {
+                h.hammerT = 0;
+                Sfx.play(Sfx.PUNCH);
+            }
+            if (pressed[1] && !h.ko && h.duckT == 0 && h.hammerT >= HAM_CD) {
+                h.duckT = 26;
+                Sfx.play(Sfx.SKID);
+            }
+            return;
+        }
         // defence: on the opponents' turn, jump (each hero his button) and hammer (C)
         if (phase == P_ACT && act instanceof FoeAttack) {
             for (Unit h : heroes)
@@ -1154,7 +1278,14 @@ final class Rpg {
                     Sfx.play(Sfx.JUMP);
                 }
             }
-            if (pressed[2]) {
+            boolean kids = heroes.get(0).hasKid;
+            if (kids) { // C: the little Mattia's hammer over Mattia, S: the little Giuseppe's over Giuseppe
+                for (Unit h : heroes)
+                    if (pressed[2 + h.slot] && !h.ko && !h.air && h.hammerT >= HAM_CD) {
+                        h.hammerT = 0;
+                        Sfx.play(Sfx.SPIN);
+                    }
+            } else if (pressed[2]) {
                 Unit h = threatened();
                 if (h != null && !h.air && h.hammerT >= HAM_CD) {
                     h.hammerT = 0;
@@ -1193,12 +1324,16 @@ final class Rpg {
         return ax0 < bx1 && bx0 < ax1 && az0 < bz1 && bz0 < az1;
     }
 
-    static boolean inHammer(float hx, float hz, float x, float z, int w, int h) {
-        return overlap(hx + 2, hx + 28, hz + 12, hz + 44, x - w / 2f, x + w / 2f, z, z + h);
+    boolean inHammer(float hx, float hz, float x, float z, int w, int h) {
+        return overlap(hx + 2 * K, hx + 28 * K, hz + 12 * K, hz + 44 * K, x - w / 2f, x + w / 2f, z, z + h);
     }
 
-    static boolean inBody(float hx, float hz, float x, float z, int w, int h) {
-        return overlap(hx - 6, hx + 6, hz, hz + 24, x - w / 2f, x + w / 2f, z, z + h);
+    boolean inBody(float hx, float hz, float x, float z, int w, int h) {
+        return inBody(hx, hz, x, z, w, h, false);
+    }
+
+    boolean inBody(float hx, float hz, float x, float z, int w, int h, boolean duck) {
+        return overlap(hx - 6 * K, hx + 6 * K, hz, hz + 24 * K * (duck ? 0.45f : 1f), x - w / 2f, x + w / 2f, z, z + h);
     }
 
     void updateThreats() {
@@ -1221,7 +1356,7 @@ final class Rpg {
                     Unit h = th.target;
                     hitPow(h.pow, o, 0.7f);
                     puff(th.x, th.y - th.z);
-                } else if (th.x > g.W + 40) th.alive = false;
+                } else if (th.x > ww() + 40) th.alive = false;
                 continue;
             }
             if (th.boomer && !th.turned && th.x < th.turnX) { // a boomerang: back from behind, low
@@ -1253,7 +1388,7 @@ final class Rpg {
                     }
                     continue;
                 }
-                if (inBody(h.x, h.z, th.x, th.z, th.w, th.h)) {
+                if (inBody(h.x, h.z, th.x, th.z, th.w, th.h, h.duckT > 0)) {
                     th.done[h.slot] = true;
                     if (th.body && th.stomp && h.air && h.vz < 0 && h.z >= th.z + th.h - 10) {
                         if (th.spiky) {
@@ -1292,7 +1427,7 @@ final class Rpg {
                     th.alive = false;
                     puff(th.x, th.y);
                 }
-                if (th.x < -60 || th.x > g.W + 60 || th.z < -30) th.alive = false;
+                if (th.x < -60 || th.x > ww() + 60 || th.z < -30) th.alive = false;
             }
         }
         for (int i = threats.size() - 1; i >= 0; i--) if (!threats.get(i).alive) threats.remove(i);
@@ -1792,6 +1927,221 @@ final class Rpg {
         }
     }
 
+    /** The little Mattia: jumps off the back, runs, and from up high a blow with his toy hammer (C at the top). */
+    final class ActKidHammer extends Act {
+        final Unit u, tg;
+        int st, t1, ts;
+        Cue c;
+
+        ActKidHammer(Unit u, Unit tg) {
+            this.u = u;
+            this.tg = tg;
+        }
+
+        boolean step() {
+            t++;
+            switch (st) {
+                case 0: // off the back
+                    u.kidOff = true;
+                    u.kx = u.x - 5;
+                    u.ky = u.y;
+                    u.kz = 8;
+                    st = 1;
+                    Sfx.play(Sfx.JUMP);
+                    break;
+                case 1: { // to the target
+                    float tx = tg.x - tg.bw() / 2f - 6, dx = tx - u.kx, dy = tg.y - u.ky;
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    u.kz = Math.max(0, u.kz - 1);
+                    u.kidPose = HeroArt.RUN0 + (t / 3) % 4;
+                    if (d < 3.5f) {
+                        st = 2;
+                        t1 = t;
+                        c = cue(t1 + 22, 2 + u.slot, tg.x, tg.top() - 4);
+                        Sfx.play(Sfx.JUMP2);
+                    } else {
+                        u.kx += dx / d * 3.5f;
+                        u.ky += dy / d * 3.5f;
+                    }
+                    break;
+                }
+                case 2: { // the big jump: up to the top, the hammer over the head
+                    float k = Math.min(1, (t - t1) / 22f);
+                    u.kz = (tg.z + tg.bh() + 8) * (float) Math.sin(k * Math.PI / 2);
+                    u.kx += (tg.x - 2 - u.kx) * 0.12f;
+                    u.kidPose = HeroArt.JUMP;
+                    if (c.grade >= 0) {
+                        float m = c.grade == 2 ? 1.6f : c.grade == 1 ? 1.25f : 0.6f;
+                        Sfx.play(Sfx.THUD);
+                        hit(u, tg, m);
+                        if (c.grade == 2 && tg.hp > 0 && rng.nextInt(3) == 0) tg.stun = 1;
+                        st = 3;
+                        ts = t;
+                    }
+                    break;
+                }
+                case 3: // down
+                    u.kz = Math.max(0, u.kz - 3);
+                    u.kidPose = HeroArt.FALL;
+                    if (t > ts + 16) st = 4;
+                    break;
+                default: { // back on the back
+                    float dx = u.x - 5 - u.kx, dy = u.y - u.ky;
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    u.kidPose = HeroArt.RUN0 + (t / 3) % 4;
+                    if (d < 4) {
+                        u.kidOff = false;
+                        u.kidPose = -1;
+                        return true;
+                    }
+                    u.kx += dx / d * 4;
+                    u.ky += dy / d * 4;
+                    break;
+                }
+            }
+            return false;
+        }
+
+        void end() {
+            u.kidOff = false;
+            u.kidPose = -1;
+        }
+
+        void draw(Gfx gx) {
+            if (st == 2) hammerAt(gx, u.kx + 2, u.ky - u.kz - 18, c.grade < 0 ? -0.6f : 1.4f);
+            super.draw(gx);
+        }
+    }
+
+    /** The little Giuseppe: off the back with his slingshot, aims (S when the sight closes); perfect, a second stone. */
+    final class ActKidSling extends Act {
+        final Unit u, tg;
+        int st, tf;
+        Cue c1, c2;
+
+        ActKidSling(Unit u, Unit tg) {
+            this.u = u;
+            this.tg = tg;
+        }
+
+        boolean step() {
+            t++;
+            if (st == 0) {
+                u.kidOff = true;
+                u.kx = u.x + 12;
+                u.ky = u.y + 2;
+                u.kz = 0;
+                u.kidPose = HeroArt.ACT0;
+                c1 = cue(36, 2 + u.slot, tg.x, tg.y - tg.z - tg.bh() / 2f);
+                st = 1;
+            }
+            if (st == 1 && c1.grade >= 0) {
+                fire(c1.grade == 2 ? 1.3f : c1.grade == 1 ? 1f : 0.55f);
+                if (c1.grade == 2) c2 = cue(t + 18, 2 + u.slot, tg.x, tg.y - tg.z - tg.bh() / 2f);
+                st = 2;
+                tf = t;
+            }
+            if (st == 2) {
+                u.kidPose = HeroArt.ACT1;
+                if (c2 != null && c2.grade >= 0) {
+                    if (c2.grade > 0 && tg.hp > 0) {
+                        fire(0.6f);
+                        if (tg.hp > 0 && rng.nextInt(2) == 0) {
+                            tg.stun = 1;
+                            pop("STORDITO!", tg.x, tg.top() - 16, 0xFFFFE070);
+                        }
+                    }
+                    c2 = null;
+                    tf = t;
+                }
+                if (c2 == null && t > tf + 16) {
+                    u.kidOff = false;
+                    u.kidPose = -1;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void fire(float mult) {
+            Sfx.play(Sfx.SHOOT);
+            Missile m = shoot(RpgArt.stone, u.kx + 6, u.ky - 14, tg, 10, 6, u, mult);
+            if (mult < 0.6f) m.y1 -= 8;
+        }
+
+        void end() {
+            u.kidOff = false;
+            u.kidPose = -1;
+        }
+
+        void draw(Gfx gx) {
+            if (st == 1 && c1 != null && c1.grade < 0) {
+                int cx = Math.round(tg.x), cy = Math.round(tg.y - tg.z - tg.bh() / 2f);
+                int r = Math.max(3, (c1.at - t) / 2 + 3);
+                gx.ring(cx, cy, r, 1, 0xFFFFA03A, 230);
+                gx.fill(cx - r - 3, cy, 4, 1, 0xFFFFA03A);
+                gx.fill(cx + r, cy, 4, 1, 0xFFFFA03A);
+            }
+            super.draw(gx);
+        }
+    }
+
+    /** Mattia and Giuseppe, inside Andrea Gigante: press A and B in turn, they pump his heart: PV back and stronger blows. */
+    final class ActInside extends Act {
+        final Unit u;
+        int count, last = -1;
+
+        ActInside(Unit u) {
+            this.u = u;
+        }
+
+        boolean step() {
+            t++;
+            if (t == 1) Sfx.play(Sfx.POWER);
+            u.pose = HeroArt.FRONT;
+            if (t > 110) {
+                float p = Math.min(1, count / 26f);
+                gradePop(p >= 0.95f ? 2 : p >= 0.6f ? 1 : 0, u.x, u.top() - 10);
+                int heal = Math.round(u.maxHp * (0.12f + 0.28f * p));
+                u.hp = Math.min(u.maxHp, u.hp + heal);
+                pop("+" + heal + " PV", u.x, u.top() - 20, 0xFF7CFF7C);
+                if (p >= 0.6f) {
+                    u.ssj = 3;
+                    pop("PI\u00d9 FORTE PER 2 TURNI!", u.x, u.top() - 30, 0xFFFFE070);
+                }
+                Sfx.play(Sfx.LIFE);
+                u.pose = -1;
+                return true;
+            }
+            return false;
+        }
+
+        void press(int k) {
+            if (k > 1 || t < 6) return;
+            if (k != last) {
+                count++;
+                last = k;
+                if (count % 3 == 0) Sfx.play(Sfx.SELECT);
+            }
+        }
+
+        void draw(Gfx gx) { // a window inside: the heart and the two of them
+            int bx = 8, by = 10, w = 70, h = 44;
+            gx.fillA(bx, by, w, h, 0xFF3A0A14, 230);
+            gx.rect(bx, by, w, h, 0xFFFF8AA0);
+            float beat = 1 + 0.15f * (float) Math.abs(Math.sin(count * 0.9 + t * 0.05));
+            gx.circle(bx + w / 2, by + h / 2 - 2, Math.round(9 * beat), 0xFFE83A5A, 255);
+            gx.circle(bx + w / 2 - 3, by + h / 2 - 5, 3, 0xFFFF9AB0, 255);
+            Sprite m = Hero.ALL[0].frames[last == 0 ? HeroArt.ACT1 : HeroArt.ACT0], g2 = Hero.ALL[1].frames[last == 1 ? HeroArt.ACT1 : HeroArt.ACT0];
+            gx.blit(m, bx + 4, by + h - m.h - 2, false);
+            gx.blit(g2, bx + w - g2.w - 4, by + h - g2.h - 2, true);
+            int fill = Math.round((w - 8) * Math.min(1, count / 26f));
+            gx.fill(bx + 4, by + h + 2, w - 8, 4, 0xFF101018);
+            gx.fill(bx + 4, by + h + 2, fill, 4, count >= 25 ? 0xFFFFE070 : 0xFF7CFF7C);
+            RpgArt.btn(gx, bx + w + 8, by + 12, last != 0 ? 0 : 1);
+        }
+    }
+
     /** The hammer: raised and trembling; press when it flashes. Too early or too late: a feeble blow. */
     final class ActHammer extends Act {
         final Unit u, tg;
@@ -1811,8 +2161,9 @@ final class Rpg {
                         st = 1;
                         t1 = t;
                         at = t1 + 34 + rng.nextInt(22);
-                        c = cue(at, u.btn(), u.x - 2, u.top() - 26);
+                        c = cue(at, u.hasKid ? 2 + u.slot : u.btn(), u.x - 2, u.top() - (u.hasKid ? 40 : 26));
                         u.holdHammer = true;
+                        u.kidOnHead = u.hasKid;
                         Sfx.play(Sfx.SELECT);
                     }
                     break;
@@ -1838,6 +2189,7 @@ final class Rpg {
                     if (t > ts + 18) {
                         st = 3;
                         u.holdHammer = false;
+                        u.kidOnHead = false;
                     }
                     break;
                 default:
@@ -1848,6 +2200,7 @@ final class Rpg {
 
         void end() {
             u.holdHammer = false;
+            u.kidOnHead = false;
         }
 
         void draw(Gfx gx) {
@@ -2129,7 +2482,7 @@ final class Rpg {
                         hit(u, f, 0.5f + 0.9f * p);
                     }
                 }
-                if (bx > g.W + 40) return true;
+                if (bx > ww() + 40) return true;
             }
             return false;
         }
@@ -2300,13 +2653,13 @@ final class Rpg {
                 by = y0 + (y1 - y0) * uu - 22 * 4 * uu * (1 - uu);
             } else if (st == 3) {
                 bx = x0;
-                by = Math.min(170, y0 + k * k * 0.15f);
+                by = Math.min(heroes.get(0).hy - 4, y0 + k * k * 0.15f);
             }
             return false;
         }
 
         void draw(Gfx gx) {
-            gx.blitEx(RpgArt.bigArancino, bx, by, 1, 1, t * 0.2f, false, st == 3 && by > 165 ? 80 : 255, 0);
+            gx.blitEx(RpgArt.bigArancino, bx, by, 1, 1, t * 0.2f, false, st == 3 && by > heroes.get(0).hy - 6 ? 80 : 255, 0);
             super.draw(gx);
         }
     }
@@ -2438,7 +2791,7 @@ final class Rpg {
                             hitPow((a.pow + b.pow) / 2f, f, 0.6f + 1.4f * p);
                         }
                     }
-                    if (ax > g.W + 20) {
+                    if (ax > ww() + 20) {
                         st = 3;
                         a.hidden = b.hidden = false;
                         a.x = -30;
@@ -2471,7 +2824,7 @@ final class Rpg {
 
         void draw(Gfx gx) {
             if (st >= 3) return;
-            int x = Math.round(ax), y = 166;
+            int x = Math.round(ax), y = Math.round(heroes.get(0).hy) + 4;
             // the two riders
             Sprite sa = Hero.ALL[a.id].frames(a.alt)[HeroArt.IDLE0], sb = Hero.ALL[b.id].frames(b.alt)[HeroArt.IDLE0];
             gx.blit(sb, x + 4, y - 22 - sb.h + 8, false);
@@ -2593,6 +2946,7 @@ final class Rpg {
             // a flyer can't stomp the ground, nor pounce
             if (u.flying() && (p == QUAKE_ || p == POUNCE_ || p == RpgFoe.CHARGE || p == RpgFoe.FEINT)) p = RpgFoe.DIVE;
             if (!u.flying() && p == RpgFoe.DIVE) p = RpgFoe.POUNCE;
+            if (cfg.giant && (p == QUAKE_ || p == RpgFoe.BOOMER)) p = RpgFoe.SHOT; // a giant can't jump
             pat = p;
             ArrayList<Unit> hs = new ArrayList<>();
             for (Unit h : heroes) if (!h.ko) hs.add(h);
@@ -2628,12 +2982,16 @@ final class Rpg {
             h.owner = u;
             h.target = tg;
             h.spr = u.foe.shot != null ? u.foe.shot : Art.rock;
+            if (cfg.giant) {
+                h.spr = h.spr.scaled(2);
+                if (z < 20) z = 26;
+            }
             h.x = u.x - u.bw() / 2f - 2;
             h.y = tg.y;
             h.z = z;
             h.vx = vx;
             h.w = Math.max(5, h.spr.w - 2);
-            h.h = Math.max(5, Math.min(z < 6 ? 8 : 12, h.spr.h - 2));
+            h.h = Math.max(5, Math.min(Math.round((z < 6 ? 8 : 12) * K), h.spr.h - 2));
             h.hammer = true;
             h.reflect = true;
             h.mult = 0.8f;
@@ -3013,13 +3371,16 @@ final class Rpg {
     int shake;
 
     // =================================================================== drawing
-    void render(Gfx gx) {
-        Theme th = Theme.get(theme);
-        th.stage = stage;
-        int ox = shake > 0 ? (shake % 2 == 0 ? 2 : -2) : 0;
+    void render(Gfx screen) {
+        if (zg == null || zg.w != ww() || zg.h != wh()) {
+            zg = new Gfx(ww(), wh());
+            sceneSpr = null;
+        }
+        if (sceneSpr == null) sceneSpr = cfg.giant ? RpgArt.giantScene(sceneTheme, ww(), wh(), cfg.seed) : RpgArt.scene(sceneTheme, ww(), wh(), cfg.seed);
+        Gfx gx = zg;
+        int ox = shake > 0 ? (shake % 2 == 0 ? 1 : -1) : 0;
         if (shake > 0) shake--;
-        th.drawBackground(gx, 40 + t * 0.05f, 0, g.H, t);
-        RpgArt.floor(gx, th, 128, 176, t);
+        gx.blit(sceneSpr, 0, 0);
         gx.ox = ox;
         // everybody, the far ones first
         ArrayList<Unit> us = all();
@@ -3041,17 +3402,31 @@ final class Rpg {
         }
         if (act != null) act.draw(gx);
         gx.ox = 0;
+        // twice as big on the screen
+        int[] src = zg.px, dst = screen.px;
+        int sw = zg.w, sh = zg.h, W = screen.w;
+        for (int y = 0; y < sh; y++) {
+            int r0 = (2 * y) * W, r1 = r0 + W, si = y * sw;
+            for (int x = 0; x < sw; x++) {
+                int c = src[si + x];
+                int d = r0 + 2 * x;
+                dst[d] = dst[d + 1] = dst[r1 + 2 * x] = dst[r1 + 2 * x + 1] = c;
+            }
+        }
+        if (screen.w > 2 * sw) screen.fill(2 * sw, 0, screen.w - 2 * sw, screen.h, src[sw - 1]);
+        gx = screen;
         // the menus over the hero
         if (phase == P_MENU) drawBlocks(gx);
         if (phase == P_TARGET) drawTarget(gx);
         if (phase == P_ALLY) {
             Unit h = heroes.get(asel);
-            RpgArt.pointer(gx, Math.round(h.x), Math.round(h.top()) - 14, t, allyOk(h) ? 0xFF7CFF7C : 0xFF8A8A9A);
+            RpgArt.pointer(gx, Math.round(h.x * 2), Math.round(h.top() * 2) - 18, t, allyOk(h) ? 0xFF7CFF7C : 0xFF8A8A9A);
         }
         for (Pop p : pops) {
             int a = p.t > p.life - 10 ? (p.life - p.t) * 25 : 255;
-            gx.text(p.s, Math.round(p.x) - Gfx.textW(p.s, p.scale) / 2 + 1, Math.round(p.y) + 1, 0xFF000000, p.scale, a);
-            gx.text(p.s, Math.round(p.x) - Gfx.textW(p.s, p.scale) / 2, Math.round(p.y), p.col, p.scale, a);
+            int px = Math.round(p.x * 2), py = Math.round(p.y * 2);
+            gx.text(p.s, px - Gfx.textW(p.s, p.scale) / 2 + 1, py + 1, 0xFF000000, p.scale, a);
+            gx.text(p.s, px - Gfx.textW(p.s, p.scale) / 2, py, p.col, p.scale, a);
         }
         boolean results = phase >= P_WIN && phaseT > 70;
         if (!results) {
@@ -3087,12 +3462,16 @@ final class Rpg {
         int flashC = u.flash > 0 && (u.flash / 2) % 2 == 0 ? 0xFFFFFFFF : 0;
         if (u.gold && flashC == 0) flashC = (t / 4) % 3 == 0 ? 0xFFFFE070 : 0;
         if (u.holdHammer && u.hamAng < 0) drawHammer(gx, u);
+        boolean kidUp = u.hasKid && (u.kidOnHead || u.hammerT < 16);
+        if (u.hasKid && !u.kidOff && !kidUp && !u.ko) drawKid(gx, u, u.x - 5 * u.face, u.y - u.z - 9, u.face, HeroArt.IDLE0 + (t / 30 + u.slot) % 2);
         if (!u.hero && u.hp <= 0) gx.blitEx(s, x + s.w / 2f, y + s.h / 2f, 1, 1, u.dying * 0.25f, flip, alpha, flashC);
         else gx.blit(s, x, y, flip, alpha, flashC);
+        if (u.hasKid && kidUp && !u.ko) drawKid(gx, u, u.x - 1, u.y - u.z - 26, u.face, HeroArt.ACT0);
+        if (u.hasKid && u.kidOff) drawKid(gx, u, u.kx, u.ky - u.kz, u.face, u.kidPose >= 0 ? u.kidPose : HeroArt.IDLE0 + (t / 30) % 2);
         if (u.holdHammer && u.hamAng >= 0) drawHammer(gx, u);
-        if (u.hammerT < 16 && u.hero) { // the defending swing
+        if (u.hammerT < 16 && u.hero) { // the defending swing (by the little one on the head, in 2012)
             float a = -0.8f + Math.min(1, u.hammerT / 6f) * 2.5f;
-            hammerAt(gx, u.x + 3, u.y - u.z - 14, a);
+            hammerAt(gx, u.x + 3, u.y - u.z - (u.hasKid ? 30 : 14), a);
         }
         if (u.ssj > 0 && u.hero && (t / 3) % 2 == 0) {
             for (int k = 0; k < 2; k++)
@@ -3107,10 +3486,48 @@ final class Rpg {
         }
     }
 
+    // ------------------------------------------------------------------ the little ones
+    static final java.util.HashMap<Integer, Sprite[]> KID_FRAMES = new java.util.HashMap<>();
+
+    /** the little Mattia / Giuseppe of 2012: the big one's frames, the same head on a short body, a child's clothes */
+    static Sprite[] kidFrames(int id) {
+        Sprite[] f = KID_FRAMES.get(id);
+        if (f == null) {
+            Sprite[] big = Hero.ALL[id].frames(2);
+            f = new Sprite[big.length];
+            for (int i = 0; i < big.length; i++) f[i] = RpgArt.kid(big[i]);
+            KID_FRAMES.put(id, f);
+        }
+        return f;
+    }
+
+    static Sprite[] GIANT;
+
+    /** Andrea Gigante: Andrea Sapienza twice as big */
+    static Sprite[] giantFrames() {
+        if (GIANT == null) {
+            Sprite[] f = Hero.ALL[3].frames;
+            GIANT = new Sprite[f.length];
+            for (int i = 0; i < f.length; i++) GIANT[i] = f[i].scaled(2);
+        }
+        return GIANT;
+    }
+
+    static Sprite kidIcon(int id) {
+        Sprite k = kidFrames(id)[HeroArt.FRONT];
+        return k.sub(2, 0, 16, 13);
+    }
+
+    void drawKid(Gfx gx, Unit u, float x, float feetY, int face, int frame) {
+        Sprite k = kidFrames(u.id)[frame];
+        gx.blit(k, Math.round(x) - k.w / 2, Math.round(feetY) - k.h, face < 0, 255, 0);
+    }
+
     void drawHammer(Gfx gx, Unit u) {
-        // raised over the head while waiting; the hands come down with the blow
+        // raised over the head while waiting; the hands come down with the blow (the little one's, on the big one's head)
         float k = Math.max(0, Math.min(1, (u.hamAng + 0.8f) / 2.5f));
-        hammerAt(gx, u.x + 1 + k * 3, u.y - u.z - 27 + k * 13, u.hamAng);
+        float up = u.kidOnHead ? 14 : 0;
+        hammerAt(gx, u.x + 1 + k * 3, u.y - u.z - 27 - up + k * 13, u.hamAng);
     }
 
     /** the hammer with its grip at (hx, hy), turned by a (0 = head up) */
@@ -3139,19 +3556,61 @@ final class Rpg {
         gx.blitEx(h.spr, h.x, sy, 1, 1, rot ? h.rot : 0, h.back || h.turned, 255, 0);
     }
 
+    final java.util.HashMap<Integer, Sprite> blockSprites = new java.util.HashMap<>();
+
+    Sprite blockSprite(int kind, boolean off) {
+        int key = kind * 2 + (off ? 1 : 0) + (cur != null ? cur.id * 64 : 0);
+        Sprite s = blockSprites.get(key);
+        if (s == null) {
+            Gfx b = new Gfx(20, 20);
+            RpgArt.block(b, 0, 0, kind, blockIcon(kind), off, false, 0);
+            s = new Sprite(20, 20, b.px.clone());
+            blockSprites.put(key, s);
+        }
+        return s;
+    }
+
     void drawBlocks(Gfx gx) {
         int[] bl = blocks(cur);
         int n = bl.length;
-        // the side blocks first, the chosen one on top
-        for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < n; i++) {
-                if ((i == block) != (pass == 1)) continue;
-                int[] r = blockRect(i, n);
-                RpgArt.block(gx, r[0], r[1], bl[i], blockIcon(bl[i]), !blockOkSafe(bl[i]), i == block, t);
+        // turn smoothly towards the chosen block (the short way round)
+        float d = block - carousel;
+        while (d > n / 2f) d -= n;
+        while (d < -n / 2f) d += n;
+        carousel += d * 0.3f;
+        if (Math.abs(d) < 0.01f) carousel = block;
+        // the far ones first
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        for (int i = 1; i < n; i++)
+            for (int j = i; j > 0 && carouselPos(order[j], n)[3] < carouselPos(order[j - 1], n)[3]; j--) {
+                Integer tmp = order[j];
+                order[j] = order[j - 1];
+                order[j - 1] = tmp;
             }
+        for (int i : order) {
+            float[] p = carouselPos(i, n);
+            Sprite s = blockSprite(bl[i], !blockOkSafe(bl[i]));
+            boolean front = i == block;
+            int shade = Math.round(255 * (0.55f + 0.45f * (p[3] + 1) / 2));
+            int bob = front ? (int) Math.round(Math.sin(t * 0.15) * 2) : 0;
+            if (front) { // the chosen block turns like a cube: two faces, each as wide as it faces us
+                float ang = (float) ((t * 0.05) % (Math.PI / 2));
+                float fa = (float) Math.cos(ang), fb = (float) Math.sin(ang);
+                float size = 18 * p[2], wa = size * fa, wb = size * fb, left = p[0] - (wa + wb) / 2f;
+                gx.blitEx(s, left + wa / 2f, p[1] + bob, p[2] * fa, p[2], 0, false, 255, 0);
+                if (wb >= 1) {
+                    gx.blitEx(s, left + wa + wb / 2f, p[1] + bob, p[2] * fb, p[2], 0, false, 255, 0);
+                    gx.fillA(Math.round(left + wa), Math.round(p[1] + bob - size / 2f), Math.max(1, Math.round(wb)), Math.round(size), 0xFF000000, 70);
+                }
+                continue;
+            }
+            gx.blitEx(s, p[0], p[1] + bob, p[2], p[2], 0, false, shade, 0);
+            if (!front && shade < 200) gx.fillA(Math.round(p[0] - 9 * p[2]), Math.round(p[1] - 9 * p[2]), Math.round(18 * p[2]), Math.round(18 * p[2]), 0xFF000000, 255 - shade);
+        }
         int[] r = blockRect(block, n);
         String lab = BLOCK_NAME[bl[block]];
-        int w = Gfx.textW(lab, 1) + 18, x = r[0] + 9 - w / 2, y = r[1] - 14;
+        int w = Gfx.textW(lab, 1) + 18, x = r[0] + r[2] / 2 - w / 2, y = r[1] - 16;
         x = Math.max(2, Math.min(g.W - w - 2, x));
         gx.fillA(x, y, w, 11, 0xFF101018, 210);
         gx.rect(x, y, w, 11, 0xFFFFE070);
@@ -3166,6 +3625,7 @@ final class Rpg {
     Sprite blockIcon(int b) {
         switch (b) {
             case ATT:
+                if (cfg.giant) return RpgArt.fist;
                 switch (cur.id) {
                     case 1: return Art.bulletP;
                     case 2: return Art.coin[0];
@@ -3174,7 +3634,9 @@ final class Rpg {
                     case 5: return RpgArt.tail;
                     default: return RpgArt.fist;
                 }
-            case HAM: return RpgArt.hammerIcon;
+            case HAM: return cfg.giant ? Art.batTotem : RpgArt.hammerIcon;
+            case KID: return kidIcon(cur.id);
+            case INSIDE: return RpgArt.combo;
             case ITEM: return RpgArt.arancino;
             case SPEC: return Art.hudEnergy;
             case COMBO: return RpgArt.combo;
@@ -3186,7 +3648,7 @@ final class Rpg {
         ArrayList<Unit> ts = targets(targetMode);
         if (ts.isEmpty()) return;
         Unit f = ts.get(Math.min(tsel, ts.size() - 1));
-        RpgArt.pointer(gx, Math.round(f.x), Math.round(f.top()) - 14, t, 0xFFFFE070);
+        RpgArt.pointer(gx, Math.round(f.x * 2), Math.round(f.top() * 2) - 18, t, 0xFFFFE070);
     }
 
     void drawTop(Gfx gx) {
@@ -3200,8 +3662,13 @@ final class Rpg {
             int b = blocks(cur)[block];
             String k = cur.btn() == 0 ? "A" : "B";
             switch (b) {
-                case ATT: s = ATT_NAME[cur.id] + ": " + ATT_DESC[cur.id].replace("%", k); break;
-                case HAM: s = "MARTELLO: PREMI " + k + " QUANDO IL MARTELLO LAMPEGGIA. NON ARRIVA A CHI VOLA."; break;
+                case ATT: s = cfg.giant ? "PUGNO GIGANTE: CORRE E COLPISCE. PREMI A QUANDO IL PUGNO ARRIVA PER UN MONTANTE."
+                        : ATT_NAME[cur.id] + ": " + ATT_DESC[cur.id].replace("%", k); break;
+                case INSIDE: s = "DA DENTRO: MATTIA E GIUSEPPE POMPANO IL CUORE DI ANDREA. A E B ALTERNATI: PV E PI\u00d9 FORZA (2 VOLTE A BATTAGLIA)."; break;
+                case HAM: s = cfg.giant ? "MAZZATA: PREMI A NEL MOMENTO DEL COLPO PER UN FUORICAMPO GIGANTE." : cur.hasKid ? "MARTELLO: IL " + KID_NAME[cur.slot] + " SALE SULLA TESTA E COLPISCE: PREMI " + (cur.slot == 0 ? "C" : "S") + " QUANDO LAMPEGGIA."
+                        : "MARTELLO: PREMI " + k + " QUANDO IL MARTELLO LAMPEGGIA. NON ARRIVA A CHI VOLA."; break;
+                case KID: s = KID_NAME[cur.slot] + ", " + KID_MOVE[cur.slot] + ": " + (cur.slot == 0 ? "SALTA DALLE SPALLE E COLPISCE DALL'ALTO: PREMI C IN CIMA AL SALTO. ARRIVA ANCHE A CHI VOLA."
+                        : "MIRA CON LA FIONDA: PREMI S QUANDO IL MIRINO SI CHIUDE. PERFETTO: UN SECONDO SASSO CHE STORDISCE."); break;
                 case ITEM: s = "OGGETTI: CURANO I PV O RIDANNO I PA."; break;
                 case SPEC: s = Hero.ALL[cur.id].special + " (" + SPEC_COST[cur.id] + " PA): " + SPEC_DESC[cur.id].replace("%", k); break;
                 case COMBO: s = "ATTACCHI COMBINATI CON " + partner(cur).name + ": COSTANO PA A TUTTI E DUE."; break;
@@ -3288,7 +3755,20 @@ final class Rpg {
             c = phase == P_MENU ? "" : "INDIETRO";
             if (heroes.size() == 1 && phase != P_MENU) b = "INDIETRO";
         }
-        tc.drawButtons(gx, a, b, c);
+        String sl = null;
+        if (heroes.get(0).hasKid) { // the little ones' buttons: C the little Mattia, S the little Giuseppe
+            boolean fight = phase == P_ACT;
+            if (fight) {
+                c = "PICC. MATTIA";
+                sl = heroes.size() > 1 ? "PICC. GIUSEPPE" : null;
+            } else sl = "";
+        }
+        if (cfg.giant) {
+            boolean fight = phase == P_ACT && act instanceof FoeAttack;
+            tc.drawButtons(gx, fight ? "PUGNO" : a, fight ? "GI\u00d9" : "", "", null);
+            return;
+        }
+        tc.drawButtons(gx, a, b, c, sl);
     }
 
     void drawItems(Gfx gx) {
@@ -3405,7 +3885,7 @@ final class Rpg {
 
         void input(Rpg b) {
             boolean[] p = b.pressed, h = b.held;
-            for (int k = 0; k < 3; k++) p[k] = false;
+            for (int k = 0; k < 4; k++) p[k] = false;
             if (b.phase == P_MENU && b.phaseT > 10 && menuPick < 0) {
                 menuPick = choose(b);
                 if (!b.blockOk(menuPick)) menuPick = ATT;
@@ -3426,9 +3906,9 @@ final class Rpg {
                 if (a.t + 1 == c.at + o) p[c.btn] = true;
             }
             // mashing and holding
-            if (a instanceof ActSuperShot || a instanceof ActApe) {
+            if (a instanceof ActSuperShot || a instanceof ActApe || a instanceof ActInside) {
                 int t = a.t;
-                if (a instanceof ActApe) {
+                if (a instanceof ActApe || a instanceof ActInside) {
                     if (t % 3 == 0) p[(t / 3) % 2] = true;
                 } else if (t % 3 == 0) p[((ActSuperShot) a).u.btn()] = true;
             }
@@ -3446,6 +3926,11 @@ final class Rpg {
 
         int choose(Rpg b) {
             Unit u = b.cur;
+            if (b.cfg.giant) {
+                if (u.hp * 3 < u.maxHp && b.insideUses < 2) return INSIDE;
+                if (u.pa >= SPEC_COST[3] && r.nextFloat() < 0.4f) return SPEC;
+                return r.nextBoolean() ? ATT : HAM;
+            }
             // heal when low
             Unit low = null;
             for (Unit x : b.heroes) if (x.ko && b.items[4] > 0) low = x;
@@ -3470,6 +3955,8 @@ final class Rpg {
                     }
             }
             if (u.pa >= SPEC_COST[u.id] && r.nextFloat() < 0.35f) return SPEC;
+            if (u.hasKid && r.nextFloat() < 0.3f) return KID;
+
             boolean ground = !b.targets(HAM).isEmpty();
             if (ground && r.nextFloat() < 0.45f) return HAM;
             return ATT;
@@ -3486,9 +3973,9 @@ final class Rpg {
         int ally(Rpg b) {
             if (b.chosenItem == 4) return b.heroes.get(0).ko ? 0 : 1;
             Unit a = b.heroes.get(0), c = b.heroes.get(1);
-            if (b.chosenItem >= 2) return a.pa * c.maxPa <= c.pa * a.maxPa ? 0 : 1;
             if (a.ko) return 1;
             if (c.ko) return 0;
+            if (b.chosenItem >= 2) return a.pa * c.maxPa <= c.pa * a.maxPa ? 0 : 1;
             return a.hp * c.maxHp <= c.hp * a.maxHp ? 0 : 1;
         }
 
@@ -3504,8 +3991,9 @@ final class Rpg {
                         will.put(th, w);
                     }
                     if (!w) continue;
-                    if (!b.wouldHit(th, h, 0, -1) && b.wouldHit(th, h, 3, -1)) b.pressed[h.btn()] = true;
-                    else if (!b.wouldHit(th, h, -1, 0) && b.wouldHit(th, h, -1, 3) && !b.wouldHit(th, h, -1, 0)) b.pressed[2] = true;
+                    if (!b.wouldHit(th, h, 0, -1) && b.wouldHit(th, h, 3, -1)) b.pressed[b.cfg.giant ? 1 : h.btn()] = true;
+                    else if (!b.wouldHit(th, h, -1, 0) && b.wouldHit(th, h, -1, 3) && !b.wouldHit(th, h, -1, 0))
+                        b.pressed[b.cfg.giant ? 0 : h.hasKid ? 2 + h.slot : 2] = true;
                 }
             }
         }
@@ -3516,13 +4004,15 @@ final class Rpg {
         float x = th.x, z = th.z, vx = th.vx, vz = th.vz;
         float hz = h.z, hvz = h.vz;
         boolean air = h.air;
-        int ham = h.hammerT;
+        int ham = h.hammerT, duck = h.duckT;
         boolean turned = th.turned;
         for (int f = 0; f < 90; f++) {
-            if (f == jumpIn && !air && ham >= HAM_CD) {
+            if (f == jumpIn && cfg.giant && duck == 0 && ham >= HAM_CD) duck = 26;
+            else if (f == jumpIn && !air && ham >= HAM_CD && !cfg.giant) {
                 air = true;
                 hvz = JUMP_V;
             }
+            if (duck > 0) duck--;
             if (f == hamIn && !air && ham >= HAM_CD) ham = 0;
             if (air) {
                 hz += hvz;
@@ -3543,13 +4033,13 @@ final class Rpg {
                 z = 3;
             }
             if (!air && hamActive(ham) && th.hammer && !(th.boomer && turned) && inHammer(h.x, hz, x, z, th.w, th.h)) return false;
-            if (inBody(h.x, hz, x, z, th.w, th.h)) {
+            if (inBody(h.x, hz, x, z, th.w, th.h, duck > 0)) {
                 if (th.body && th.stomp && !th.spiky && air && hvz < 0 && hz >= z + th.h - 10) return false;
                 return true;
             }
             if (th.lob && z <= 0) return false;
             if (vx < -0.01f && x + th.w / 2f < h.x - 7 && !(th.boomer && !turned)) return false;
-            if (x < -60 || x > g.W + 60) return false;
+            if (x < -60 || x > ww() + 60) return false;
         }
         return false;
     }

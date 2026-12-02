@@ -348,7 +348,8 @@ public final class Game {
         frame++;
         screenT++;
         touch.enabled = screen == PLAY || screen == MAP || screen == RPG || screen == QUEST;
-        touch.showS = screen == PLAY && level != null || screen == QUEST && quest != null && quest.mode == Quest.M_FIELD;
+        touch.showS = screen == PLAY && level != null || screen == QUEST && quest != null
+                && (quest.mode == Quest.M_FIELD || quest.mode == Quest.M_BATTLE && quest.rpg != null && quest.rpg.heroes.get(0).hasKid);
         if (screen == BSETUP || screen == BRESULT) bmenu.netTick();
         if (coop.net != null && screen != PLAY) coop.netTick();
         touch.sFill = level != null ? level.player.energy / Player.ENERGY_MAX : 0;

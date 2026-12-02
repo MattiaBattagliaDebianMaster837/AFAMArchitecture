@@ -392,7 +392,17 @@ public final class TouchControls {
 
     /** Only the three buttons, with a word over each one (the turn-based battle: no walking there). */
     public void drawButtons(Gfx g, String aLabel, String bLabel, String cLabel) {
+        drawButtons(g, aLabel, bLabel, cLabel, null);
+    }
+
+    /** Also the S button (purple, with its word) when sLabel isn't null. */
+    public void drawButtons(Gfx g, String aLabel, String bLabel, String cLabel, String sLabel) {
         if (!visible) return;
+        if (sLabel != null) {
+            float[] S = btnS();
+            drawBtn(g, S, "S", 0xFF8A5AD8, s);
+            if (!sLabel.isEmpty()) g.textC(sLabel, (int) S[0], (int) (S[1] - S[2] - 10), 0xFFFFFFFF, 0xFF000000, 1);
+        }
         drawBtn(g, btnA(), "A", 0xFF3AB04A, a);
         drawBtn(g, btnB(), "B", 0xFF3A7AE0, b);
         drawBtn(g, btnC(), "C", 0xFFE0503A, c);

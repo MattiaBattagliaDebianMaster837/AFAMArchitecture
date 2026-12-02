@@ -133,6 +133,13 @@ final class RpgFoe {
         add(r, "POLVERINO", polv, false, 22, false, true, 40, 6, 2, 8, 25, p(DIVE, RAIN, BOOMER), Art.sandBall);
         add(r, "CONTE SCIROCCO", conte, false, 0, false, true, 150, 14, 7, 9, 120, p(MULTI, RAIN, BOOMER, LOB), Art.sandBall);
         add(r, "CONTE SCIROCCO FURIOSO", furioso, false, 20, false, true, 150, 14, 7, 11, 200, p(DIVE, RAIN, MULTI, BOOMER), Art.fireball[0]);
+        // the giants, for the battles of Andrea Gigante
+        add(r, "TRIVELLA BRUMANTE", new Sprite[]{QuestArt.giantDrill(0), QuestArt.giantDrill(1), QuestArt.giantDrill(2)}, false, 0, false, true,
+                150, 12, 6, 6, 80, p(CHARGE, SHOT, LOB), Art.icicle);
+        add(r, "GOLEM DI BRINA", new Sprite[]{QuestArt.giantGolem(0), QuestArt.giantGolem(1), QuestArt.giantGolem(1)}, false, 0, false, true,
+                180, 14, 8, 4, 100, p(POUNCE, RAIN, SHOT), Art.icicle);
+        add(r, "CASTELLO DI NEBBIA", new Sprite[]{QuestArt.fogCastle(0), QuestArt.fogCastle(1), QuestArt.fogCastle(2)}, false, 0, false, true,
+                230, 16, 9, 6, 150, p(RAIN, MULTI, LOB, CHARGE), Art.snowBall);
         ROSTER = r.toArray(new RpgFoe[0]);
     }
 

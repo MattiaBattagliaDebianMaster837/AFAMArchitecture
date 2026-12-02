@@ -677,4 +677,96 @@ final class QuestArt {
         }
         return out;
     }
+
+    // ================================================================== the giants (battles of Andrea Gigante)
+    /** the Brumanti's drill: an icy machine on tracks with a drill in front (facing left) */
+    static Sprite giantDrill(int f) {
+        Gfx g = canvas(64, 46);
+        int body = 0xFF6A8AB0, dark = 0xFF3A5070, lt = 0xFFB8D8F0, ice = 0xFFE0F4FF;
+        // tracks
+        g.fill(10, 36, 50, 10, 0xFF22262E);
+        for (int x = 12 + (f % 2) * 3; x < 58; x += 6) g.fill(x, 38, 3, 6, 0xFF4A505A);
+        g.circle(14, 41, 5, 0xFF3A3E48, 255);
+        g.circle(55, 41, 5, 0xFF3A3E48, 255);
+        // body and cabin
+        g.fill(14, 14, 46, 23, dark);
+        g.fill(15, 15, 44, 20, body);
+        g.fill(15, 15, 44, 3, lt);
+        g.fill(36, 4, 18, 12, dark);
+        g.fill(37, 5, 16, 10, body);
+        g.fill(40, 7, 10, 6, 0xFF8AF0FF);
+        g.fill(42, 8, 3, 2, 0xFFFFFFFF);
+        // the chimney of fog
+        g.fill(52, 0, 5, 6, dark);
+        for (int k = 0; k < 3; k++) g.circle(54 + k * 2 - f % 2, -2 - k * 2, 3, 0xFFE8EEF4, 200);
+        // rivets, the eye of the machine
+        for (int x = 18; x < 58; x += 8) g.pset(x, 24, lt);
+        g.circle(24, 24, 4, 0xFF101018, 255);
+        g.circle(24, 24, 2, 0xFF5AF0FF, 255);
+        // the drill, turning
+        for (int k = 0; k < 14; k++) {
+            int hgt = 18 - k;
+            int col = ((k + f) % 3 == 0) ? ice : ((k + f) % 3 == 1 ? lt : body);
+            g.fill(1 + k, 26 - hgt / 2, 1, Math.max(1, hgt), col);
+        }
+        return toSprite(g).outlined(0xFF101018);
+    }
+
+    /** the Golem of hoarfrost: a heap of ice blocks with glowing eyes */
+    static Sprite giantGolem(int f) {
+        Gfx g = canvas(52, 60);
+        int a = 0xFFA8D8F0, b = 0xFF6AA8D0, c = 0xFFE8F8FF, d = 0xFF3A6A90;
+        int arm = f % 2 == 0 ? 0 : 3;
+        g.fill(12, 40, 11, 20, b);
+        g.fill(29, 40, 11, 20, b);
+        g.fill(10, 16, 32, 28, a);
+        g.fill(10, 16, 32, 4, c);
+        g.fill(12, 2, 28, 18, a);
+        g.fill(12, 2, 28, 3, c);
+        g.fill(0, 18 + arm, 10, 26, b);
+        g.fill(42, 18 - arm, 10, 26, b);
+        g.fill(0, 40 + arm, 12, 8, d);
+        g.fill(40, 40 - arm, 12, 8, d);
+        g.fill(18, 9, 5, 4, 0xFF101018);
+        g.fill(29, 9, 5, 4, 0xFF101018);
+        g.fill(19, 10, 3, 2, 0xFF5AF0FF);
+        g.fill(30, 10, 3, 2, 0xFF5AF0FF);
+        g.fill(20, 16, 12, 2, d);
+        for (int k = 0; k < 6; k++) g.fill(14 + k * 4, 24 + (k % 2) * 6, 2, 6, c);
+        g.fill(16, 0, 4, 3, c);
+        g.fill(32, 0, 4, 3, c);
+        return toSprite(g).outlined(0xFF101018);
+    }
+
+    /** the Castle of fog: a fortress of the Brumanti walking on fog, with a face */
+    static Sprite fogCastle(int f) {
+        Gfx g = canvas(72, 72);
+        int st = 0xFF8A8AB0, dk = 0xFF5A5A80, lt = 0xFFC8C8E8, win = 0xFF8AF0FF;
+        // the fog under it
+        for (int k = 0; k < 9; k++) g.circle(6 + k * 8, 66 - (k + f) % 2 * 2, 7, 0xFFE8EEF4, 220);
+        g.fill(8, 22, 56, 42, dk);
+        g.fill(10, 24, 52, 38, st);
+        g.fill(10, 24, 52, 3, lt);
+        for (int x = 8; x < 64; x += 8) g.fill(x, 18, 5, 6, st);
+        // towers
+        g.fill(0, 10, 14, 54, dk);
+        g.fill(58, 10, 14, 54, dk);
+        g.fill(1, 11, 12, 52, st);
+        g.fill(59, 11, 12, 52, st);
+        g.fill(0, 4, 14, 7, 0xFF4A3A7A);
+        g.fill(58, 4, 14, 7, 0xFF4A3A7A);
+        g.fill(5, 0, 4, 5, 0xFF4A3A7A);
+        g.fill(63, 0, 4, 5, 0xFF4A3A7A);
+        // the face: two windows for eyes, a gate for a mouth
+        boolean blink = f % 6 == 5;
+        g.fill(20, 32, 10, blink ? 2 : 8, win);
+        g.fill(42, 32, 10, blink ? 2 : 8, win);
+        g.fill(22, 34, 3, 3, 0xFFFFFFFF);
+        g.fill(44, 34, 3, 3, 0xFFFFFFFF);
+        g.fill(28, 46, 16, 16, 0xFF1A1428);
+        for (int x = 29; x < 44; x += 3) g.fill(x, 46, 1, 14 - (f % 2) * 3, 0xFF8A8AA0);
+        g.fill(4, 20, 4, 6, win);
+        g.fill(64, 20, 4, 6, win);
+        return toSprite(g).outlined(0xFF101018);
+    }
 }
